@@ -9,11 +9,15 @@ import { Sticker } from "@/components/Sticker"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { Progress } from "@/components/ui/progress"
+import { Skeleton } from "@/components/ui/skeleton"
 import { useAccommodations } from "@/features/accommodation/hooks/useAccommodations"
 import { DirectionsButton, PlanRow } from "@/features/activity/components/PlanRow"
 import { useDayTimeline } from "@/features/activity/hooks/useDayTimeline"
 import { dayProgress, dayRow } from "@/features/activity/lib/dayRow"
 import { interleaveTimeline } from "@/features/activity/lib/timeline"
+import { UnplannedBudget } from "@/features/expense/components/UnplannedBudget"
+import { useExpenses } from "@/features/expense/hooks/useExpenses"
+import { splitPaid } from "@/features/expense/lib/budget"
 import { useNow } from "@/lib/useNow"
 import { TRIP_COVER_SHARE } from "../lib/cover"
 import { featuredStay, formatTripRange, tripTimingLabel } from "../lib/home"
@@ -246,16 +250,25 @@ function BudgetCard({ overview }: { overview: TripOverviewResponse }) {
   const { id, budget, base_currency: currency } = overview.trip
   const spent = overview.expense_summary?.total_base ?? 0
   const over = budget > 0 && spent > budget
+  const expenses = useExpenses(id)
+  const { paid, planned } = splitPaid(expenses.data?.items ?? [], toLocalISODate(useNow()))
+  const split = planned > 0
+  if (expenses.isLoading) return <Skeleton className="h-28 rounded-xl" />
   return (
     <Card render={<section aria-labelledby="featured-budget" />}>
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
           <h2 id="featured-budget" className="text-xs font-bold text-muted-foreground md:text-sm">
-            {budget <= 0 ? "Spent" : over ? "Over budget by" : "Budget left"}
+            {split ? "Paid so far" : budget <= 0 ? "Spent" : over ? "Over budget by" : "Budget left"}
           </h2>
-          <MoneyText amount={budget <= 0 ? spent : Math.abs(budget - spent)} currency={currency} className="text-xl font-extrabold text-foreground" />
+          <MoneyText amount={split ? paid : budget <= 0 ? spent : Math.abs(budget - spent)} currency={currency} className="text-xl font-extrabold text-foreground" />
           <p className="text-xs text-muted-foreground md:text-sm">
-            {budget <= 0 ? (
+            {split ? (
+              <>
+                <MoneyText amount={planned} currency={currency} /> not paid yet
+                {budget > 0 && <UnplannedBudget remaining={budget - spent} currency={currency} />}
+              </>
+            ) : budget <= 0 ? (
               "No budget set"
             ) : (
               <>
@@ -268,7 +281,7 @@ function BudgetCard({ overview }: { overview: TripOverviewResponse }) {
           Add expense
         </Link>
       </div>
-      {budget > 0 && <Progress value={spent} max={budget} label="Budget used" tone={over ? "danger" : "default"} className="mt-3" />}
+      {budget > 0 && <Progress value={split ? paid : spent} max={split ? Math.max(budget, spent) : budget} label={split ? "Paid so far" : "Budget used"} tone={over && !split ? "danger" : "default"} className="mt-3" />}
     </Card>
   )
 }
