@@ -43,49 +43,51 @@ export function SharedDay({
         {day.title || (entries.length === 0 ? "No plans yet" : "Plans for the day")}
       </h2>
       {entries.length === 0 && <p className="text-muted-foreground">Nothing planned for this day.</p>}
-      {entries.map((entry) => {
-        const row = dayRow(entry)
-        if (entry.kind !== "activity") return <PlanRow key={row.key} entry={entry} row={row} />
-        const { id, type, title, payload } = entry.activity
-        if (type === "note") {
-          return (
-            <div key={row.key} className="my-2 flex items-start gap-3 rounded-xl bg-primary-soft px-4 py-3 text-sm text-primary-soft-foreground">
-              <StickyNote className="size-5 shrink-0 text-primary" aria-hidden="true" />
-              <div className="min-w-0 wrap-anywhere">
-                <h3 className="tracking-normal">
-                  {row.start && <span className="tabular-nums">{row.start} </span>}
-                  {title}
-                </h3>
-                {payload.content && <p className="whitespace-pre-line">{payload.content}</p>}
+      <div className="flex flex-col gap-3">
+        {entries.map((entry) => {
+          const row = dayRow(entry)
+          if (entry.kind !== "activity") return <PlanRow key={row.key} entry={entry} row={row} />
+          const { id, type, title, payload } = entry.activity
+          if (type === "note") {
+            return (
+              <div key={row.key} className="flex items-start gap-3 rounded-xl bg-primary-soft px-4 py-3 text-sm text-primary-soft-foreground">
+                <StickyNote className="size-5 shrink-0 text-primary" aria-hidden="true" />
+                <div className="min-w-0 wrap-anywhere">
+                  <h3 className="tracking-normal">
+                    {row.start && <span className="tabular-nums">{row.start} </span>}
+                    {title}
+                  </h3>
+                  {payload.content && <p className="whitespace-pre-line">{payload.content}</p>}
+                </div>
               </div>
-            </div>
+            )
+          }
+          const website = payload.external_url ? normalizeExternalUrl(payload.external_url) : null
+          return (
+            <PlanRow
+              key={row.key}
+              id={`activity-${id}`}
+              entry={entry}
+              row={{ ...row, meta: [row.end && `Until ${row.end}`, row.meta].filter(Boolean).join(" · ") }}
+              selected={selectedActivityId === id}
+              onSelect={onSelectActivity && hasValidCoords(payload.lat, payload.lng) ? () => onSelectActivity(id) : undefined}
+            >
+              {website && (
+                <a
+                  href={website}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label={`Website of ${title}`}
+                  className="relative inline-flex min-h-11 items-center gap-1.5 text-sm font-extrabold text-primary hover:underline"
+                >
+                  <ExternalLink className="size-4" aria-hidden="true" />
+                  Website
+                </a>
+              )}
+            </PlanRow>
           )
-        }
-        const website = payload.external_url ? normalizeExternalUrl(payload.external_url) : null
-        return (
-          <PlanRow
-            key={row.key}
-            id={`activity-${id}`}
-            entry={entry}
-            row={{ ...row, meta: [row.end && `Until ${row.end}`, row.meta].filter(Boolean).join(" · ") }}
-            selected={selectedActivityId === id}
-            onSelect={onSelectActivity && hasValidCoords(payload.lat, payload.lng) ? () => onSelectActivity(id) : undefined}
-          >
-            {website && (
-              <a
-                href={website}
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label={`Website of ${title}`}
-                className="relative inline-flex min-h-11 items-center gap-1.5 text-sm font-extrabold text-primary hover:underline"
-              >
-                <ExternalLink className="size-4" aria-hidden="true" />
-                Website
-              </a>
-            )}
-          </PlanRow>
-        )
-      })}
+        })}
+      </div>
     </Card>
   )
 }

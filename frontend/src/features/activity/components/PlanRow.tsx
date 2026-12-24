@@ -64,9 +64,9 @@ export function PlanRow({
           )}
         </h3>
         {(row.start || row.meta) && (
-          <p className="line-clamp-2 text-xs text-muted-foreground md:text-sm">
-            {row.start && <span className="mr-2 font-extrabold text-primary tabular-nums md:hidden">{row.start} </span>}
-            {row.meta}
+          <p className="flex gap-2 text-xs text-muted-foreground md:text-sm">
+            {row.start && <span className="shrink-0 font-extrabold text-primary tabular-nums md:hidden">{row.start} </span>}
+            <span className="line-clamp-2">{row.meta}</span>
           </p>
         )}
         {children}
