@@ -250,23 +250,23 @@ func BuildPrompt(ctx TripContext) (system, user string) {
 	}
 
 	var ub strings.Builder
-	ub.WriteString(fmt.Sprintf("Trip: %s\n", ctx.Title))
+	fmt.Fprintf(&ub, "Trip: %s\n", ctx.Title)
 	if ctx.Destination != "" {
-		ub.WriteString(fmt.Sprintf("Destination: %s\n", ctx.Destination))
+		fmt.Fprintf(&ub, "Destination: %s\n", ctx.Destination)
 	}
 	ub.WriteString(fmt.Sprintf("Dates: %s to %s (%d days)\n",
 		ctx.StartDate.Format("2006-01-02"),
 		ctx.EndDate.Format("2006-01-02"),
 		ctx.TotalDays))
-	ub.WriteString(fmt.Sprintf("Currency: %s\n", ctx.BaseCurrency))
+	fmt.Fprintf(&ub, "Currency: %s\n", ctx.BaseCurrency)
 	status := tripStatus(ctx, today)
-	ub.WriteString(fmt.Sprintf("Trip status: %s\n", status))
+	fmt.Fprintf(&ub, "Trip status: %s\n", status)
 	if notes := clip(ctx.Notes, 2*maxNote); notes != "" {
 		ub.WriteString("Trip notes: " + notes + "\n")
 	}
 	ub.WriteString("\nDATA AVAILABILITY (AUTHORITATIVE - do not infer missing records):\n")
-	ub.WriteString(fmt.Sprintf("- Activities recorded: %d\n", totalActivities))
-	ub.WriteString(fmt.Sprintf("- Accommodations recorded: %d", len(ctx.Accommodations)))
+	fmt.Fprintf(&ub, "- Activities recorded: %d\n", totalActivities)
+	fmt.Fprintf(&ub, "- Accommodations recorded: %d", len(ctx.Accommodations))
 	if len(ctx.Accommodations) == 0 {
 		ub.WriteString(" (none added)\n")
 		if status != statusCompleted {
@@ -275,7 +275,7 @@ func BuildPrompt(ctx TripContext) (system, user string) {
 	} else {
 		ub.WriteString("\n")
 	}
-	ub.WriteString(fmt.Sprintf("- Transportation records: %d", len(ctx.Transportations)))
+	fmt.Fprintf(&ub, "- Transportation records: %d", len(ctx.Transportations))
 	if len(ctx.Transportations) == 0 {
 		ub.WriteString(" (none added)\n")
 		if status != statusCompleted {
@@ -285,12 +285,12 @@ func BuildPrompt(ctx TripContext) (system, user string) {
 		ub.WriteString("\n")
 	}
 	if ctx.Budget > 0 {
-		ub.WriteString(fmt.Sprintf("- Budget configured: yes (%s)\n", money.Format(ctx.Budget, ctx.BaseCurrency)))
+		fmt.Fprintf(&ub, "- Budget configured: yes (%s)\n", money.Format(ctx.Budget, ctx.BaseCurrency))
 	} else {
 		ub.WriteString("- Budget configured: no\n")
 	}
 	if len(ctx.Expenses) > 0 {
-		ub.WriteString(fmt.Sprintf("- Expenses recorded: yes (%d)\n", len(ctx.Expenses)))
+		fmt.Fprintf(&ub, "- Expenses recorded: yes (%d)\n", len(ctx.Expenses))
 	} else {
 		ub.WriteString("- Expenses recorded: no (do not describe this as actual spending of zero)\n")
 	}
@@ -341,7 +341,7 @@ func BuildPrompt(ctx TripContext) (system, user string) {
 	if len(days) > 0 {
 		ub.WriteString("\nDaily Itinerary:\n")
 		for _, day := range days {
-			ub.WriteString(fmt.Sprintf("  Day %d · %s: %s\n", day.DayNumber, day.Date.Format("2 Jan"), day.Title))
+			fmt.Fprintf(&ub, "  Day %d · %s: %s\n", day.DayNumber, day.Date.Format("2 Jan"), day.Title)
 			writeNote(&ub, day.Notes, limit)
 			if len(day.Activities) == 0 {
 				ub.WriteString("    (no activities planned)\n")
@@ -364,15 +364,15 @@ func BuildPrompt(ctx TripContext) (system, user string) {
 				if act.LocationName != "" {
 					loc = " @ " + act.LocationName
 				}
-				ub.WriteString(fmt.Sprintf("    - %s%s (%s)%s\n", act.Title, timeStr, act.Type, loc))
+				fmt.Fprintf(&ub, "    - %s%s (%s)%s\n", act.Title, timeStr, act.Type, loc)
 				writeNote(&ub, act.Notes, limit)
 			}
 			if len(day.Activities) > maxActivities {
-				ub.WriteString(fmt.Sprintf("    ... and %d more activities\n", len(day.Activities)-maxActivities))
+				fmt.Fprintf(&ub, "    ... and %d more activities\n", len(day.Activities)-maxActivities)
 			}
 		}
 		if len(ctx.Days) > maxDays {
-			ub.WriteString(fmt.Sprintf("  ... and %d more days\n", len(ctx.Days)-maxDays))
+			fmt.Fprintf(&ub, "  ... and %d more days\n", len(ctx.Days)-maxDays)
 		}
 	}
 
@@ -382,7 +382,7 @@ func BuildPrompt(ctx TripContext) (system, user string) {
 	if totalActivities == 0 {
 		ub.WriteString(" — trip has no activities yet, please recommend some!\n")
 	} else if len(emptyDays) > 0 {
-		ub.WriteString(fmt.Sprintf(" — empty days: %v\n", emptyDays))
+		fmt.Fprintf(&ub, " — empty days: %v\n", emptyDays)
 	} else {
 		ub.WriteString("\n")
 	}
