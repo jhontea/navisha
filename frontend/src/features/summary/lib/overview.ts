@@ -5,14 +5,6 @@ import type { Transportation } from "@/features/transportation/types"
 
 const MAX_ROWS = 3
 
-/** The day in one sentence from its timed plans: "Senso-ji Temple at 10:00, then Tokyo Skytree at 15:00." */
-export function daySentence(rows: Pick<DayRowData, "title" | "start">[], more: number): string {
-  const parts = rows.map((r) => `${r.title} at ${r.start}`)
-  if (more > 0) parts.push(`${more} more`)
-  if (parts.length < 2) return parts.length ? `${parts[0]}.` : ""
-  return `${parts.slice(0, -1).join(", ")}, then ${parts.at(-1)}.`
-}
-
 export interface ComingUpRow {
   date: string
   entry: TimelineEntry

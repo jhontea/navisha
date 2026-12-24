@@ -2,18 +2,7 @@ import { describe, expect, it } from "vitest"
 
 import type { Accommodation } from "@/features/accommodation/types"
 import type { Transportation } from "@/features/transportation/types"
-import { comingUp, daySentence } from "./overview"
-
-describe("daySentence", () => {
-  const temple = { title: "Temple", start: "10:00" }
-  const lunch = { title: "Lunch", start: "12:30" }
-  it("lists the timed plans", () => {
-    expect(daySentence([], 0)).toBe("")
-    expect(daySentence([temple], 0)).toBe("Temple at 10:00.")
-    expect(daySentence([temple, lunch], 0)).toBe("Temple at 10:00, then Lunch at 12:30.")
-    expect(daySentence([temple, lunch], 2)).toBe("Temple at 10:00, Lunch at 12:30, then 2 more.")
-  })
-})
+import { comingUp } from "./overview"
 
 describe("comingUp", () => {
   const days = ["21", "22", "23", "24"].map((d) => ({ id: d, date: `2026-12-${d}` }))
