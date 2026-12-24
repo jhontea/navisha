@@ -11,7 +11,7 @@ COPY . .
 RUN --mount=type=cache,target=/root/.cache/go-build \
     CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o server ./cmd/server
 
-FROM alpine:3.24
+FROM alpine:3.25
 WORKDIR /app
 COPY --from=builder /app/server .
 COPY config.yaml .
