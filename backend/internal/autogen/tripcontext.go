@@ -168,7 +168,7 @@ func tripContextFacts(in GenerateInput) string {
 		// Named here so the model does not have to work out weekdays.
 		for d := in.StartDate; !d.After(in.EndDate); d = d.AddDate(0, 0, 1) {
 			if d.Weekday() == time.Friday {
-				b.WriteString(fmt.Sprintf("- Hari Jumat: %s\n", d.Format("2006-01-02")))
+				fmt.Fprintf(&b, "- Hari Jumat: %s\n", d.Format("2006-01-02"))
 			}
 		}
 	}
