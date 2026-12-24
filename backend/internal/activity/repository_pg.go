@@ -144,11 +144,13 @@ func (r *postgresRepository) LockDayTx(ctx context.Context, tx pgx.Tx, dayID str
 	return nil
 }
 
+// LockTripDaysTx uses NO KEY UPDATE: it still serializes with other day locks
+// but not with foreign-key checks of activity inserts on those days.
 func (r *postgresRepository) LockTripDaysTx(ctx context.Context, tx pgx.Tx, dayID string) error {
 	_, err := tx.Exec(ctx,
 		`SELECT 1 FROM days
 		 WHERE trip_id = (SELECT trip_id FROM days WHERE id = $1)
-		 ORDER BY id FOR UPDATE`, dayID)
+		 ORDER BY id FOR NO KEY UPDATE`, dayID)
 	if err != nil {
 		return fmt.Errorf("activity.LockTripDaysTx: %w", err)
 	}

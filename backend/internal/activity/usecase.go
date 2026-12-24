@@ -293,6 +293,7 @@ func (u *Usecase) MoveToDay(ctx context.Context, userID, dayID string, ids []str
 	unique := make([]string, 0, len(ids))
 	seen := make(map[string]bool, len(ids))
 	for _, id := range ids {
+		id = strings.ToLower(id) // Postgres prints uuids in lower case
 		if !seen[id] {
 			seen[id] = true
 			unique = append(unique, id)

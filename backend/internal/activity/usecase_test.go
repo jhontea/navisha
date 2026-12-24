@@ -616,7 +616,7 @@ func TestUsecase_MoveToDay_PlacesByTimeInTripOrder(t *testing.T) {
 
 func TestUsecase_MoveToDay_DuplicateIDsCountOnce(t *testing.T) {
 	repo := moveRepo()
-	if _, err := NewUsecase(repo).MoveToDay(context.Background(), "user-1", "day-2", []string{"m", "m"}); err != nil {
+	if _, err := NewUsecase(repo).MoveToDay(context.Background(), "user-1", "day-2", []string{"m", "M"}); err != nil {
 		t.Fatalf("MoveToDay: %v", err)
 	}
 	want := []string{"Breakfast", "Notes", "Museum", "Dinner"}
