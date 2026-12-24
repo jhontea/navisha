@@ -2,64 +2,87 @@
 
 import { useState } from "react"
 import { useParams } from "next/navigation"
-import { BedDouble, ClipboardPaste, Plane } from "lucide-react"
-import { FloatingAddButton, FloatingAddSpacer } from "@/components/FloatingAddButton"
-import { AddStaySheet } from "@/features/accommodation/components/AddStaySheet"
-import { AddTransportationSheet } from "@/features/transportation/components/AddTransportationSheet"
-import { useTrip } from "@/features/trip/hooks/useTrips"
-import { TransportationSection } from "@/features/transportation/components/TransportationSection"
-import { AccommodationSection } from "@/features/accommodation/components/AccommodationSection"
-import { PasteConfirmation } from "@/features/bookingimport/components/PasteConfirmation"
+import { BedDouble, Plane, Plus } from "lucide-react"
 
-/** Bookings = Transport + Stays on one page (D3). */
+import { buttonVariants } from "@/components/ui/button"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import { AccommodationSection } from "@/features/accommodation/components/AccommodationSection"
+import { AddStaySheet } from "@/features/accommodation/components/AddStaySheet"
+import { useAccommodations } from "@/features/accommodation/hooks/useAccommodations"
+import { PasteConfirmation } from "@/features/bookingimport/components/PasteConfirmation"
+import { AddTransportationSheet } from "@/features/transportation/components/AddTransportationSheet"
+import { TransportationSection } from "@/features/transportation/components/TransportationSection"
+import { useTransportations } from "@/features/transportation/hooks/useTransportations"
+import { NightsCard, NightsSkeleton } from "@/features/trip/components/NightsCard"
+import { useTrip } from "@/features/trip/hooks/useTrips"
+import { toLocalISODate } from "@/features/trip/lib/status"
+import { usePendingDeletes } from "@/lib/pendingDeletes"
+import { useNow } from "@/lib/useNow"
+
+/** Bookings = the nights at a glance, then stays and transport. */
 export function BookingsScreen() {
   const { id } = useParams<{ id: string }>()
-  const { data: trip, isLoading } = useTrip(id)
-  // The floating add button (phones) opens its own add sheets and the paste sheet.
-  const [fabSheet, setFabSheet] = useState<"transport" | "stay" | null>(null)
-  const [pasteRequest, setPasteRequest] = useState(0)
-
-  if (isLoading && !trip) {
-    return (
-      <main className="mx-auto w-full max-w-max-width space-y-3 px-margin-mobile py-6 md:px-margin-desktop">
-        {[1, 2, 3].map((i) => (
-          <div key={i} className="h-20 animate-pulse rounded-xl bg-skeleton" aria-hidden="true" />
-        ))}
-      </main>
-    )
-  }
+  const { data: trip } = useTrip(id)
+  const stays = useAccommodations(id)
+  const transports = useTransportations(id)
+  const pendingDeletes = usePendingDeletes()
+  const today = toLocalISODate(useNow())
+  const [adding, setAdding] = useState<"transport" | "stay" | null>(null)
 
   const baseCurrency = trip?.base_currency ?? "IDR"
+  const days = trip?.days ?? []
+  const kept = <T extends { id: string }>(items: T[] = []) => items.filter((x) => !pendingDeletes.has(x.id))
+  const section = { tripId: id, tripBaseCurrency: baseCurrency, days }
 
   return (
-    <main className="mx-auto grid w-full max-w-max-width grid-cols-[minmax(0,1fr)] items-start gap-10 px-margin-mobile pb-6 pt-6 md:px-margin-desktop md:pb-8 lg:grid-cols-2 lg:gap-8">
-      <div className="-mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 lg:col-span-2 lg:mb-0">
-        <p className="text-sm text-muted-foreground">Have a booking email? Paste it and we&apos;ll fill in the details.</p>
-        <PasteConfirmation tripId={id} tripBaseCurrency={baseCurrency} days={trip?.days ?? []} destination={trip?.description} openRequest={pasteRequest} />
+    <main className="mx-auto flex w-full max-w-max-width flex-col gap-4 px-edge pt-4 md:gap-6 md:pt-6">
+      <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+        <h2 className="font-display text-2xl font-extrabold text-foreground md:text-4xl">Travel bookings</h2>
+        <div className="flex gap-3 *:flex-auto *:px-3 md:*:px-4">
+          <PasteConfirmation tripId={id} tripBaseCurrency={baseCurrency} days={days} destination={trip?.description} />
+          <DropdownMenu>
+            <DropdownMenuTrigger className={buttonVariants()}>
+              <Plus aria-hidden="true" />
+              Add booking
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-52">
+              <DropdownMenuItem onClick={() => setAdding("transport")}>
+                <Plane aria-hidden="true" />
+                Add transport
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => setAdding("stay")}>
+                <BedDouble aria-hidden="true" />
+                Add stay
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
       </div>
-      <TransportationSection tripId={id} tripBaseCurrency={baseCurrency} days={trip?.days} />
-      <AccommodationSection tripId={id} tripBaseCurrency={baseCurrency} days={trip?.days} destination={trip?.description} />
-      <FloatingAddSpacer />
-      <FloatingAddButton
-        label="Add booking"
-        actions={[
-          { label: "Add transport", icon: Plane, onSelect: () => setFabSheet("transport") },
-          { label: "Add stay", icon: BedDouble, onSelect: () => setFabSheet("stay") },
-          { label: "Paste confirmation", icon: ClipboardPaste, onSelect: () => setPasteRequest((n) => n + 1) },
-        ]}
-      />
+
+      {stays.data && transports.data && days.length > 0 ? (
+        <NightsCard days={days} stays={kept(stays.data.items)} transports={kept(transports.data.items)} today={today} />
+      ) : (
+        // A list that failed says so below; half a count here would be wrong.
+        !stays.isError && !transports.isError && <NightsSkeleton />
+      )}
+
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 md:grid-cols-[minmax(0,1.12fr)_minmax(0,1fr)] md:gap-6">
+        <AccommodationSection {...section} destination={trip?.description} onAdd={() => setAdding("stay")} />
+        <TransportationSection {...section} onAdd={() => setAdding("transport")} />
+      </div>
+
       <AddTransportationSheet
         tripId={id}
         tripBaseCurrency={baseCurrency}
-        open={fabSheet === "transport"}
-        onOpenChange={(open) => !open && setFabSheet(null)}
+        open={adding === "transport"}
+        onOpenChange={(open) => !open && setAdding(null)}
       />
       <AddStaySheet
         tripId={id}
         tripBaseCurrency={baseCurrency}
-        open={fabSheet === "stay"}
-        onOpenChange={(open) => !open && setFabSheet(null)}
-        days={trip?.days ?? []}
+        open={adding === "stay"}
+        onOpenChange={(open) => !open && setAdding(null)}
+        days={days}
         destination={trip?.description}
       />
     </main>

@@ -73,3 +73,13 @@ export function tripStats(trips: (TripDates & Pick<Trip, "base_currency">)[]): T
     currencies: new Set(trips.map((t) => t.base_currency)).size,
   }
 }
+
+/** The stay to show on `date`: where you sleep that night, else the one you leave, else the next. */
+export function featuredStay<T extends { check_in: string; check_out: string }>(stays: T[], date: string): T | undefined {
+  const sorted = [...stays].sort((a, b) => a.check_in.localeCompare(b.check_in))
+  return (
+    sorted.find((s) => s.check_in <= date && date < s.check_out) ??
+    sorted.find((s) => s.check_out === date) ??
+    sorted.find((s) => s.check_in > date)
+  )
+}

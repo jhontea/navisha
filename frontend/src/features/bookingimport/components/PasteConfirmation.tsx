@@ -1,18 +1,19 @@
 "use client"
 
 import { useState } from "react"
-import { Check, ClipboardPaste, Hotel, Loader2, ShieldCheck } from "lucide-react"
+import { Check, Loader2 } from "lucide-react"
 
 import { Notice } from "@/components/Notice"
 import { QuotaBadge } from "@/components/QuotaBadge"
 import { ResponsiveSheet } from "@/components/ResponsiveSheet"
+import { Sticker } from "@/components/Sticker"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { AddStaySheet } from "@/features/accommodation/components/AddStaySheet"
 import { ACCOMMODATION_TYPE_LABELS } from "@/features/accommodation/types"
 import { AddTransportationSheet } from "@/features/transportation/components/AddTransportationSheet"
-import { TransportIcon } from "@/features/transportation/components/TransportIcon"
+import { TransportArt } from "@/features/transportation/components/TransportArt"
 import { transportTypeLabel } from "@/features/transportation/lib/transportType"
 import { ApiError, isOfflineError } from "@/lib/api"
 import { formatClock, formatShortRange, formatWeekdayDate } from "@/lib/calendar"
@@ -31,26 +32,18 @@ interface Props {
   tripBaseCurrency: string
   days: { date: string }[]
   destination?: string
-  /** Bump to open the sheet from elsewhere (the floating add button on phones). */
-  openRequest?: number
 }
 
 /**
  * "Paste confirmation": the AI reads bookings from pasted text, and each one
  * opens the usual add form prefilled. Nothing is saved until the user saves a form.
  */
-export function PasteConfirmation({ tripId, tripBaseCurrency, days, destination, openRequest }: Props) {
+export function PasteConfirmation({ tripId, tripBaseCurrency, days, destination }: Props) {
   const parse = useParseBookings(tripId)
   // "paste" = the sheet (text or preview); a number = the add form for that booking.
   const [view, setView] = useState<"paste" | number | null>(null)
   const [text, setText] = useState("")
   const [added, setAdded] = useState<ReadonlySet<number>>(new Set())
-  // A new request from the floating button opens the sheet (state adjusted during render).
-  const [seenRequest, setSeenRequest] = useState(openRequest)
-  if (openRequest !== seenRequest) {
-    setSeenRequest(openRequest)
-    if (openRequest) setView("paste")
-  }
 
   // The backend trims before counting.
   const chars = [...text.trim()].length
@@ -77,8 +70,7 @@ export function PasteConfirmation({ tripId, tripBaseCurrency, days, destination,
 
   return (
     <>
-      <Button variant="outline" onClick={() => setView("paste")}>
-        <ClipboardPaste aria-hidden="true" />
+      <Button variant="white" onClick={() => setView("paste")}>
         Paste confirmation
       </Button>
 
@@ -93,7 +85,7 @@ export function PasteConfirmation({ tripId, tripBaseCurrency, days, destination,
             <p className="text-sm text-muted-foreground" role="status">
               Found {bookings.length} {bookings.length === 1 ? "booking" : "bookings"}. Check each one before you save it.
             </p>
-            <ul className="space-y-3">
+            <ul className="divide-y">
               {bookings.map((booking, i) => (
                 <BookingRow key={i} booking={booking} added={added.has(i)} onAdd={() => setView(i)} />
               ))}
@@ -155,15 +147,14 @@ export function PasteConfirmation({ tripId, tripBaseCurrency, days, destination,
               />
               <p
                 id="paste-confirmation-count"
-                className={cn("text-right text-xs tabular-nums", tooLong ? "font-medium text-destructive" : "text-muted-foreground")}
+                className={cn("text-right text-xs tabular-nums", tooLong ? "font-extrabold text-destructive" : "text-muted-foreground")}
               >
                 {tooLong && "Too long. Keep it under 8,000 characters. "}
                 {chars.toLocaleString("en-US")} / {MAX_CHARS.toLocaleString("en-US")}
               </p>
             </div>
 
-            <p id="paste-confirmation-privacy" className="flex items-start gap-2 text-sm text-muted-foreground">
-              <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+            <p id="paste-confirmation-privacy" className="text-xs text-muted-foreground md:text-sm">
               Your text is sent to our AI provider to read it. We don&apos;t store it.
             </p>
 
@@ -220,28 +211,22 @@ function BookingRow({ booking, added, onAdd }: { booking: ParsedBooking; added: 
   const cost = booking.cost ? formatMoney(booking.cost.amount, booking.cost.currency) : null
 
   return (
-    <li className="flex items-start gap-3 rounded-2xl border bg-card p-3">
-      <span className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary-soft-foreground">
-        {booking.kind === "transport" ? (
-          <TransportIcon type={booking.transport.type} className="h-4 w-4" aria-hidden="true" />
-        ) : (
-          <Hotel className="h-4 w-4" aria-hidden="true" />
-        )}
-      </span>
-      <div className="min-w-0 flex-1 text-sm">
-        <p className="font-bold break-words text-foreground">{title}</p>
-        {place && <p className="break-words text-muted-foreground">{place}</p>}
-        <p className="text-muted-foreground">
+    <li className="flex items-center gap-3 py-3">
+      {booking.kind === "transport" ? <TransportArt type={booking.transport.type} /> : <Sticker name="hotel" />}
+      <div className="min-w-0 flex-1 text-xs text-muted-foreground wrap-anywhere md:text-sm">
+        <h3 className="text-base font-extrabold text-foreground">{title}</h3>
+        {place && <p>{place}</p>}
+        <p className="tabular-nums">
           {[when || "No date", cost].filter(Boolean).join(" · ")}
         </p>
       </div>
       {added ? (
-        <span className="flex h-9 shrink-0 items-center gap-1.5 px-1 text-sm font-medium text-success">
-          <Check className="h-4 w-4" aria-hidden="true" />
+        <span className="flex h-11 shrink-0 items-center gap-1.5 px-1 text-sm font-extrabold text-success">
+          <Check className="size-5" aria-hidden="true" />
           Added
         </span>
       ) : (
-        <Button size="sm" variant="soft" onClick={onAdd} aria-label={`Add ${title}`}>
+        <Button variant="soft" onClick={onAdd} aria-label={`Add ${title}`}>
           Add
         </Button>
       )}

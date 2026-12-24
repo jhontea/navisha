@@ -4,8 +4,9 @@ import { useState } from "react"
 
 import { ActionDisabledHint } from "@/components/forms/ActionDisabledHint"
 import { FormActions } from "@/components/forms/FormActions"
+import { FieldMark, FormFieldLabel } from "@/components/forms/FormFieldState"
 import { useSaveError } from "@/components/forms/useSaveError"
-import { Input } from "@/components/ui/input"
+import { fieldGroupClass, Input } from "@/components/ui/input"
 import { currencyDecimals, formatAmountInput, formatAmountValue, formatMoney, unformatAmountInput } from "@/lib/money"
 import { cn } from "@/lib/utils"
 import { getBudgetSaveDisabledReason } from "@/features/trip/lib/actionability"
@@ -57,12 +58,12 @@ export function BudgetForm({ currency, initialBudget, initialCategories, isSubmi
   }
 
   return (
-    <form onSubmit={submit} className="flex flex-col gap-5" aria-busy={isSubmitting}>
-      <fieldset disabled={isSubmitting} className="flex flex-col gap-5">
-        <div className="flex flex-col gap-1.5">
-          <label htmlFor="budget-total" className="text-sm font-medium text-foreground">
+    <form onSubmit={submit} className="flex flex-col gap-6" aria-busy={isSubmitting}>
+      <fieldset disabled={isSubmitting} className="flex flex-col gap-6">
+        <div className="flex flex-col gap-2">
+          <FormFieldLabel htmlFor="budget-total" required>
             Total budget ({currency})
-          </label>
+          </FormFieldLabel>
           <Input
             id="budget-total"
             inputMode="decimal"
@@ -73,16 +74,17 @@ export function BudgetForm({ currency, initialBudget, initialCategories, isSubmi
               clearSaveError()
             }}
             placeholder="e.g. 10,000,000"
-            className="h-11 text-base tabular-nums md:h-10 md:text-sm"
+            className="tabular-nums"
           />
         </div>
 
         <div className="flex flex-col gap-2">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <p className="text-sm font-medium text-foreground">
-              Plan by category <span className="font-normal text-muted-foreground">(optional)</span>
+            <p className="text-sm font-extrabold text-foreground">
+              Plan by category
+              <FieldMark optional />
             </p>
-            <span className={cn("text-xs tabular-nums", categoryError ? "font-medium text-destructive" : "text-muted-foreground")}>
+            <span className={cn("text-xs tabular-nums", categoryError ? "font-extrabold text-destructive" : "text-muted-foreground")}>
               {formatMoney(plannedSum, currency)} planned
             </span>
           </div>
@@ -92,12 +94,12 @@ export function BudgetForm({ currency, initialBudget, initialCategories, isSubmi
               return (
                 <label
                   key={category}
-                  className="flex h-11 items-center gap-2 rounded-xl border bg-card px-4 focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/50"
+                  className={cn(fieldGroupClass, "gap-3 px-4")}
                 >
-                  <cfg.Icon className={cn("h-4 w-4 shrink-0", cfg.text)} aria-hidden="true" />
+                  <span className={cn("size-2.5 shrink-0 rounded-full", cfg.bar)} aria-hidden="true" />
                   <span className="min-w-0 flex-1 truncate text-sm text-foreground">{cfg.label}</span>
                   <Input
-            variant="bare"
+                    variant="bare"
                     inputMode="decimal"
                     value={categories[category] ?? ""}
                     onChange={(e) => {
@@ -106,7 +108,7 @@ export function BudgetForm({ currency, initialBudget, initialCategories, isSubmi
                     }}
                     placeholder="0"
                     aria-label={`${cfg.label} planned amount`}
-                    className="h-auto w-36 min-w-0 bg-transparent text-right text-base tabular-nums text-foreground outline-hidden placeholder:text-muted-foreground md:text-sm"
+                    className="w-36 text-right tabular-nums"
                   />
                 </label>
               )

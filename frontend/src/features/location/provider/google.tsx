@@ -5,6 +5,7 @@ import { APIProvider, useMapsLibrary } from "@vis.gl/react-google-maps"
 
 import { Input } from "@/components/ui/input"
 import { useLatestRef } from "@/lib/useLatestRef"
+import { googlePlaceKind } from "../placeKind"
 import { pickForDetails, type PlaceCandidate } from "../placeMatching"
 import type { DestinationSearchProps, LocationProvider, PlaceQuery, PlaceSearchProps } from "./types"
 
@@ -95,14 +96,17 @@ function PlaceSearch(props: PlaceSearchProps) {
 }
 
 /**
- * The widget hides its open list on Escape, but the key would also close a surrounding sheet.
+ * Keys meant for the widget's open list: Escape must not also close a surrounding sheet, and Enter
+ * (picks a suggestion) must not also submit the form.
  * Add this before creating the widget, which then still gets the key, on the same element.
  */
-function keepEscapeInOpenList(input: HTMLInputElement) {
+function keepKeysInOpenList(input: HTMLInputElement) {
   const onKeyDown = (event: KeyboardEvent) => {
-    if (event.key !== "Escape") return
+    if (event.key !== "Escape" && event.key !== "Enter") return
     const listOpen = [...document.querySelectorAll<HTMLElement>(".pac-container")].some((list) => list.offsetHeight > 0)
-    if (listOpen) event.stopPropagation()
+    if (!listOpen) return
+    if (event.key === "Enter") event.preventDefault()
+    else event.stopPropagation()
   }
   input.addEventListener("keydown", onKeyDown)
   return () => input.removeEventListener("keydown", onKeyDown)
@@ -130,9 +134,10 @@ function PlaceAutocompleteInput({
 
   useEffect(() => {
     if (!places || failed || !inputRef.current) return
-    const releaseEscape = keepEscapeInOpenList(inputRef.current)
+    const releaseKeys = keepKeysInOpenList(inputRef.current)
     const ac = new places.Autocomplete(inputRef.current, {
-      fields: ["place_id", "name", "formatted_address", "geometry"],
+      // Basic fields only: contact or atmosphere fields bill higher SKUs.
+      fields: ["place_id", "name", "formatted_address", "geometry", "types"],
     })
     const listener = ac.addListener("place_changed", () => {
       const p = ac.getPlace()
@@ -143,12 +148,13 @@ function PlaceAutocompleteInput({
         lat: p.geometry.location.lat(),
         lng: p.geometry.location.lng(),
         google_place_id: p.place_id ?? "",
+        place_kind: googlePlaceKind(p.types, p.name),
       })
     })
     const cancelReplay = replayTypedText(inputRef.current, typedRef)
     return () => {
       cancelReplay()
-      releaseEscape()
+      releaseKeys()
       google.maps.event.removeListener(listener)
     }
   }, [places, failed, onSelectRef])
@@ -227,7 +233,7 @@ function DestinationAutocompleteInput({
 
   useEffect(() => {
     if (!places || failed || !inputRef.current) return
-    const releaseEscape = keepEscapeInOpenList(inputRef.current)
+    const releaseKeys = keepKeysInOpenList(inputRef.current)
     const ac = new places.Autocomplete(inputRef.current, {
       // `(regions)`: city, province/state and country only, no streets or businesses.
       types: ["(regions)"],
@@ -248,7 +254,7 @@ function DestinationAutocompleteInput({
     const cancelReplay = replayTypedText(inputRef.current, typedRef)
     return () => {
       cancelReplay()
-      releaseEscape()
+      releaseKeys()
       google.maps.event.removeListener(listener)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -360,6 +366,7 @@ function getPlaceDetails(
           lng: location.lng(),
           externalId: place.place_id ?? placeId,
           types: place.types,
+          placeKind: googlePlaceKind(place.types, place.name),
         })
       },
     )

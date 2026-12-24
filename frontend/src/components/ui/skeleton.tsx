@@ -7,9 +7,9 @@ interface SkeletonProps {
 
 const variants: Record<NonNullable<SkeletonProps["variant"]>, string> = {
   default: "rounded-lg",
-  text: "h-4 rounded",
+  text: "h-4 rounded-full",
   avatar: "h-10 w-10 rounded-full",
-  button: "h-9 w-24 rounded-xl",
+  button: "h-11 w-24 rounded-full",
   circle: "rounded-full",
 }
 

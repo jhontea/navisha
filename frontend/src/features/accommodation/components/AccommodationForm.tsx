@@ -9,14 +9,6 @@ import { Chip } from "@/components/Chip"
 import { Controller, useForm, useWatch } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { z } from "zod"
-import {
-  Building2,
-  Hash,
-  Hotel,
-  Home,
-  Users,
-  HelpCircle,
-} from "lucide-react"
 import { Textarea } from "@/components/ui/textarea"
 import {
   Select,
@@ -25,8 +17,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { cn } from "@/lib/utils"
-import { FormField } from "@/components/forms/FormField"
+import { TimeField } from "@/components/forms/TimeField"
 import { FormActions } from "@/components/forms/FormActions"
 import { useSaveError } from "@/components/forms/useSaveError"
 import {
@@ -42,19 +33,11 @@ import {
   ACCOMMODATION_TYPE_LABELS,
   DEFAULT_CHECK_IN_TIME,
   DEFAULT_CHECK_OUT_TIME,
-  type AccommodationType,
   type Accommodation,
   type CreateAccommodationInput,
   type StayDraft,
 } from "../types"
 import { stayNameFromPlace } from "../lib/stayName"
-
-const TYPE_ICON: Record<AccommodationType, typeof Hotel> = {
-  hotel: Hotel,
-  hostel: Users,
-  apartment: Home,
-  other: HelpCircle,
-}
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
 const CLOCK = /^([01]\d|2[0-3]):[0-5]\d$/
@@ -201,7 +184,7 @@ export function AccommodationForm({
       <fieldset disabled={isSubmitting} className="space-y-6">
       {/* Stay Type Selector */}
       <div>
-        <FormFieldLabel id="stay-type-label" className="mb-3 block">Stay type</FormFieldLabel>
+        <FormFieldLabel id="stay-type-label" className="mb-2 block">Stay type</FormFieldLabel>
         <Controller
           control={control}
           name="accommodation_type"
@@ -209,9 +192,8 @@ export function AccommodationForm({
             <div className="flex flex-wrap gap-2" role="group" aria-labelledby="stay-type-label">
               {ACCOMMODATION_TYPES.map((t) => {
                 const selected = field.value === t
-                const Icon = TYPE_ICON[t]
                 return (
-                  <Chip key={t} variant="option" pressed={selected} icon={Icon} onClick={() => field.onChange(t)}>
+                  <Chip key={t} pressed={selected} onClick={() => field.onChange(t)}>
                     {ACCOMMODATION_TYPE_LABELS[t]}
                   </Chip>
                 )
@@ -227,21 +209,14 @@ export function AccommodationForm({
           {/* Accommodation Name */}
           <div className="space-y-2">
             <FormFieldLabel htmlFor="stay-name" required>Stay name</FormFieldLabel>
-            <div className="relative">
-              <Building2 className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-              <Input
-                id="stay-name"
-                aria-required="true"
-                aria-invalid={Boolean(errors.name)}
-                aria-describedby={errors.name ? "stay-name-error" : undefined}
-                className={cn("h-auto", 
-                  "w-full pl-10 pr-4 py-2.5 rounded-xl border bg-card text-base focus:border-primary focus:ring-1 focus:ring-primary outline-hidden transition-all disabled:cursor-not-allowed disabled:bg-input/50 disabled:opacity-60",
-                  errors.name ? "border-destructive ring-1 ring-destructive/20" : "border-border",
-                )}
-                placeholder="e.g. Park Hyatt Tokyo"
-                {...register("name")}
-              />
-            </div>
+            <Input
+              id="stay-name"
+              aria-required="true"
+              aria-invalid={Boolean(errors.name)}
+              aria-describedby={errors.name ? "stay-name-error" : undefined}
+              placeholder="e.g. Park Hyatt Tokyo"
+              {...register("name")}
+            />
             <FormFieldError id="stay-name-error">{errors.name?.message}</FormFieldError>
           </div>
 
@@ -327,84 +302,67 @@ export function AccommodationForm({
           )}
         </div>
 
-        <div className="grid grid-cols-1 gap-3 min-[380px]:grid-cols-2">
-          <FormField
-            label="Check-in time"
-            htmlFor="stay-check-in-time"
-            optional
-            error={errors.check_in_time?.message}
-            errorId="stay-check-in-time-error"
-          >
-            <Input
-              id="stay-check-in-time"
-              type="time"
-              aria-invalid={Boolean(errors.check_in_time)}
-              aria-describedby={fieldDescriptionIds("stay-times-description", "stay-check-in-time-error", Boolean(errors.check_in_time))}
-              {...register("check_in_time")}
-            />
-          </FormField>
-          <FormField
-            label="Check-out time"
-            htmlFor="stay-check-out-time"
-            optional
-            error={errors.check_out_time?.message}
-            errorId="stay-check-out-time-error"
-          >
-            <Input
-              id="stay-check-out-time"
-              type="time"
-              aria-invalid={Boolean(errors.check_out_time)}
-              aria-describedby={fieldDescriptionIds("stay-times-description", "stay-check-out-time-error", Boolean(errors.check_out_time))}
-              {...register("check_out_time")}
-            />
-          </FormField>
-          <FormFieldDescription id="stay-times-description" className="min-[380px]:col-span-2">
-            Leave empty for the usual {DEFAULT_CHECK_IN_TIME} check-in and {DEFAULT_CHECK_OUT_TIME} check-out.
-          </FormFieldDescription>
-        </div>
+        <TimeField
+          label="Time"
+          optional
+          start={{
+            label: "Check-in",
+            id: "stay-check-in-time",
+            "aria-invalid": Boolean(errors.check_in_time),
+            "aria-describedby": fieldDescriptionIds("stay-times-description", "stay-check-in-time-error", Boolean(errors.check_in_time)),
+            ...register("check_in_time"),
+          }}
+          end={{
+            label: "Check-out",
+            id: "stay-check-out-time",
+            "aria-invalid": Boolean(errors.check_out_time),
+            "aria-describedby": fieldDescriptionIds("stay-times-description", "stay-check-out-time-error", Boolean(errors.check_out_time)),
+            ...register("check_out_time"),
+          }}
+          description={
+            <FormFieldDescription id="stay-times-description">
+              Leave empty for the usual {DEFAULT_CHECK_IN_TIME} check-in and {DEFAULT_CHECK_OUT_TIME} check-out.
+            </FormFieldDescription>
+          }
+          errors={[
+            { id: "stay-check-in-time-error", message: errors.check_in_time?.message },
+            { id: "stay-check-out-time-error", message: errors.check_out_time?.message },
+          ]}
+        />
       </div>
 
       {/* Confirmation Number */}
       <div className="space-y-2">
         <FormFieldLabel htmlFor="stay-confirmation" optional>Confirmation number</FormFieldLabel>
-        <div className="relative">
-          <Hash className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-          <Input
-            id="stay-confirmation"
-            aria-invalid={Boolean(errors.confirmation_number)}
-            aria-describedby={errors.confirmation_number ? "stay-confirmation-error" : undefined}
-            className="h-auto w-full pl-10 pr-4 py-2.5 rounded-xl border bg-card text-base focus:border-primary focus:ring-1 focus:ring-primary outline-hidden transition-all disabled:cursor-not-allowed disabled:bg-input/50 disabled:opacity-60"
-            placeholder="Optional: 1234-ABCD"
-            {...register("confirmation_number")}
-          />
-        </div>
+        <Input
+          id="stay-confirmation"
+          aria-invalid={Boolean(errors.confirmation_number)}
+          aria-describedby={errors.confirmation_number ? "stay-confirmation-error" : undefined}
+          placeholder="e.g. 1234-ABCD"
+          {...register("confirmation_number")}
+        />
         <FormFieldError id="stay-confirmation-error">{errors.confirmation_number?.message}</FormFieldError>
       </div>
 
       {/* Cost field */}
       {withCost && (
-        <div className="rounded-2xl bg-muted p-4">
-          <FormFieldLabel optional className="text-sm">Cost</FormFieldLabel>
-          <FormFieldDescription className="mt-1">
-            {initial
-              ? "Kept as an expense in the trip budget. Clear the amount to remove it."
-              : "Adds an expense to the trip budget when an amount is entered."}
-          </FormFieldDescription>
-          <div className="mt-3 grid grid-cols-[1fr_6rem] gap-3">
+        <div className="space-y-2">
+          <FormFieldLabel htmlFor="stay-cost" optional>Cost</FormFieldLabel>
+          <div className="grid grid-cols-[1fr_7rem] gap-3">
             {/* Hidden field for RHF */}
             <input {...register("amount")} type="hidden" />
             <Input
               type="text"
               inputMode="decimal"
               placeholder="0"
-              aria-label="Cost amount"
+              id="stay-cost"
+              aria-describedby="stay-cost-description"
               value={displayCost}
               onChange={(e) => {
                 const formatted = formatAmountInput(e.target.value, currencyDecimals(costCurrencyNow))
                 setDisplayCost(formatted)
                 setValue("amount", unformatAmountInput(formatted), { shouldValidate: false })
               }}
-              className="h-auto w-full px-4 py-2.5 rounded-xl border bg-card text-base focus:border-primary focus:ring-1 focus:ring-primary outline-hidden transition-all"
             />
             <Controller
               control={control}
@@ -420,7 +378,7 @@ export function AccommodationForm({
                     setValue("amount", unformatAmountInput(formatted), { shouldValidate: false })
                   }}
                 >
-                  <SelectTrigger>
+                  <SelectTrigger aria-label="Cost currency">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -434,6 +392,11 @@ export function AccommodationForm({
               )}
             />
           </div>
+          <FormFieldDescription id="stay-cost-description">
+            {initial
+              ? "Kept as an expense in the trip budget. Clear the amount to remove it."
+              : "Adds an expense to the trip budget when an amount is entered."}
+          </FormFieldDescription>
         </div>
       )}
 

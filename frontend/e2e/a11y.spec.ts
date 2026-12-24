@@ -25,10 +25,17 @@ async function scan(page: Page, label: string) {
 
 test.describe("accessibility", () => {
   test("public pages", async ({ page }) => {
-    await page.goto("/")
-    await scan(page, "landing")
-    await page.goto("/login")
-    await scan(page, "login")
+    for (const [path, label] of [
+      ["/", "landing"],
+      ["/login", "login"],
+      ["/contact", "contact"],
+      ["/privacy", "privacy"],
+      ["/terms", "terms"],
+      ["/no-such-page", "not found"],
+    ] as const) {
+      await page.goto(path)
+      await scan(page, label)
+    }
   })
 
   test("signed-in pages with content", async ({ page }, testInfo) => {
@@ -81,6 +88,7 @@ test.describe("accessibility", () => {
       [`/trips/${tripId}/bookings`, "bookings"],
       [`/trips/${tripId}/budget`, "budget"],
       [`/trips/${tripId}/summary`, "summary (empty)"],
+      [`/trips/${tripId}/print`, "print"],
       ["/trips/new", "new trip"],
       ["/trips/generate", "generate"],
       ["/profile", "profile"],

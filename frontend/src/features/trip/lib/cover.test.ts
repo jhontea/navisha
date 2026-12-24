@@ -6,7 +6,11 @@ describe("getDefaultTripCover", () => {
   it.each([
     ["Seoul, South Korea", "navisha-seoul.png"],
     ["Busan, Korea Selatan", "navisha-seoul.png"],
-    ["Makkah & Madinah, Saudi Arabia", "navisha-saudi-arabia.png"],
+    ["Madinah & Makkah, Saudi Arabia", "navisha-madinah.png"],
+    ["Makkah & Madinah, Saudi Arabia", "navisha-makkah.png"],
+    ["Madinah Saudi Arabia", "navisha-madinah.png"],
+    ["Mecca, Saudi Arabia", "navisha-makkah.png"],
+    ["Riyadh, Saudi Arabia", "navisha-saudi-arabia.png"],
     ["Jeddah", "navisha-saudi-arabia.png"],
     ["Tokyo, Japan", "navisha-tokyo.png"],
   ])("%s -> %s", (destination, file) => {

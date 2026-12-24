@@ -1,3 +1,5 @@
+import type { PlaceKind } from "@/features/location/placeKind"
+
 export interface Trip {
   id: string
   user_id: string
@@ -159,6 +161,8 @@ export interface ActivityDraft {
   location_verification?: "verified" | "needs_review"
   location_confidence?: number | null
   category: string // kuliner | wisata alam | budaya | belanja | transportasi | akomodasi
+  /** Set by resolveDraftLocations from the category and the place found. */
+  place_kind?: PlaceKind
   notes: string
 }
 
@@ -264,6 +268,7 @@ export interface PublicActivityPayload {
   lng?: number
   external_url?: string
   image_urls?: string[]
+  place_kind?: string
   /** A note's text (note activities only). */
   content?: string
 }

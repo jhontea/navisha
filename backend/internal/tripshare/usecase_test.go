@@ -99,8 +99,8 @@ func TestResolveValidToken(t *testing.T) {
 }
 
 func TestSanitizeLocationPayloadRemovesPrivateNotes(t *testing.T) {
-	got := string(sanitizePublicPayload("location", []byte(`{"location_name":"Shibuya","address":"Tokyo","notes":"private","google_place_id":"secret-ish"}`)))
-	if got != `{"address":"Tokyo","location_name":"Shibuya"}` {
+	got := string(sanitizePublicPayload("location", []byte(`{"location_name":"Shibuya","address":"Tokyo","place_kind":"shopping","notes":"private","google_place_id":"secret-ish"}`)))
+	if got != `{"address":"Tokyo","location_name":"Shibuya","place_kind":"shopping"}` {
 		t.Fatalf("sanitized payload = %s", got)
 	}
 }

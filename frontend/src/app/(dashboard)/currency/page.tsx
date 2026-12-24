@@ -7,12 +7,8 @@ export const metadata: Metadata = { title: "Currency converter" }
 
 export default function CurrencyPage() {
   return (
-    <main className="mx-auto w-full max-w-3xl px-margin-mobile pb-28 pt-6 md:px-margin-desktop md:pt-8">
-      <PageHeader
-        title="Currency"
-        accent="converter"
-        description="Live exchange rates for the currencies Navisha supports."
-      />
+    <main className="mx-auto w-full max-w-max-width px-edge pt-4 md:pt-10">
+      <PageHeader title="Currency converter" className="mb-4 md:mb-6" />
       <LazyCurrencyConverter />
     </main>
   )

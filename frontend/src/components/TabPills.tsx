@@ -44,8 +44,9 @@ export function TabPills({
     }
   }, [activeHref])
 
+  // The padding (cancelled by the margin) keeps the shadow from being clipped by the scroll box.
   return (
-    <nav ref={navRef} aria-label={ariaLabel} className={cn("max-w-full overflow-x-auto scrollbar-none", className)}>
+    <nav ref={navRef} aria-label={ariaLabel} className={cn("-m-3 max-w-[calc(100%+1.5rem)] overflow-x-auto p-3 scrollbar-none", className)}>
       <ul className="isolate inline-flex gap-1 rounded-full bg-card p-1 shadow-card">
         {items.map(({ href, label, icon: Icon, active, onIntent }) => (
           <li key={href}>
@@ -56,14 +57,12 @@ export function TabPills({
               onFocus={onIntent}
               aria-current={active ? "page" : undefined}
               className={cn(
-                "relative inline-flex h-10 items-center gap-1.5 whitespace-nowrap rounded-full px-4 text-sm font-bold transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
-                active
-                  ? "text-primary-soft-foreground"
-                  : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                "relative inline-flex h-11 items-center gap-2 whitespace-nowrap rounded-full px-4 text-sm font-extrabold transition-colors focus-visible:-outline-offset-3",
+                active ? "text-primary" : "text-muted-foreground hover:text-primary",
               )}
             >
               {active && <ActivePill layoutId={pillId} instant={scrolled} />}
-              {Icon && <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />}
+              {Icon && <Icon className="size-5 shrink-0" aria-hidden="true" />}
               {label}
             </Link>
           </li>

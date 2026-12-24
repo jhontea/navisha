@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import { getTripDateMetrics } from "./status"
-import { formatTripRange, groupTrips, pickNextUp, tripStats, tripTimingLabel } from "./home"
+import { featuredStay, formatTripRange, groupTrips, pickNextUp, tripStats, tripTimingLabel } from "./home"
 
 const today = new Date(2026, 9, 13) // 13 Oct 2026, local time
 
@@ -60,5 +60,18 @@ describe("tripStats", () => {
   it("counts trips, planned days and distinct currencies", () => {
     expect(tripStats([past1, past2, soon])).toEqual({ trips: 3, days: 6 + 10 + 3, currencies: 2 })
     expect(tripStats([])).toEqual({ trips: 0, days: 0, currencies: 0 })
+  })
+})
+
+describe("featuredStay", () => {
+  const stays = [
+    { id: "b", check_in: "2026-12-23", check_out: "2026-12-25" },
+    { id: "a", check_in: "2026-12-21", check_out: "2026-12-23" },
+  ]
+  it("prefers where you sleep that night, then the one you leave, then the next", () => {
+    expect(featuredStay(stays, "2026-12-23")?.id).toBe("b")
+    expect(featuredStay(stays, "2026-12-25")?.id).toBe("b")
+    expect(featuredStay(stays, "2026-12-20")?.id).toBe("a")
+    expect(featuredStay(stays, "2026-12-26")).toBeUndefined()
   })
 })

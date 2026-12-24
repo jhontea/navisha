@@ -15,6 +15,9 @@ export interface DateCircleDay {
   hasItems?: boolean
 }
 
+/** Put first in `days` for a choice of every day at once. */
+export const ALL_DAYS: DateCircleDay = { id: "all", date: "" }
+
 function parts(date: string) {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(date)
   if (!m) return null
@@ -26,7 +29,7 @@ function parts(date: string) {
 }
 
 /**
- * Day picker: one circle per trip day with the weekday and the date
+ * Day picker: one pill per trip day with the weekday and the date
  * (docs/DESIGN.md §5). The selected day is solid blue.
  * A radiogroup: Tab enters the selected day, arrow keys move and select.
  */
@@ -34,12 +37,18 @@ export function DateCircles({
   days,
   value,
   onChange,
+  today,
+  floating = false,
   className,
   "aria-label": ariaLabel = "Day",
 }: {
   days: DateCircleDay[]
   value: string | null
   onChange: (id: string) => void
+  /** "YYYY-MM-DD": that day reads "Today" instead of its weekday. */
+  today?: string
+  /** Over a map: narrower pills, each with its own shadow. */
+  floating?: boolean
   className?: string
   "aria-label"?: string
 }) {
@@ -89,11 +98,14 @@ export function DateCircles({
       ref={groupRef}
       role="radiogroup"
       aria-label={ariaLabel}
-      className={cn("-mx-1 flex gap-1.5 overflow-x-auto px-1 py-1 scrollbar-none", className)}
+      className={cn("-mx-1.5 flex gap-2 overflow-x-auto px-1.5 pt-1.5 pb-4 scrollbar-none", className)}
     >
       {days.map((day, index) => {
         const p = parts(day.date)
         const selected = index === selectedIndex
+        const isToday = day.date === today
+        const all = day.id === ALL_DAYS.id
+        const number = days[0].id === ALL_DAYS.id ? index : index + 1
         return (
           <button
             key={day.id}
@@ -103,24 +115,21 @@ export function DateCircles({
             type="button"
             role="radio"
             aria-checked={selected}
-            aria-label={p ? `Day ${index + 1}, ${p.weekday} ${p.d} ${p.month}${day.hasItems ? ", has plans" : ""}` : `Day ${index + 1}`}
+            aria-label={
+              all ? "All days" : p ? `Day ${number}, ${isToday ? "today, " : ""}${p.weekday} ${p.d} ${p.month}${day.hasItems ? ", has plans" : ""}` : `Day ${number}`
+            }
             tabIndex={selected ? 0 : -1}
             className={cn(
-              "flex size-15 shrink-0 flex-col items-center justify-center rounded-full border transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+              "flex min-h-14 flex-col items-center justify-center rounded-xl py-1 text-xs transition-colors",
+              floating ? "flex-[1_0_2.75rem] md:flex-[1_0_3.5rem]" : "flex-[1_0_3.5rem]",
+              floating && !selected && "shadow-card",
               selected
-                ? "border-primary bg-primary text-primary-foreground shadow-card"
-                : "bg-card text-foreground hover:border-primary/40 hover:bg-primary-soft/50",
+                ? "bg-primary text-primary-foreground shadow-active"
+                : "bg-card text-muted-foreground hover:bg-primary-soft",
             )}
           >
-            <span
-              className={cn(
-                "text-xs font-bold uppercase leading-none tracking-wide",
-                selected ? "text-primary-foreground" : "text-muted-foreground",
-              )}
-            >
-              {p?.short ?? ""}
-            </span>
-            <span className="mt-0.5 font-display text-xl font-extrabold leading-none tabular-nums">{p?.d ?? index + 1}</span>
+            <span>{all ? "All" : isToday ? "Today" : (p?.short ?? "")}</span>
+            <span className={cn("font-extrabold tabular-nums", all ? "text-base" : "text-xl")}>{all ? "days" : (p?.d ?? number)}</span>
           </button>
         )
       })}

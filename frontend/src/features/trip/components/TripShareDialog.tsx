@@ -3,7 +3,7 @@
 import { Input } from "@/components/ui/input"
 import { Chip } from "@/components/Chip"
 import { useEffect, useMemo, useState } from "react"
-import { Check, Copy, Link2, Loader2, ShieldCheck, Trash2 } from "lucide-react"
+import { Check, Copy, Loader2, Trash2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
@@ -66,43 +66,48 @@ export function TripShareDialog({ tripId, open, onOpenChange }: Props) {
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent>
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2"><Link2 className="h-4 w-4 text-primary" /> Share itinerary</DialogTitle>
+          <DialogTitle>Share itinerary</DialogTitle>
           <DialogDescription>Anyone with the link can view a read-only itinerary until it expires.</DialogDescription>
         </DialogHeader>
 
-        {loading && !link ? <div className="flex items-center justify-center py-8 text-muted-foreground"><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Checking link…</div> : link ? (
-          <div className="space-y-4">
-            <div className="rounded-xl border border-primary/20 bg-primary/5 p-3">
-              <div className="mb-2 flex items-center gap-2 text-sm font-medium"><ShieldCheck className="h-4 w-4 text-primary" /> Active read-only link</div>
-              <div className="flex gap-2"><Input readOnly value={url} aria-label="Share link" className="min-w-0 flex-1 text-sm" /><Button onClick={copy} className="rounded-full">{copied ? <Check /> : <Copy />}{copied ? "Copied" : "Copy"}</Button></div>
-              <p className="mt-2 text-xs text-muted-foreground">Expires {new Date(link.expires_at).toLocaleString()}</p>
+        {loading && !link ? (
+          <div className="flex items-center justify-center gap-2 py-8 text-muted-foreground"><Loader2 className="size-5 animate-spin" aria-hidden="true" /> Checking link…</div>
+        ) : link ? (
+          <div className="flex flex-col gap-2">
+            <p className="font-extrabold">Active read-only link</p>
+            <div className="flex gap-2">
+              <Input readOnly value={url} aria-label="Share link" className="min-w-0 flex-1" />
+              <Button onClick={copy} className="h-auto">{copied ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}{copied ? "Copied" : "Copy"}</Button>
             </div>
-            <p className="text-xs text-muted-foreground">Creating another link will immediately disable this one.</p>
+            <p className="text-muted-foreground">
+              Expires {new Date(link.expires_at).toLocaleString()}. Creating another link disables this one right away.
+            </p>
           </div>
         ) : (
-          <div className="space-y-3">
-            <p className="text-sm font-medium">Link duration</p>
-            <div className="grid grid-cols-3 gap-2">
+          <div className="flex flex-col gap-3">
+            <p className="font-extrabold">Link duration</p>
+            <div className="flex flex-wrap gap-2">
               {durations.map((item) => (
-                <Chip
-                  key={item.value}
-                  variant="option"
-                  pressed={duration === item.value}
-                  onClick={() => setDuration(item.value)}
-                  className="justify-center"
-                >
+                <Chip key={item.value} pressed={duration === item.value} onClick={() => setDuration(item.value)}>
                   {item.label}
                 </Chip>
               ))}
             </div>
-            <div className="rounded-xl bg-muted/50 p-3 text-xs text-muted-foreground">Private notes, budget, expenses, booking references, and profile details are never included.</div>
+            <p className="text-muted-foreground">Notes in your itinerary are included. Place and booking notes, to-dos, budget, expenses, booking references, and profile details are not.</p>
           </div>
         )}
-        {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
-        <DialogFooter className="flex-row justify-end">
-          {link ? <><Button variant="destructive" onClick={revoke} disabled={loading} className="rounded-full"><Trash2 /> Disable link</Button><Button variant="outline" onClick={generate} disabled={loading} className="rounded-full">Create new link</Button></> : <Button onClick={generate} disabled={loading} className="rounded-full px-5">{loading && <Loader2 className="animate-spin" />} Create share link</Button>}
+        {error && <p role="alert" className="text-destructive">{error}</p>}
+        <DialogFooter>
+          {link ? (
+            <>
+              <Button variant="destructive" onClick={revoke} disabled={loading}><Trash2 aria-hidden="true" /> Disable link</Button>
+              <Button variant="soft" onClick={generate} disabled={loading}>Create new link</Button>
+            </>
+          ) : (
+            <Button onClick={generate} disabled={loading}>{loading && <Loader2 className="animate-spin" aria-hidden="true" />} Create share link</Button>
+          )}
         </DialogFooter>
       </DialogContent>
     </Dialog>

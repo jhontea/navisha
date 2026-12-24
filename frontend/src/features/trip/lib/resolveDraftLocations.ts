@@ -1,5 +1,6 @@
 import type { TripDraft, ActivityDraft, LodgingDraft } from "../types"
 import { locationProvider, type LocationProvider, type PlaceQuery } from "@/features/location/provider"
+import { aiPlaceKind } from "@/features/location/placeKind"
 import { normalize, tokens, weightedJaccard, type PlaceCandidate } from "@/features/location/placeMatching"
 
 const NORMAL_CONFIDENCE = 0.58
@@ -66,6 +67,7 @@ export async function resolveDraftLocations(
   for (const day of cloned.days) {
     for (const act of day.activities) {
       if (act.type !== "location") continue
+      act.place_kind = aiPlaceKind(act.category, placeNames(act))
       if (act.lat != null && act.lng != null) continue
       const display = (act.location_name || act.title).trim()
       const name = (act.place_query || display).trim()
@@ -156,6 +158,11 @@ async function findInBatches(
   return Object.assign({}, ...results)
 }
 
+/** The names a place goes by, for aiPlaceKind. */
+export function placeNames(act: ActivityDraft) {
+  return `${act.location_name || act.title} ${act.place_query ?? ""}`
+}
+
 function markNeedsReview(act: ActivityDraft) {
   act.lat = null
   act.lng = null
@@ -173,12 +180,15 @@ function applyCandidate(act: ActivityDraft, match: ScoredCandidate) {
   act.lat = candidate.lat
   act.lng = candidate.lng
   act.google_place_id = candidate.externalId
+  act.place_kind = aiPlaceKind(act.category, placeNames(act), candidate.placeKind)
   act.location_verification = "verified"
   act.location_confidence = Math.round(match.score * 100)
 }
 
 function applyApproximate(act: ActivityDraft, match: ScoredCandidate) {
+  const kind = act.place_kind
   applyCandidate(act, match)
+  act.place_kind = kind // the rough pin may be another place
   act.location_verification = "needs_review"
 }
 

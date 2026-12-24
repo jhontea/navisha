@@ -76,6 +76,19 @@ describe("resolveDraftLocations", () => {
     expect(act.lat).toBe(35)
   })
 
+  it("sets the kind of place from the category and only a verified match", async () => {
+    const temple = (name: string): PlaceCandidate => ({ ...place(name, "Kyoto, Japan"), nearCity: true, placeKind: "temple" })
+    const p = provider((name) => (name === "Kinkaku-ji" ? [temple("Kinkaku-ji")] : [temple("Something else")]))
+    const input = draft([
+      activity("Kinkaku-ji"),
+      activity("Gion old town"),
+      { ...activity("Nishiki lunch"), category: "kuliner" },
+      { ...activity("Pantai Kuta"), category: "wisata alam", lat: 1, lng: 2 },
+    ])
+    const result = await resolveDraftLocations(input, "Kyoto, Japan", p)
+    expect(result.days[0].activities.map((a) => a.place_kind)).toEqual(["temple", "pin", "food", "beach"])
+  })
+
   it("leaves a poor match for review without coordinates", async () => {
     const p = provider(() => [place("Kuromon Market", "Osaka, Japan")])
     const result = await resolveDraftLocations(draft([activity("Nishiki Market")]), "Kyoto, Japan", p)

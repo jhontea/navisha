@@ -3,13 +3,15 @@
 import { Input } from "@/components/ui/input"
 import { useState } from "react"
 import dynamic from "next/dynamic"
-import { ArrowDownUp, Check, CheckSquare, LoaderCircle, MoreHorizontal, Pencil, X } from "lucide-react"
+import { ArrowDownUp, Check, CheckSquare, Hotel, LoaderCircle, MoreHorizontal, Pencil, Plane, StickyNote, X } from "lucide-react"
 
-import { buttonVariants, Button } from "@/components/ui/button"
+import { IconButton } from "@/components/IconButton"
+import { Button, buttonVariants } from "@/components/ui/button"
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { useUpdateDayTitle } from "@/features/trip/hooks/useTrips"
@@ -18,7 +20,11 @@ import { WeatherChip } from "@/features/trip/components/WeatherChip"
 import type { TripWeatherDay } from "@/features/trip/weather"
 import { useSortDayByTime } from "../hooks/useActivities"
 import { saveErrorMessage } from "@/lib/saveError"
+import { usePendingDeletes } from "@/lib/pendingDeletes"
+import { useDayTimeline } from "../hooks/useDayTimeline"
+import type { DaySheet } from "./DayActivities"
 import { DayActivitiesSkeleton } from "./DayActivitiesSkeleton"
+import { DayNoteSheet } from "./DayNoteSheet"
 
 const DayActivities = dynamic(
   () => import("./DayActivities").then((module) => module.DayActivities),
@@ -38,15 +44,14 @@ interface Props {
   destination?: string
   tripBaseCurrency: string
   days: Day[]
+  isToday: boolean
   /** This day's forecast, when it is within range. */
   weather?: TripWeatherDay
 }
 
-const MENU_ITEM = "min-h-10 px-3 text-sm"
-
 /**
- * The selected day (V4, one day at a time): two-tone header with the date and
- * the day title, a ⋯ menu, and the day's timeline.
+ * The selected day, one at a time: the date and day title with a ⋯ menu, the
+ * day's note, and its rows.
  */
 export function DayPanel({
   tripId,
@@ -54,12 +59,20 @@ export function DayPanel({
   dayNumber,
   date,
   title,
+  notes,
   destination,
   tripBaseCurrency,
   days,
+  isToday,
   weather,
 }: Props) {
   const [selectMode, setSelectMode] = useState(false)
+  const [sheet, setSheet] = useState<DaySheet | null>(null)
+  const [editingNote, setEditingNote] = useState(false)
+  const pendingDeletes = usePendingDeletes()
+  const timeline = useDayTimeline(tripId, dayId, date)
+  const isEmpty =
+    !timeline.isLoading && timeline.staticItems.length === 0 && timeline.activities.every((a) => pendingDeletes.has(a.id))
   const [editingTitle, setEditingTitle] = useState(false)
   const [currentTitle, setCurrentTitle] = useState(title)
   const [titleDraft, setTitleDraft] = useState(title)
@@ -114,60 +127,67 @@ export function DayPanel({
     }
   }
 
-  // "Sun, 10 May"
-  const dayLabel = new Date(date + "T00:00:00").toLocaleDateString("en-GB", {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-  })
+  // "10 May"
+  const dayLabel = new Date(date + "T00:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short" })
   return (
-    <section id={`day-${dayId}`} aria-labelledby={`day-heading-${dayId}`} className="rounded-2xl border bg-card shadow-card">
-      <div className="flex items-start gap-2 px-4 pb-1 pt-4 sm:px-5">
+    <section id={`day-${dayId}`} aria-labelledby={`day-heading-${dayId}`} className="flex flex-col gap-4 pt-2">
+      <div className="flex items-center gap-3">
         <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <h2 id={`day-heading-${dayId}`} className="font-display text-xl font-extrabold leading-tight text-foreground">
-              Day {dayNumber}
-              <span className="text-muted-foreground"> · {dayLabel}</span>
-            </h2>
+          <p className="flex flex-wrap items-center gap-x-3 text-xs text-muted-foreground md:text-sm">
+            {["Day " + dayNumber, dayLabel, isToday && "Today"].filter(Boolean).join(" · ")}
             {weather && <WeatherChip weather={weather} />}
-          </div>
-          {!editingTitle && currentTitle && (
-            <p className="mt-0.5 truncate text-sm font-semibold text-muted-foreground">{currentTitle}</p>
-          )}
+          </p>
+          <h2
+            id={`day-heading-${dayId}`}
+            className="font-display text-2xl font-extrabold text-balance wrap-anywhere text-foreground md:text-4xl"
+          >
+            {currentTitle || (isEmpty ? "No plans yet" : "Your plans")}
+          </h2>
         </div>
 
         <DropdownMenu>
           <DropdownMenuTrigger
             aria-label={`Day ${dayNumber} actions`}
-            className={buttonVariants({ variant: "ghost", size: "icon", className: "shrink-0 text-muted-foreground" })}
+            className={buttonVariants({ variant: "white", size: "icon" })}
           >
-            <MoreHorizontal className="h-5 w-5" aria-hidden="true" />
+            <MoreHorizontal aria-hidden="true" />
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-48">
-            <DropdownMenuItem className={MENU_ITEM} onClick={startTitleEdit}>
+          <DropdownMenuContent align="end" className="w-56">
+            <DropdownMenuItem onClick={startTitleEdit}>
               <Pencil aria-hidden="true" />
               {currentTitle ? "Edit day title" : "Add day title"}
             </DropdownMenuItem>
-            <DropdownMenuItem className={MENU_ITEM} onClick={() => setSelectMode(true)}>
+            <DropdownMenuItem onClick={() => setSelectMode(true)}>
               <CheckSquare aria-hidden="true" />
               Select & copy
             </DropdownMenuItem>
             <DropdownMenuItem
-              className={MENU_ITEM}
               disabled={!sortByTime.canSort || sortByTime.isPending}
               onClick={() => void sortByTime.sort().catch(() => undefined)}
             >
               <ArrowDownUp aria-hidden="true" />
               Sort by time
             </DropdownMenuItem>
+            <DropdownMenuItem onClick={() => setEditingNote(true)}>
+              <StickyNote aria-hidden="true" />
+              {notes ? "Edit note" : "Add note"}
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onClick={() => setSheet({ mode: "transport" })}>
+              <Plane aria-hidden="true" />
+              Add transport
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={() => setSheet({ mode: "stay" })}>
+              <Hotel aria-hidden="true" />
+              Add stay
+            </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
-
       </div>
 
       {editingTitle && (
-        <div className="px-4 pb-3 sm:px-5">
-          <div className="flex items-center gap-1.5">
+        <div>
+          <div className="flex items-center gap-2">
             <Input
               value={titleDraft}
               onChange={(event) => setTitleDraft(event.target.value)}
@@ -185,52 +205,53 @@ export function DayPanel({
               aria-invalid={Boolean(titleError)}
               aria-describedby={titleError ? `day-title-error-${dayId}` : undefined}
               placeholder="e.g. Arrival & Shibuya nights"
-              className="h-10 min-w-0 flex-1 rounded-full border bg-background px-4 text-sm text-foreground outline-hidden focus:border-primary focus:ring-2 focus:ring-ring/20 disabled:opacity-60"
+              className="min-w-0 flex-1"
             />
-            <Button
-              type="button"
+            <IconButton
+              label="Save day title"
+              variant="default"
+              icon={updateTitle.isPending ? <LoaderCircle className="animate-spin" /> : <Check />}
               onClick={() => void saveTitle()}
               disabled={updateTitle.isPending}
-              aria-label="Save day title"
-              variant="ghost" size="icon" className="shrink-0 text-primary"
-            >
-              {updateTitle.isPending ? (
-                <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" />
-              ) : (
-                <Check className="h-4 w-4" aria-hidden="true" />
-              )}
-            </Button>
-            <Button
-              type="button"
-              onClick={cancelTitleEdit}
-              disabled={updateTitle.isPending}
-              aria-label="Cancel editing day title"
-              variant="ghost" size="icon" className="shrink-0 text-muted-foreground"
-            >
-              <X className="h-4 w-4" aria-hidden="true" />
-            </Button>
+            />
+            <IconButton label="Cancel editing day title" variant="white" icon={<X />} onClick={cancelTitleEdit} disabled={updateTitle.isPending} />
           </div>
           {titleError && (
-            <p id={`day-title-error-${dayId}`} className="mt-1 text-xs text-destructive" role="alert">
+            <p id={`day-title-error-${dayId}`} className="mt-1 text-sm text-destructive" role="alert">
               {titleError}
             </p>
           )}
         </div>
       )}
 
-      <div className="px-2 pb-4 pt-3 sm:px-5">
-        <DayActivities
-          tripId={tripId}
-          dayId={dayId}
-          date={date}
-          dayNumber={dayNumber}
-          destination={destination}
-          tripBaseCurrency={tripBaseCurrency}
-          days={days}
-          selectMode={selectMode}
-          onSelectModeChange={setSelectMode}
-        />
-      </div>
+      {notes && (
+        <Button
+          variant="soft"
+          onClick={() => setEditingNote(true)}
+          className="h-auto w-full justify-start gap-3 rounded-xl py-3 text-left text-sm font-bold whitespace-normal"
+        >
+          <StickyNote className="text-primary" aria-hidden="true" />
+          <span className="sr-only">Edit note: </span>
+          <span className="line-clamp-4 min-w-0 whitespace-pre-wrap wrap-anywhere">{notes}</span>
+        </Button>
+      )}
+      {editingNote && (
+        <DayNoteSheet tripId={tripId} dayId={dayId} dayNumber={dayNumber} note={notes} onClose={() => setEditingNote(false)} />
+      )}
+
+      <DayActivities
+        tripId={tripId}
+        dayId={dayId}
+        date={date}
+        dayNumber={dayNumber}
+        destination={destination}
+        tripBaseCurrency={tripBaseCurrency}
+        days={days}
+        selectMode={selectMode}
+        onSelectModeChange={setSelectMode}
+        sheet={sheet}
+        onSheetChange={setSheet}
+      />
     </section>
   )
 }

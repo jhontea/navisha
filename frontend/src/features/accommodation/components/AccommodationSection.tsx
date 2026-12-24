@@ -2,15 +2,22 @@
 
 import { useState } from "react"
 import { AnimatePresence } from "motion/react"
-import { Hotel, Plus } from "lucide-react"
 
 import { Collapse } from "@/components/Collapse"
 import { EmptyState } from "@/components/EmptyState"
+import { LoadError } from "@/components/LoadError"
 import { ResponsiveSheet } from "@/components/ResponsiveSheet"
+import { Sticker } from "@/components/Sticker"
 import { Button } from "@/components/ui/button"
+import { Card } from "@/components/ui/card"
+import { Skeleton } from "@/components/ui/skeleton"
+import { stayHeading } from "@/features/trip/lib/bookings"
+import { featuredStay } from "@/features/trip/lib/home"
+import { toLocalISODate } from "@/features/trip/lib/status"
 import { dateSortKey } from "@/lib/calendar"
 import { linkedCost, linkedCostText } from "@/lib/linkedCost"
 import { scheduleDelete, usePendingDeletes } from "@/lib/pendingDeletes"
+import { useNow } from "@/lib/useNow"
 import { useExpenses } from "@/features/expense/hooks/useExpenses"
 import {
   useAccommodations,
@@ -18,24 +25,26 @@ import {
   useUpdateAccommodation,
 } from "../hooks/useAccommodations"
 import type { Accommodation } from "../types"
-import { AccommodationForm, AddStaySheet } from "./AddStaySheet"
+import { AccommodationForm } from "./AddStaySheet"
 import { AccommodationCard } from "./AccommodationCard"
 
 interface Props {
   tripId: string
   tripBaseCurrency: string
-  /** Trip days, to label bookings with their day number. */
-  days?: { date: string; day_number: number }[]
+  /** Trip days: the date picker opens on the trip. */
+  days?: { date: string }[]
   /** Trip destination, to bias the location search. */
   destination?: string
+  onAdd: () => void
 }
 
-/** Stay list; add and edit open in a sheet (bottom sheet on phones). */
-export function AccommodationSection({ tripId, tripBaseCurrency, days = [], destination }: Props) {
-  const { data, isLoading, isError } = useAccommodations(tripId)
-  const [sheet, setSheet] = useState<{ mode: "add" } | { mode: "edit"; item: Accommodation } | null>(null)
+/** Tonight's stay (or the next one) in full, the others folded; edit opens in a sheet. */
+export function AccommodationSection({ tripId, tripBaseCurrency, days = [], destination, onAdd }: Props) {
+  const { data, isLoading, isError, isFetching, refetch } = useAccommodations(tripId)
+  const [editing, setEditing] = useState<Accommodation | null>(null)
+  const today = toLocalISODate(useNow())
 
-  const updateMut = useUpdateAccommodation(sheet?.mode === "edit" ? sheet.item.id : "", tripId)
+  const updateMut = useUpdateAccommodation(editing?.id ?? "", tripId)
   const deleteMut = useDeleteAccommodation(tripId)
   // The edit form shows the cost only once the expenses are known, so a
   // save can never clear a cost it did not load.
@@ -51,38 +60,23 @@ export function AccommodationSection({ tripId, tripBaseCurrency, days = [], dest
     dateSortKey(x.check_in).localeCompare(dateSortKey(y.check_in)),
   )
 
+  // The one to show in full goes first; the rest stay in date order.
+  const featured = featuredStay(items, today)
+  const ordered = featured ? [featured, ...items.filter((x) => x !== featured)] : items
+
   return (
-    <section aria-labelledby="stays-heading">
-      <div className="mb-4 flex items-center justify-between gap-3">
-        <div>
-          <h2 id="stays-heading" className="font-display text-xl font-extrabold text-foreground">
-            Stays
-          </h2>
-          {items.length > 0 && (
-            <p className="text-sm text-muted-foreground">
-              {items.length} {items.length === 1 ? "stay" : "stays"}
-            </p>
-          )}
-        </div>
-        <Button onClick={() => setSheet({ mode: "add" })}>
-          <Plus aria-hidden="true" />
-          Add stay
-        </Button>
-      </div>
+    <section aria-labelledby="stays-heading" className="flex min-w-0 flex-col gap-3">
+      <h2 id="stays-heading" className="font-display text-xl font-extrabold text-foreground">
+        {featured ? stayHeading(featured, today) : "Stays"}
+      </h2>
 
       {isLoading && (
-        <div className="space-y-3" aria-label="Loading stays">
-          {[1, 2].map((i) => (
-            <div key={i} className="h-24 animate-pulse rounded-xl bg-skeleton" />
-          ))}
+        <div role="status" aria-label="Loading stays">
+          <Skeleton className="h-58 rounded-3xl md:h-72" />
         </div>
       )}
 
-      {isError && (
-        <p role="alert" className="rounded-2xl bg-destructive-bg p-6 text-center text-sm text-destructive">
-          Couldn&apos;t load stays. Check your connection and reload the page.
-        </p>
-      )}
+      {isError && <LoadError title="Couldn’t load your stays" retrying={isFetching} onRetry={() => void refetch()} />}
 
       {/* Each card pads its own bottom (pb-3) so a leaving one shrinks to 0; -mb-3 drops the last gap. */}
       {!isLoading && !isError && (
@@ -91,24 +85,26 @@ export function AccommodationSection({ tripId, tripBaseCurrency, days = [], dest
             {items.length === 0 && (
               <Collapse key="empty">
                 <div className="pb-3">
-                  <EmptyState
-                    icon={Hotel}
-                    size="sm"
-                    title="No stays yet"
-                    description="Add where you're sleeping each night: hotels, hostels or apartments."
-                    className="rounded-2xl border-2 border-dashed bg-card/60"
-                  />
+                  <Card>
+                    <EmptyState
+                      illustration={<Sticker name="hotel" className="size-16 md:size-16" />}
+                      size="sm"
+                      title="No stay booked"
+                      description="Add a stay so every night of your trip is covered."
+                      action={<Button onClick={onAdd}>Add stay</Button>}
+                    />
+                  </Card>
                 </div>
               </Collapse>
             )}
-            {items.map((a) => (
+            {ordered.map((a) => (
               <Collapse key={a.id}>
                 <div className="pb-3">
                   <AccommodationCard
                     accommodation={a}
-                    days={days}
                     cost={linkedCostText(expenses.data?.items, "accommodation", a.id)}
-                    onEdit={() => setSheet({ mode: "edit", item: a })}
+                    folded={a === featured ? undefined : a.check_out <= today ? "Earlier" : "Later"}
+                    onEdit={() => setEditing(a)}
                     onDelete={() =>
                       scheduleDelete({
                         id: a.id,
@@ -127,40 +123,26 @@ export function AccommodationSection({ tripId, tripBaseCurrency, days = [], dest
         </div>
       )}
 
-      <ResponsiveSheet
-        open={sheet?.mode === "edit"}
-        onOpenChange={(open) => !open && setSheet(null)}
-        title="Edit stay"
-      >
+      <ResponsiveSheet open={editing !== null} onOpenChange={(open) => !open && setEditing(null)} title="Edit stay">
         {/* Wait for the expenses: the form reads the linked cost once, and an empty cost on save deletes it. */}
-        {sheet?.mode === "edit" && !expenses.isPending && (
+        {editing && !expenses.isPending && (
           <AccommodationForm
-            initial={sheet.item}
+            initial={editing}
             tripBaseCurrency={tripBaseCurrency}
             withCost={expenses.isSuccess}
-            initialCost={linkedCost(expenses.data?.items, "accommodation", sheet.item.id)}
+            initialCost={linkedCost(expenses.data?.items, "accommodation", editing.id)}
             defaultDate={tripStart}
             tripEnd={tripEnd}
             searchContext={destination}
             isSubmitting={updateMut.isPending}
-            onCancel={() => setSheet(null)}
+            onCancel={() => setEditing(null)}
             onSubmit={async (input) => {
               await updateMut.mutateAsync(input)
-              setSheet(null)
+              setEditing(null)
             }}
           />
         )}
       </ResponsiveSheet>
-
-      <AddStaySheet
-        tripId={tripId}
-        tripBaseCurrency={tripBaseCurrency}
-        open={sheet?.mode === "add"}
-        onOpenChange={(open) => !open && setSheet(null)}
-        days={days}
-        destination={destination}
-      />
-
     </section>
   )
 }

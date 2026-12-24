@@ -8,7 +8,7 @@ export const metadata = {
 
 export default function TermsPage() {
   return (
-    <PublicPage title="Terms of" accent="Service" meta="Last updated: October 14, 2026">
+    <PublicPage title="Terms of" accent="Service" meta="Last updated: December 24, 2026">
       <LegalArticle>
           <section>
             <h2>1. Acceptance</h2>
@@ -32,7 +32,7 @@ export default function TermsPage() {
           </section>
           <section>
             <h2>6. Third-Party Services</h2>
-            <p className="text-muted-foreground">Geoapify (location search), OpenFreeMap (map tiles), Google Maps (optional maps and links), DeepSeek/OpenRouter (AI), CurrencyFreaks (exchange rates). Use is subject to each provider&rsquo;s terms.</p>
+            <p className="text-muted-foreground">Geoapify (location search), OpenFreeMap (map tiles), Google Maps (maps, location search, and links), DeepSeek/OpenRouter (AI), CurrencyFreaks (exchange rates). Use is subject to each provider&rsquo;s terms.</p>
           </section>
           <section>
             <h2>7. Intellectual Property</h2>

@@ -1,9 +1,13 @@
 "use client"
 
 import { Button } from "@/components/ui/button"
-import { useEffect, useMemo, useRef, useState } from "react"
+import { fieldClass } from "@/components/ui/input"
+import { cn } from "@/lib/utils"
+import { useEffect, useId, useMemo, useRef, useState } from "react"
 import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react"
+import { FormFieldLabel } from "@/components/forms/FormFieldState"
 import { getInclusiveDayCount } from "../lib/dates"
+import { formatTripRange } from "../lib/home"
 
 interface DateRangeValue {
   startDate: string
@@ -18,10 +22,8 @@ interface Props extends DateRangeValue {
   disabled?: boolean
   required?: boolean
   label?: string
-  /** Id for the trigger button, so an external <label htmlFor> can name it. */
+  /** Id of the trigger button. */
   id?: string
-  /** Keep the label for screen readers only when the parent already shows it. */
-  hideLabel?: boolean
   emptyText?: string
   endText?: string
   startHint?: string
@@ -45,8 +47,7 @@ export function TravelDateRangePicker({
   disabled = false,
   required = false,
   label = "Travel dates",
-  id,
-  hideLabel = false,
+  id: idProp,
   emptyText = "Select start and end dates",
   endText = "Select end date",
   startHint = "Choose the first day of your trip",
@@ -55,8 +56,11 @@ export function TravelDateRangePicker({
   defaultMonth,
   highlightRange,
 }: Props) {
+  const autoId = useId()
+  const id = idProp ?? autoId
   const containerRef = useRef<HTMLDivElement>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
+  const popupRef = useRef<HTMLDivElement>(null)
   const [isOpen, setIsOpen] = useState(false)
   const [visibleMonth, setVisibleMonth] = useState(() =>
     startOfMonth(parseISODate(startDate) ?? parseISODate(defaultMonth ?? "") ?? new Date()),
@@ -78,6 +82,8 @@ export function TravelDateRangePicker({
       triggerRef.current?.focus()
     }
 
+    // It opens under the field, which may be low on a phone screen or in a sheet.
+    popupRef.current?.scrollIntoView({ block: "nearest" })
     document.addEventListener("pointerdown", closeOnOutsideClick)
     document.addEventListener("keydown", closeOnEscape, true)
     return () => {
@@ -119,10 +125,14 @@ export function TravelDateRangePicker({
 
     onChange({ startDate, endDate: value }, true)
     setIsOpen(false)
+    triggerRef.current?.focus()
   }
 
   return (
-    <div ref={containerRef} className="relative">
+    <div ref={containerRef} className="relative flex min-w-0 flex-col gap-2">
+      <FormFieldLabel id={`${id}-label`} htmlFor={id} required={required}>
+        {label}
+      </FormFieldLabel>
       {/* eslint-disable-next-line no-restricted-syntax -- date range trigger styled as a field */}
       <button
         ref={triggerRef}
@@ -130,32 +140,23 @@ export function TravelDateRangePicker({
         type="button"
         onClick={() => setIsOpen((current) => !current)}
         disabled={disabled}
-        className={`flex w-full items-center gap-3 rounded-xl border bg-card px-4 py-2.5 text-left transition-all hover:border-primary/60 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary ${
-          hasError ? "border-destructive" : "border-border"
-        } disabled:cursor-not-allowed disabled:opacity-60`}
+        className={cn(fieldClass, "flex items-center gap-3 text-left", hasError && "border-destructive shadow-[inset_0_0_0_1px_hsl(var(--destructive))]")}
         aria-haspopup="dialog"
         aria-expanded={isOpen}
-        aria-describedby={errorId}
+        // A <label> alone would hide the chosen dates from the button's name.
+        aria-labelledby={`${id}-label ${id}-value`}
+        aria-describedby={hasError ? errorId : undefined}
       >
-        <CalendarDays
-          className="h-5 w-5 shrink-0 text-muted-foreground"
-          aria-hidden="true"
-        />
-        <span className="min-w-0 flex-1">
-          <span className={hideLabel ? "sr-only" : "block text-xs font-medium text-muted-foreground"}>
-            {label}
-            {required && <span className="sr-only"> required</span>}
-          </span>
-          <span
-            className={`block truncate text-sm ${
-              startDate ? "font-medium text-foreground" : "text-muted-foreground"
-            }`}
-          >
-            {formatDateRange(startDate, endDate, emptyText, endText)}
-          </span>
+        <CalendarDays className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
+        <span id={`${id}-value`} className={cn("min-w-0 flex-1 truncate tabular-nums", !startDate && "text-muted-foreground")}>
+          {!startDate
+            ? emptyText
+            : endDate
+              ? formatTripRange(startDate, endDate)
+              : `${formatTripRange(startDate, startDate)}, ${endText}`}
         </span>
         {displayedDuration !== null && (
-          <span className="shrink-0 rounded-full bg-primary-soft px-2.5 py-1 text-xs font-bold text-primary-soft-foreground">
+          <span className="shrink-0 rounded-full bg-primary-soft px-3 py-1 text-xs font-extrabold text-primary-soft-foreground">
             {displayedDuration}{" "}
             {displayedDuration === 1 ? durationUnit : `${durationUnit}s`}
           </span>
@@ -164,19 +165,22 @@ export function TravelDateRangePicker({
 
       {isOpen && (
         <div
+          ref={popupRef}
           role="dialog"
-          aria-label={`Choose ${label.toLowerCase()}`}
-          className="absolute left-0 top-full z-50 mt-2 w-full min-w-[296px] max-w-sm rounded-xl border border-border bg-popover p-3 text-popover-foreground shadow-xl"
+          aria-label="Choose dates"
+          className="absolute max-md:scroll-mb-24 -inset-x-pad top-full z-50 mt-2 rounded-xl bg-popover p-4 text-sm md:right-auto md:left-0 md:w-90 text-popover-foreground shadow-overlay"
         >
-          <div className="mb-3 flex items-center justify-between">
+          <div className="mb-2 flex items-center justify-between">
             <Button
               type="button"
               onClick={() => setVisibleMonth(addMonths(visibleMonth, -1))}
               aria-label="Previous month"
-variant="ghost" size="icon-sm" className="text-muted-foreground">
-              <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+              variant="ghost"
+              size="icon"
+            >
+              <ChevronLeft aria-hidden="true" />
             </Button>
-            <p className="text-sm font-semibold">
+            <p className="font-extrabold" aria-live="polite">
               {visibleMonth.toLocaleDateString("en-US", {
                 month: "long",
                 year: "numeric",
@@ -186,23 +190,25 @@ variant="ghost" size="icon-sm" className="text-muted-foreground">
               type="button"
               onClick={() => setVisibleMonth(addMonths(visibleMonth, 1))}
               aria-label="Next month"
-variant="ghost" size="icon-sm" className="text-muted-foreground">
-              <ChevronRight className="h-4 w-4" aria-hidden="true" />
+              variant="ghost"
+              size="icon"
+            >
+              <ChevronRight aria-hidden="true" />
             </Button>
           </div>
 
-          <div className="grid grid-cols-7 text-center">
+          <div className="grid grid-cols-7 gap-y-1 text-center">
             {WEEKDAYS.map((weekday) => (
               <span
                 key={weekday}
-                className="py-1 text-xs font-medium text-muted-foreground"
+                className="text-xs text-muted-foreground"
               >
                 {weekday}
               </span>
             ))}
-            {calendarDays.map((date) => {
+            {calendarDays.map((date, index) => {
+              if (!date) return <span key={`blank-${index}`} />
               const value = toISODate(date)
-              const isCurrentMonth = date.getMonth() === visibleMonth.getMonth()
               const isStart = value === startDate
               const isEnd = value === endDate
               const isInRange = Boolean(
@@ -242,13 +248,13 @@ variant="ghost" size="icon-sm" className="text-muted-foreground">
                   <button
                     type="button"
                     onClick={() => selectDate(date)}
-                    className={`relative flex h-9 w-full items-center justify-center rounded-full text-sm transition-colors focus-visible:z-10 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary ${
+                    className={`relative flex h-11 w-full items-center justify-center rounded-full font-extrabold transition-colors focus-visible:z-10 ${
                       isSelected
-                        ? "bg-primary font-bold text-primary-foreground"
-                        : `hover:bg-accent ${
+                        ? "bg-primary text-primary-foreground"
+                        : `hover:bg-primary-soft-hover ${
                             isHighlighted && isInRange
-                              ? "font-semibold text-primary-soft-foreground"
-                              : isCurrentMonth && value >= todayValue
+                              ? "text-primary-soft-foreground"
+                              : value >= todayValue
                                 ? "text-foreground"
                                 : "text-muted-foreground"
                           } ${
@@ -264,10 +270,11 @@ variant="ghost" size="icon-sm" className="text-muted-foreground">
                       year: "numeric",
                     })}
                     aria-pressed={isSelected}
+                    aria-current={isToday ? "date" : undefined}
                   >
                     {date.getDate()}
-                    {isToday && !isSelected && (
-                      <span className="absolute bottom-1 h-1 w-1 rounded-full bg-primary" />
+                    {isToday && (
+                      <span className="absolute bottom-1.5 size-1 rounded-full bg-current" aria-hidden="true" />
                     )}
                   </button>
                 </div>
@@ -275,7 +282,7 @@ variant="ghost" size="icon-sm" className="text-muted-foreground">
             })}
           </div>
 
-          <div className="mt-3 space-y-1 border-t border-border pt-2 text-center text-xs text-muted-foreground">
+          <div className="mt-2 space-y-1 text-xs text-muted-foreground md:text-sm">
             {highlightRange && (
               <p>Trip: {formatTripRange(highlightRange.start, highlightRange.end)}</p>
             )}
@@ -308,57 +315,11 @@ function addMonths(date: Date, amount: number) {
   return new Date(date.getFullYear(), date.getMonth() + amount, 1)
 }
 
+/** The days of the month, after a blank per weekday before the 1st. */
 function buildCalendarDays(month: Date) {
-  const firstDay = startOfMonth(month)
-  const gridStart = new Date(
-    firstDay.getFullYear(),
-    firstDay.getMonth(),
-    1 - firstDay.getDay(),
-  )
-
-  return Array.from({ length: 42 }, (_, index) =>
-    new Date(
-      gridStart.getFullYear(),
-      gridStart.getMonth(),
-      gridStart.getDate() + index,
-    ),
-  )
-}
-
-function formatDateRange(
-  startDate: string,
-  endDate: string,
-  emptyText: string,
-  endText: string,
-) {
-  const start = parseISODate(startDate)
-  const end = parseISODate(endDate)
-  if (!start) return emptyText
-  if (!end) {
-    return `${formatDate(start, true)} — ${endText}`
-  }
-
-  if (start.getFullYear() === end.getFullYear()) {
-    return `${formatDate(start, false)} — ${formatDate(end, true)}`
-  }
-
-  return `${formatDate(start, true)} — ${formatDate(end, true)}`
-}
-
-/** "Oct 24", "Oct 24 – Oct 25", or with years when the trip spans two. */
-export function formatTripRange(startDate: string, endDate: string) {
-  const start = parseISODate(startDate)
-  const end = parseISODate(endDate)
-  if (!start || !end) return ""
-  if (startDate === endDate) return formatDate(start, false)
-  const withYear = start.getFullYear() !== end.getFullYear()
-  return `${formatDate(start, withYear)} – ${formatDate(end, withYear)}`
-}
-
-function formatDate(date: Date, includeYear: boolean) {
-  return date.toLocaleDateString("en-US", {
-    month: "short",
-    day: "numeric",
-    ...(includeYear ? { year: "numeric" } : {}),
-  })
+  const year = month.getFullYear()
+  const index = month.getMonth()
+  const blanks = Array<null>(month.getDay()).fill(null)
+  const count = new Date(year, index + 1, 0).getDate()
+  return [...blanks, ...Array.from({ length: count }, (_, day) => new Date(year, index, day + 1))]
 }

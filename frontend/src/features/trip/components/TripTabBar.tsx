@@ -26,22 +26,23 @@ const TABS: Tab[] = [
 ]
 
 /**
- * Trip section tabs (docs/DESIGN.md §4.3). From md up: TabPills overlapping
- * the trip cover and sticky under the top bar. On phones: the floating nav,
+ * Trip section tabs (docs/DESIGN.md §4.3). From md up: TabPills on the trip
+ * cover, sticky under the top bar. On phones: the floating nav,
  * which replaces the global one inside a trip (one navigation at a time).
+ * `slim`: in the row of the slim header, left of its two buttons.
  */
-export function TripTabBar({ tripId }: { tripId: string }) {
+export function TripTabBar({ tripId, slim }: { tripId: string; slim: boolean }) {
   const pathname = usePathname()
   const queryClient = useQueryClient()
   const sentinelRef = useRef<HTMLDivElement>(null)
   const [stuck, setStuck] = useState(false)
 
-  // The pills stick 64px (top bar) + 28px (-mt-7) above where the sentinel sits.
+  // The pills stick at 64px (top bar) and sit 76px (-mt-19) above the sentinel.
   useEffect(() => {
     const el = sentinelRef.current
     if (!el) return
-    const io = new IntersectionObserver(([entry]) => setStuck(!entry.isIntersecting && entry.boundingClientRect.top < 92), {
-      rootMargin: "-92px 0px 0px 0px",
+    const io = new IntersectionObserver(([entry]) => setStuck(!entry.isIntersecting && entry.boundingClientRect.top < 140), {
+      rootMargin: "-140px 0px 0px 0px",
     })
     io.observe(el)
     return () => io.disconnect()
@@ -91,12 +92,17 @@ export function TripTabBar({ tripId }: { tripId: string }) {
 
   return (
     <>
-      {/* md+: pills that overlap the bottom edge of the trip cover, then stick under the top bar */}
-      <div ref={sentinelRef} className="hidden h-px md:block" aria-hidden="true" />
+      {/* md+: pills on the bottom of the trip cover, then stuck under the top bar. A sibling of the
+          cover, not a child: inside it they could not stick past its bottom edge. */}
+      <div ref={sentinelRef} className="-mb-px hidden h-px md:block" aria-hidden="true" />
       {/* Once stuck, a page-coloured band hides the content scrolling under the pills. */}
       <div
         className={cn(
-          "sticky top-16 z-30 -mt-7 hidden justify-center px-margin-desktop [view-transition-name:trip-tabs] md:flex",
+          "sticky top-16 z-30 hidden [view-transition-name:trip-tabs] md:flex",
+          // The header's title and buttons stay clickable around the pills.
+          slim
+            ? "pointer-events-none mx-auto -mt-16 mb-3 w-full max-w-max-width justify-end pr-[calc(var(--space-edge)+7.25rem)] *:pointer-events-auto"
+            : "-mt-19 mb-6 justify-center px-edge",
           stuck && "before:absolute before:inset-x-0 before:top-0 before:-bottom-2 before:bg-background/90 before:backdrop-blur-sm",
         )}
       >

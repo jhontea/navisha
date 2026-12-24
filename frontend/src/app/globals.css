@@ -5,6 +5,11 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* 960px is the only point where phone and desktop layouts switch (DESIGN.md §4). */
+@theme {
+  --breakpoint-md: 60rem;
+}
+
 @source inline("grid-cols-{1,2,3,4} md:grid-cols-{2,4} lg:grid-cols-3 gap-6");
 
 /*
@@ -56,6 +61,7 @@
 @layer base {
   body {
     font-family: var(--font-sans), system-ui, sans-serif;
+    font-weight: 700;
     font-variant-numeric: tabular-nums;
     background-color: hsl(var(--background));
     color: hsl(var(--foreground));
@@ -76,10 +82,23 @@
     pointer-events: none;
   }
 
-  /* Native controls inside forms share the same non-interactive treatment. */
-  form :where(input, textarea, select):disabled {
+  /* Two weights only: 700 for text, 900 for titles (DESIGN.md §3). */
+  h1, h2, h3 {
+    font-weight: 900;
+    letter-spacing: -0.03em;
+  }
+
+  /* One focus ring for everything; components only override it where it would be clipped. */
+  :focus-visible {
+    outline: 3px solid hsl(var(--ring));
+    outline-offset: 3px;
+  }
+
+  /* iOS fades disabled text on its own; keep it at the readable token colour. */
+  :where(input, textarea, select):disabled {
     cursor: not-allowed;
-    opacity: 0.6;
+    opacity: 1;
+    -webkit-text-fill-color: currentColor;
   }
 
   /* iOS sizes empty date/time inputs to their own intrinsic width and ignores
@@ -99,21 +118,27 @@
     cursor: pointer;
   }
 
-  /* Iter 3 — select: remove OS arrow + add chevron spacing */
+  /* Select: own chevron instead of the OS arrow. A data URL cannot read tokens, so the
+     --muted-foreground colour is repeated here per theme. */
   select {
     -webkit-appearance: none;
     -moz-appearance: none;
     appearance: none;
-    background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%236b7280' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='M6 8l4 4 4-4'/%3e%3c/svg%3e");
-    background-position: right 0.6rem center;
+    background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24'%3e%3cpath stroke='%23516783' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='m6 9 6 6 6-6'/%3e%3c/svg%3e");
+    background-position: right 1rem center;
     background-repeat: no-repeat;
-    background-size: 1.1em 1.1em;
-    padding-right: 2.25rem;
+    background-size: 1.25rem;
+    padding-right: 3rem;
+  }
+  @media screen {
+    .dark select {
+      background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24'%3e%3cpath stroke='%23a3afc5' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='m6 9 6 6 6-6'/%3e%3c/svg%3e");
+    }
   }
 }
 
 @layer base {
-  /* Design foundation V2 "Soft" — docs/DESIGN.md §2.
+  /* Design foundation V3 — docs/DESIGN.md §2.
      Light is the default theme; `.dark` on <html> is opt-in (theme toggle). */
   :root {
     /* ── Motion (DESIGN.md §6) — for plain CSS; utilities use duration-150/250 + ease-soft ── */
@@ -121,67 +146,77 @@
     --motion-base: 250ms;
 
     /* ── Core ── */
-    --background: 216 71.4% 97.3%;          /* #F3F7FD */
-    --foreground: 219 37.5% 22%;            /* #23324D · 12:1 */
-    --card: 0 0% 100%;
-    --card-foreground: 219 37.5% 22%;
-    --popover: 0 0% 100%;
-    --popover-foreground: 219 37.5% 22%;
-    --primary: 209 63.9% 16.3%;             /* #0F2A44 navy (logo) */
-    --primary-foreground: 0 0% 100%;        /* 14.6:1 */
-    --primary-soft: 213 31.4% 93.1%;        /* #E8EDF3 — active state tint */
-    --primary-soft-foreground: 212 54.1% 23.9%; /* #1C3B5E · 9.7:1 on tint */
-    --secondary: 218 64.7% 96.7%;
-    --secondary-foreground: 219 37.5% 22%;
-    --muted: 218 64.7% 96.7%;               /* #F1F5FC */
-    --muted-foreground: 219 15.6% 44.1%;    /* #5F6B82 · 5:1 */
-    --accent: 213 31.4% 93.1%;
-    --accent-foreground: 212 54.1% 23.9%;
-    --destructive: 4 76.5% 40%;             /* #B42318 */
+    --background: 210 62.5% 96.9%; /* #f2f7fc */
+    --foreground: 214 60% 19.6%; /* #142e50 */
+    --card: 0 0% 100%; /* #ffffff */
+    --card-foreground: 214 60% 19.6%; /* #142e50 */
+    --popover: 0 0% 100%; /* #ffffff */
+    --popover-foreground: 214 60% 19.6%; /* #142e50 */
+    --primary: 218.6 77.7% 43.9%; /* #1957c7 */
+    --primary-foreground: 0 0% 100%; /* #ffffff */
+    --primary-hover: 218.7 77.6% 38.4%; /* #164cae */
+    --primary-pressed: 218.4 77.6% 31.6%; /* #123f8f */
+    --primary-soft: 216 92.6% 94.7%; /* #e5effe */
+    --primary-soft-foreground: 218.4 77.6% 31.6%; /* #123f8f */
+    --primary-soft-hover: 212.9 91.3% 91%; /* #d3e6fd · hover on soft, loading blocks */
+    --primary-soft-pressed: 213.5 54.2% 81.2%; /* #b5cce9 */
+    --secondary: 216 92.6% 94.7%; /* #e5effe */
+    --secondary-foreground: 218.4 77.6% 31.6%; /* #123f8f */
+    --muted: 216 92.6% 94.7%; /* #e5effe */
+    --muted-foreground: 213.6 23.6% 41.6%; /* #516783 */
+    --accent: 216 92.6% 94.7%; /* #e5effe */
+    --accent-foreground: 218.4 77.6% 31.6%; /* #123f8f */
+    --destructive: 3.8 76.5% 40%; /* #b42218 */
     --destructive-foreground: 0 0% 100%;
-    --destructive-bg: 6 82.6% 95.5%;
-    --border: 215 51.5% 93.5%;              /* #E6EDF7 */
-    --input: 215 40% 88%;
-    --skeleton: var(--input);               /* loading blocks: --muted is ~1.02:1 on the page, too faint */
-    --ring: 209 63.9% 16.3%;
+    --destructive-bg: 6.3 82.6% 95.5%; /* #fdecea */
+    --border: 211.4 51.2% 92%; /* #e0eaf5 */
+    --input: 215.4 25.7% 57.3%; /* #768dae */
+    --skeleton: var(--primary-soft-hover);
+    --ring: 218.4 77.6% 31.6%; /* #123f8f */
     --radius: 1rem;
 
     /* ── Status ── */
     --warning: 35 100% 30.2%;               /* #9A5B00 */
     --warning-foreground: 0 0% 100%;
     --warning-bg: 37 100% 93.9%;
-    --info: 212 54.1% 23.9%;
+    --info: 218.4 77.6% 31.6%; /* #123f8f */
     --info-foreground: 0 0% 100%;
-    --info-bg: 213 31.4% 93.1%;
-    --success: 149 58.1% 29%;               /* #1F7548 */
+    --info-bg: 216 92.6% 94.7%; /* #e5effe */
+    --success: 148.6 58.1% 29%; /* #1f7548 */
     --success-foreground: 0 0% 100%;
-    --success-bg: 148 45.5% 93.5%;
+    --success-bg: 148 45.5% 93.5%; /* #e7f6ee */
 
     /* ── Expense categories (fixed order, CVD-checked; DESIGN.md §12.1) ── */
-    --cat-stay: 213 68% 50%;      /* #2a78d6 */
-    --cat-transport: 159 73% 40%; /* #1baf7a */
-    --cat-food: 17 82% 56%;       /* #eb6834 */
-    --cat-activity: 249 48% 44%;  /* #4a3aa7 */
-    --cat-gift: 337 70% 70%;      /* #e87ba4 */
-    --cat-shopping: 41 100% 46%;  /* #eda100 */
-    --cat-other: 215 8% 53%;      /* #7d8590 */
+    --cat-stay: 212.8 67.7% 50.2%; /* #2a78d6 */
+    --cat-transport: 158.5 73.3% 39.6%; /* #1baf7a */
+    --cat-food: 17 82.1% 56.3%; /* #eb6834 */
+    --cat-activity: 248.8 48.4% 44.1%; /* #4a3aa7 */
+    --cat-gift: 337.4 70.3% 69.6%; /* #e87ba4 */
+    --cat-shopping: 188.7 88.7% 38.2%; /* #0b9fb8 */
+    --cat-other: 214.7 7.9% 52.7%; /* #7d8590 */
 
     /* ── Covers are always dusk-dark, in both themes (DESIGN.md §2.4) ── */
     --on-cover: 0 0% 100%;
+    --on-cover-muted: 218.3 100% 92.9%; /* #dbe8ff · second line on a cover */
+    --cover-blue: 218.6 77.7% 43.9%; /* #1957c7 · the stay card */
+    --shade: 216.7 79.4% 13.3%; /* #071c3d · cover shade, dialog scrim */
     --cover-button: 0 0% 100%;
-    --cover-button-foreground: 219 37.5% 22%;
-    --cover-fallback: radial-gradient(120% 70% at 78% 100%, rgb(244 162 107 / 0.55) 0%, rgb(198 162 153 / 0.22) 30%, transparent 60%),
-      linear-gradient(180deg, #011334 0%, #0e2b53 55%, #205a81 100%);
+    --cover-button-foreground: 218.4 77.6% 31.6%; /* #123f8f */
+    --cover-fallback: linear-gradient(hsl(var(--shade)), #123f8f);
 
-    /* ── Map palette (MapLibre style, V4) ── */
-    --map-land: 218 66.7% 97.6%;
-    --map-water: 214 88.9% 92.9%;
-    --map-park: 135 42.1% 92.5%;
-    --map-road: 0 0% 100%;
+    /* ── Maps: the land around and behind a map, and the route drawn on it ── */
+    --map-land: #e0ebfd; /* same as the land in the map ID's light style */
+    --map-route: #3a78d0;
+    --map-hole: #fff;
 
-    /* Two elevation levels: cards and overlays. Blue-tinted, very soft. */
-    --shadow-card: 0 2px 4px rgb(54 115 219 / 0.04), 0 12px 32px rgb(54 115 219 / 0.08);
-    --shadow-overlay: 0 16px 48px rgb(35 50 77 / 0.16);
+    /* Three elevation levels: card, active (main button, chosen day), floating (menu, dialog, toast). */
+    --shadow-card: 0 6px 24px #2545720f;
+    --shadow-active: 0 5px 12px #1957c72b;
+    --shadow-overlay: 0 6px 28px #13365e32;
+
+    /* Spacing roles: inside a card, and page edge. Both grow at md (960px). */
+    --space-pad: 1rem;
+    --space-edge: 1rem;
 
     /* Toasts sit above dialogs and sheets. */
     --z-toast: 500;
@@ -189,58 +224,69 @@
     color-scheme: light;
   }
 
+  @media (min-width: 60rem) {
+    :root {
+      --space-pad: 1.5rem;
+      --space-edge: 1.5rem;
+    }
+  }
+
   /* Screen only: printing is always on the light palette. */
   @media screen {
   .dark {
-    --background: 221 41% 12%;              /* #121A2B */
-    --foreground: 219 51.5% 93.5%;          /* #E6ECF7 */
-    --card: 220 36.6% 16.1%;                /* #1A2438 */
-    --card-foreground: 219 51.5% 93.5%;
-    --popover: 220 36.6% 16.1%;
-    --popover-foreground: 219 51.5% 93.5%;
-    --primary: 218 100% 76.3%;              /* #86B2FF */
-    --primary-foreground: 220 46.2% 10.2%;  /* 8.5:1 */
-    --primary-soft: 218 46.1% 22.5%;        /* #1F3254 */
-    --primary-soft-foreground: 219 100% 86.9%;
-    --secondary: 220 35.3% 20%;
-    --secondary-foreground: 219 51.5% 93.5%;
-    --muted: 220 35.3% 20%;                 /* #212D45 */
-    --muted-foreground: 219 22.7% 70.6%;    /* #A3AFC5 · 7.9:1 */
-    --accent: 218 46.1% 22.5%;
-    --accent-foreground: 219 100% 86.9%;
-    --destructive: 5 100% 75.1%;            /* #FF8A80 */
-    --destructive-foreground: 221 41% 12%;
-    --destructive-bg: 0 38.1% 16.5%;
-    --border: 221 31.1% 23.9%;              /* #2A3650 */
-    --input: 221 28% 30%;
-    --skeleton: var(--muted);
-    --ring: 218 100% 76.3%;
+    --background: 220.8 41% 12%; /* #121a2b */
+    --foreground: 218.8 51.5% 93.5%; /* #e6ecf7 */
+    --card: 220 36.6% 16.1%; /* #1a2438 */
+    --card-foreground: 218.8 51.5% 93.5%; /* #e6ecf7 */
+    --popover: 220 36.6% 16.1%; /* #1a2438 */
+    --popover-foreground: 218.8 51.5% 93.5%; /* #e6ecf7 */
+    --primary: 218.2 100% 76.3%; /* #86b2ff */
+    --primary-foreground: 220 46.2% 10.2%; /* #0e1626 */
+    --primary-hover: 218.3 100% 81.6%; /* #a1c3ff */
+    --primary-pressed: 218.5 100% 86.9%; /* #bcd4ff */
+    --primary-soft: 218.5 46.1% 22.5%; /* #1f3254 */
+    --primary-soft-foreground: 218.5 100% 86.9%; /* #bcd4ff */
+    --primary-soft-hover: 218.8 44.2% 28.8%; /* #29406a */
+    --primary-soft-pressed: 218.4 41% 35.9%; /* #365181 */
+    --secondary: 218.5 46.1% 22.5%; /* #1f3254 */
+    --secondary-foreground: 218.5 100% 86.9%; /* #bcd4ff */
+    --muted: 218.5 46.1% 22.5%; /* #1f3254 */
+    --muted-foreground: 218.8 22.7% 70.6%; /* #a3afc5 */
+    --accent: 218.5 46.1% 22.5%; /* #1f3254 */
+    --accent-foreground: 218.5 100% 86.9%; /* #bcd4ff */
+    --destructive: 348.4 100% 80.8%; /* #ff9db0 */
+    --destructive-foreground: 220 46.2% 10.2%; /* #0e1626 */
+    --destructive-bg: 345 38.1% 16.5%; /* #3a1a22 */
+    --border: 221.1 31.1% 23.9%; /* #2a3650 */
+    --input: 218.6 23.5% 53.3%; /* #6c80a4 */
+    --ring: 218.5 100% 86.9%; /* #bcd4ff */
 
     --warning: 36 89.1% 63.9%;
     --warning-foreground: 221 41% 12%;
     --warning-bg: 36 52.6% 14.9%;
-    --info: 219 100% 86.9%;
+    --info: 218.5 100% 86.9%; /* #bcd4ff */
     --info-foreground: 221 41% 12%;
-    --info-bg: 218 46.1% 22.5%;
-    --success: 149 56.8% 63.7%;
+    --info-bg: 218.5 46.1% 22.5%; /* #1f3254 */
+    --success: 149.1 56.8% 63.7%; /* #6ed7a1 */
     --success-foreground: 221 41% 12%;
-    --success-bg: 154 37.8% 14.5%;
+    --success-bg: 154.3 37.8% 14.5%; /* #173327 */
 
-    --cat-stay: 212 73.5% 62.9%;
-    --cat-transport: 158 62.4% 49%;
-    --cat-food: 18 83.6% 64.1%;
-    --cat-activity: 249 61.7% 68.2%;
-    --cat-gift: 337 72.4% 75.9%;
-    --cat-shopping: 41 90.9% 57.1%;
-    --cat-other: 215 9.2% 63.7%;
+    --cat-stay: 211.9 73.5% 62.9%; /* #5b9ce6 */
+    --cat-transport: 158.1 62.4% 49%; /* #2fcb92 */
+    --cat-food: 18 83.6% 64.1%; /* #f08557 */
+    --cat-activity: 249 61.7% 68.2%; /* #8b7ce0 */
+    --cat-gift: 337.1 72.4% 75.9%; /* #ee95b7 */
+    --cat-shopping: 188.4 69% 53.1%; /* #35c3da */
+    --cat-other: 215.3 9.2% 63.7%; /* #9aa1ab */
 
-    --map-land: 220 41.8% 15.5%;
-    --map-water: 215 54.8% 22.5%;
-    --map-park: 153 34.2% 15.5%;
-    --map-road: 220 36.8% 22.4%;
+    --map-land: #22375c; /* same as the land in the map ID's dark style */
+    --map-route: #86b1f5;
+    --map-hole: #3b5684;
 
-    --shadow-card: 0 2px 4px rgb(0 0 0 / 0.2), 0 12px 32px rgb(0 0 0 / 0.25);
-    --shadow-overlay: 0 16px 48px rgb(0 0 0 / 0.45);
+    --shadow-card: 0 6px 24px #0003;
+    --shadow-active: 0 5px 12px #0004;
+    /* The hairline shows the edge: a shadow alone is invisible on the dark page. */
+    --shadow-overlay: 0 0 0 1px #2a3650, 0 6px 28px #0008;
 
     color-scheme: dark;
   }
@@ -253,6 +299,67 @@
   /* Plain page background (D1: no decorative mesh gradient). */
   body {
     @apply bg-background text-foreground;
+  }
+}
+
+/* Colours of the approved drawings (components/illustrations). Fixed artwork, not UI tokens. */
+.map-art {
+  --m-land: #e0ebfd;
+  --m-land2: #d5e4fb;
+  --m-road: #fff;
+  --m-river: #a9c8f2;
+  --m-park: #cfeadf;
+  --m-route: #3a78d0;
+}
+.login-art {
+  --art-bg: #e5effe;
+  --art-floor: #cfe1fb;
+  --art-paper: #fff;
+  --art-shade: #d3e6fd;
+  --art-edge: #a9c8f2;
+  --art-mid: #5b93dc;
+  --art-mid2: #3a78d0;
+  --art-blue: #1957c7;
+  --art-blue2: #123f8f;
+  --art-ink: #254361;
+  --art-coral: #ff8974;
+  --art-coral2: #d9606a;
+}
+@media screen {
+  .dark .map-art {
+    --m-land: #22375c;
+    --m-land2: #263e67;
+    --m-road: #3b5684;
+    --m-river: #17294a;
+    --m-park: #2c5560;
+    --m-route: #86b1f5;
+  }
+  .dark .login-art {
+    --art-bg: #1b2c4c;
+    --art-floor: #2a4470;
+    --art-paper: #dfe9f9;
+    --art-shade: #b9cfee;
+    --art-edge: #86a9dc;
+    --art-blue: #2a69d8;
+    --art-blue2: #1a4fae;
+  }
+}
+/* The profile scenery is one file for both themes; dark mode turns it to night. */
+@media screen {
+  .dark .scene-art img {
+    filter: brightness(.78) contrast(1.5) saturate(.7);
+  }
+  .dark .scene-art::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: #4c5a78;
+    mix-blend-mode: multiply;
+  }
+}
+@media (max-width: 59.99rem) {
+  .login-art-calendar {
+    transform: translate(210px, 261px) scale(.88) translate(-210px, -261px);
   }
 }
 
@@ -277,36 +384,27 @@
 /* App feedback toast — clear of the mobile bottom nav. */
 .navisha-toast-container {
   position: fixed;
-  right: 1rem;
-  bottom: calc(5rem + env(safe-area-inset-bottom));
+  right: 5.25rem; /* phones: clear of the floating add button */
+  bottom: calc(max(0.75rem, env(safe-area-inset-bottom)) + 4.75rem);
+  left: 0.75rem;
   z-index: var(--z-toast);
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 0.625rem;
-  width: min(24rem, calc(100vw - 2rem));
+  display: grid;
+  gap: 0.5rem;
   pointer-events: none;
   view-transition-name: toast; /* anchored above the tab crossfade (§6) */
 }
 
-/* Phones: keep clear of the floating add button. */
-@media (max-width: 47.99rem) {
-  .navisha-toast-container {
-    right: 5.25rem;
-    width: min(24rem, calc(100vw - 6.25rem));
-  }
-}
-
 .navisha-toast {
-  width: fit-content;
-  max-width: 100%;
-  padding: 0.75rem 1rem;
-  border: 1px solid hsl(var(--border));
-  border-radius: 1.25rem;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 3.75rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: 1.5rem;
+  background: hsl(var(--card));
   color: hsl(var(--foreground));
-  font-family: inherit;
   font-size: 0.875rem;
-  font-weight: 700;
+  font-weight: 900;
   line-height: 1.35;
   box-shadow: var(--shadow-overlay);
   opacity: 0;
@@ -314,46 +412,59 @@
   transition: opacity 180ms ease, transform 180ms ease;
 }
 
+.navisha-toast-icon {
+  display: grid;
+  flex: none;
+  width: 2rem;
+  height: 2rem;
+  place-items: center;
+  border-radius: 9999px;
+  background: hsl(var(--success-bg));
+  color: hsl(var(--success));
+}
+.navisha-toast-icon svg {
+  width: 1.25rem;
+  height: 1.25rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.navisha-toast-error .navisha-toast-icon {
+  background: hsl(var(--destructive-bg));
+  color: hsl(var(--destructive));
+}
+
+.navisha-toast-text {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .navisha-toast-with-action {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  padding-right: 0.375rem;
   pointer-events: auto;
 }
 
 .navisha-toast-action {
+  flex: none;
   min-height: 2.75rem;
   padding: 0 1rem;
   border-radius: 9999px;
-  color: hsl(var(--primary));
-  font-weight: 600;
-}
-
-.navisha-toast-action:hover {
   background: hsl(var(--primary-soft));
+  color: hsl(var(--primary-soft-foreground));
+  font-weight: 900;
+}
+.navisha-toast-action:hover {
+  background: hsl(var(--primary-soft-hover));
 }
 
-.navisha-toast-action:focus-visible {
-  outline: 2px solid hsl(var(--ring));
-  outline-offset: 2px;
-}
-
-.navisha-toast-info {
-  border-color: hsl(var(--primary) / 0.35);
-  background: hsl(var(--card));
-}
-
-.navisha-toast-error {
-  border-color: hsl(var(--destructive) / 0.45);
-  background: hsl(var(--destructive) / 0.12);
-  color: hsl(var(--destructive));
-}
-
-@media (min-width: 768px) {
+@media (min-width: 60rem) {
   .navisha-toast-container {
     right: 1.5rem;
     bottom: 1.5rem;
+    left: auto;
+    width: 25rem;
   }
 }
 .pac-item:first-child {
@@ -376,16 +487,7 @@
   color: hsl(var(--primary));
 }
 
-/* ── Page entrance animation ── */
-@keyframes fadeIn {
-  from { opacity: 0; transform: translateY(8px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-.animate-fade-in {
-  animation: fadeIn 0.3s ease-out both;
-}
-
-/* Opacity-only entrance for wrappers that hold fixed/sticky children (FAB, sticky
+/* Opacity-only entrance for wrappers that hold fixed/sticky children (sticky
    bars): tw-animate `fade-in` sets transform + filter, which re-anchors fixed
    descendants. No fill-mode, so nothing lingers after the animation. */
 @keyframes fade-only {
@@ -412,38 +514,17 @@
   }
 }
 
-/* Autogen wait (C16): stared at for 1-3 minutes, so slow and small. With reduced
-   motion nothing here runs. Only translate/rotate move, so the sticky wrapper is never re-anchored. */
-.autogen-plane {
-  transform-origin: 51% 31%; /* the plane's center in its viewBox */
+/* The plane on the AI Plan wait: looked at for minutes, so slow and small. The reduced-motion
+   rule at the end of this file stops it. */
+@keyframes drift {
+  50% { translate: 0 -6px; }
 }
-@keyframes autogen-plane {
-  0%, 100% { translate: 0 0; rotate: -3deg; }
-  50% { translate: 0 -5px; rotate: 3deg; }
-}
-@keyframes autogen-clouds {
-  0%, 100% { translate: 0; }
-  50% { translate: 5px; }
-}
-@keyframes autogen-bar {
-  from { translate: -100%; }
-  to { translate: 250%; }
-}
-@media (prefers-reduced-motion: no-preference) {
-  .autogen-plane {
-    animation: autogen-plane 5s ease-in-out infinite;
-  }
-  .autogen-clouds {
-    animation: autogen-clouds 6s ease-in-out infinite;
-  }
-  .autogen-bar {
-    animation: autogen-bar 2.4s ease-in-out infinite;
-  }
+.animate-drift {
+  animation: drift 2.4s ease-in-out infinite;
 }
 
-/* Landing reveal (C19, P9 A). CSS only: the landing ships no animation JS. The hero cover
-   image is the LCP and never animates. `translate`, not `transform`, so the pass keeps its
-   `-rotate-2`. Nothing here applies with reduced motion, so nothing ever starts hidden.
+/* Landing reveal (C19, P9 A). CSS only: the landing ships no animation JS.
+   Nothing here applies with reduced motion, so nothing ever starts hidden.
    Screen only: in print the view() timeline never advances and `backwards` would keep the
    cards at opacity 0. */
 @keyframes landing-rise-8 {
@@ -456,7 +537,7 @@
   .landing-hero-text {
     animation: landing-rise-8 var(--motion-base) cubic-bezier(.2, .8, .2, 1) backwards;
   }
-  .landing-hero-pass {
+  .landing-hero-demo {
     animation: landing-rise-16 400ms cubic-bezier(.2, .8, .2, 1) 80ms backwards;
   }
   /* Driven by scroll, where time delays do not apply: the stagger (--i, column index) shifts
@@ -497,10 +578,7 @@
 ::view-transition-new(trip-day),
 ::view-transition-old(trip-days),
 ::view-transition-new(trip-days),
-::view-transition-new(trip-list),
-::view-transition-group(fab),
-::view-transition-old(fab),
-::view-transition-new(fab) {
+::view-transition-new(trip-list) {
   animation-duration: var(--motion-base);
   animation-timing-function: cubic-bezier(.2, .8, .2, 1);
 }
@@ -511,10 +589,9 @@
 ::view-transition-group(trip-days) {
   animation-name: none;
 }
-/* The sticky day bar and the phone FAB stay above the crossfading day (unchanged, so their
-   own crossfade is invisible) and below the anchors; on a tab switch they fade like content. */
-::view-transition-group(trip-days),
-::view-transition-group(fab) {
+/* The sticky day bar stays above the crossfading day (unchanged, so its own crossfade is
+   invisible) and below the anchors; on a tab switch it fades like content. */
+::view-transition-group(trip-days) {
   z-index: 99;
 }
 /* Day switch (transition type from setActiveDayId): the day bar shows live, so the new
@@ -567,17 +644,17 @@
   z-index: 100; /* above the fading tab content and day bar, below the anchors */
 }
 ::view-transition-image-pair(.trip-cover) {
-  --hero-radius: 0 0 1.5rem 1.5rem;
+  --hero-radius: 0 0 2rem 2rem;
   overflow: hidden;
   animation: trip-cover-radius 380ms cubic-bezier(.2, .8, .2, 1) both;
 }
-@media (min-width: 768px) {
+@media (min-width: 60rem) {
   ::view-transition-image-pair(.trip-cover) {
-    --hero-radius: 1.5rem;
+    --hero-radius: 2rem;
   }
 }
 @keyframes trip-cover-radius {
-  from { border-radius: 0.75rem; }
+  from { border-radius: 1rem; }
   to { border-radius: var(--hero-radius); }
 }
 ::view-transition-old(.trip-cover),
@@ -593,20 +670,19 @@
 :root:active-view-transition-type(trip-open)::view-transition-new(trip-tabs) {
   animation: fade-only 100ms linear 200ms both;
 }
-/* Back to the list: the list fades in like a tab. The day bar and FAB (and the day bar's blur)
-   leave at once instead of lingering on top of it. */
-:root:active-view-transition-type(trip-leave)::view-transition-group(trip-days),
-:root:active-view-transition-type(trip-leave)::view-transition-group(fab) {
+/* Back to the list: the list fades in like a tab. The day bar (and its blur)
+   leaves at once instead of lingering on top of it. */
+:root:active-view-transition-type(trip-leave)::view-transition-group(trip-days) {
   display: none;
 }
 /* Phones hide the header in a trip. The old-only group would still keep the header's blur and
    smear the top of the hero until the transition ends. */
-@media (max-width: 767px) {
+@media (max-width: 59.99rem) {
   :root:active-view-transition-type(trip-open)::view-transition-group(site-header) {
     backdrop-filter: none;
   }
 }
-/* No View Transitions: the remounted tab content fades in instead (opacity only, FAB-safe). */
+/* No View Transitions: the remounted tab content fades in instead (opacity only, safe for fixed children). */
 @supports not (view-transition-name: none) {
   [data-vt-fallback] {
     animation: fade-only var(--motion-base) cubic-bezier(.2, .8, .2, 1);
@@ -616,7 +692,7 @@
 /* Row tint after save or Undo (lib/rowFlash.ts): on at once, fades when set to "off".
    Unlayered so it beats the row's own bg-* and transition utilities. */
 [data-row-id] {
-  /* Its scrollIntoView stops clear of the sticky day band (top) and the phone nav + FAB (bottom). */
+  /* Its scrollIntoView stops clear of the sticky day band (top) and the phone nav (bottom). */
   scroll-margin-block: 6rem 9.5rem;
 }
 /* A faint outline keeps the tint visible on selected cards without reading as focus. */
@@ -657,7 +733,6 @@ li[data-flash] {
     animation-delay: 0s !important;
   }
   /* Even a 0.01ms run starts at opacity 0 for one frame; show these at once. */
-  .animate-fade-in,
   .animate-fade-only,
   .animate-save-error,
   [data-vt-fallback] {

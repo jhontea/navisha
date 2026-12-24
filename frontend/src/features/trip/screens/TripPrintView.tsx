@@ -4,9 +4,11 @@ import { addressAfterName } from "@/features/activity/lib/place"
 import { useEffect, useRef } from "react"
 import Link from "next/link"
 import { useParams } from "next/navigation"
-import { AlertTriangle, ArrowLeft, Check, Printer, RefreshCw } from "lucide-react"
+import { Check, ChevronLeft, Printer } from "lucide-react"
 
+import { StatusPage } from "@/components/StatusPage"
 import { Button, buttonVariants } from "@/components/ui/button"
+import { Card } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useTripActivities } from "@/features/activity/hooks/useActivities"
 import { buildStaticItems, extractDate, interleaveTimeline, stayShownTime, type TimelineEntry } from "@/features/activity/lib/timeline"
@@ -24,7 +26,8 @@ import { formatClock, formatShortRange, formatWeekdayDate, nightsBetween } from 
 import { cn } from "@/lib/utils"
 import type { Day } from "../types"
 
-const BLOCK = "break-inside-avoid border-b py-2.5 last:border-b-0"
+/** One plan or booking, with a line above it unless it follows the heading. */
+const BLOCK = "break-inside-avoid border-t py-3 [h2+&]:border-t-0"
 
 /** "Sun, 10 May 06:30" read from the wall-clock string, no timezone conversion. */
 function dateTime(value: string | null): string | null {
@@ -37,11 +40,15 @@ function Detail({ children }: { children: React.ReactNode }) {
 }
 
 function Row({ time, title, children }: { time?: string | null; title: string; children?: React.ReactNode }) {
+  const [range, duration] = time?.split(" · ") ?? []
   return (
     <div className="flex gap-4">
-      <span className="w-24 shrink-0 text-sm font-bold sm:w-32 tabular-nums text-foreground">{time}</span>
+      <span className="w-24 shrink-0 text-sm font-extrabold text-foreground tabular-nums sm:w-32">
+        {range}
+        {duration && <span className="block font-semibold text-muted-foreground">{duration}</span>}
+      </span>
       <div className="min-w-0 flex-1">
-        <p className="font-bold text-foreground [overflow-wrap:anywhere]">{title}</p>
+        <p className="font-extrabold text-foreground [overflow-wrap:anywhere]">{title}</p>
         {children}
       </div>
     </div>
@@ -59,7 +66,7 @@ function ActivityEntry({ activity: a }: { activity: Activity }) {
             <li key={item.id} className="flex items-start gap-2 text-sm text-foreground">
               <span
                 aria-hidden="true"
-                className="mt-0.5 flex size-3.5 shrink-0 items-center justify-center rounded-none border-2 border-foreground"
+                className="mt-0.5 flex size-3.5 shrink-0 items-center justify-center rounded-sm border-2 border-foreground"
               >
                 {item.completed && <Check className="size-2.5" strokeWidth={4} />}
               </span>
@@ -94,8 +101,8 @@ function Entry({ entry }: { entry: TimelineEntry }) {
     const t = entry.data
     // A same-day arrival joins the time range; a later one is spelled out with its date.
     const sameDay = extractDate(t.arrival_datetime) === extractDate(t.departure_datetime)
-    const departs = formatClock(t.departure_datetime) ?? undefined
-    const time = formatActivityTimeRange(departs, (sameDay && formatClock(t.arrival_datetime)) || undefined)
+    // No duration: both times are local, so across time zones it would be wrong.
+    const time = [formatClock(t.departure_datetime), sameDay && formatClock(t.arrival_datetime)].filter(Boolean).join("–")
     return (
       <Row time={time} title={transportTitle(t)}>
         {!sameDay && t.arrival_datetime && <Detail>Arrives {dateTime(t.arrival_datetime)}</Detail>}
@@ -128,12 +135,12 @@ function PrintDay({ day, entries }: { day: Day; entries: TimelineEntry[] }) {
     </div>
   )
   return (
-    <section className="mt-6 border-t-2 border-foreground pt-3">
+    <section className="mt-6 border-t-2 pt-4">
       {/* The day header always shares a page with its first plan. */}
       <div className="break-inside-avoid">
         {header}
         {first ? (
-          <div className={BLOCK}>
+          <div className={cn(BLOCK, "border-t-0")}>
             <Entry entry={first} />
           </div>
         ) : (
@@ -154,11 +161,11 @@ function Bookings({ transports, stays }: { transports: Transportation[]; stays: 
   const byDeparture = [...transports].sort((a, b) => (a.departure_datetime ?? "~").localeCompare(b.departure_datetime ?? "~"))
   const byCheckIn = [...stays].sort((a, b) => a.check_in.localeCompare(b.check_in))
   return (
-    <section className="mt-8 border-t-2 border-foreground pt-3">
+    <section className="mt-6 border-t-2 pt-4">
       <h2 className="font-display text-lg font-extrabold text-foreground">Bookings</h2>
       {byDeparture.map((t) => (
         <div key={t.id} className={BLOCK}>
-          <p className="font-bold text-foreground [overflow-wrap:anywhere]">{transportTitle(t)}</p>
+          <p className="font-extrabold text-foreground [overflow-wrap:anywhere]">{transportTitle(t)}</p>
           {t.operator && <Detail>{t.operator}</Detail>}
           {t.departure_datetime && <Detail>Departs {dateTime(t.departure_datetime)}</Detail>}
           {t.arrival_datetime && <Detail>Arrives {dateTime(t.arrival_datetime)}</Detail>}
@@ -170,7 +177,7 @@ function Bookings({ transports, stays }: { transports: Transportation[]; stays: 
         const nights = nightsBetween(s.check_in, s.check_out)
         return (
           <div key={s.id} className={BLOCK}>
-            <p className="font-bold text-foreground [overflow-wrap:anywhere]">{s.name}</p>
+            <p className="font-extrabold text-foreground [overflow-wrap:anywhere]">{s.name}</p>
             {s.location_name && <Detail>{s.location_name}</Detail>}
             <Detail>
               {formatShortRange(s.check_in, s.check_out)}
@@ -201,7 +208,8 @@ export function TripPrintView() {
   const queries = [trip, activities, transports, stays]
   const ready = queries.every((q) => q.data)
   const failed = !ready && queries.some((q) => q.isError)
-  const notFound = trip.error instanceof ApiError && (trip.error.status === 404 || trip.error.status === 403)
+  // Any of the four can answer first; all of them say 404 or 403 for a trip you cannot open.
+  const notFound = queries.some(({ error }) => error instanceof ApiError && (error.status === 404 || error.status === 403))
   const printed = useRef(false)
 
   useEffect(() => {
@@ -212,9 +220,9 @@ export function TripPrintView() {
   }, [ready])
 
   const toolbar = (
-    <div className="flex flex-wrap items-center gap-2 print:hidden">
-      <Link href={`/trips/${tripId}`} className={buttonVariants({ variant: "outline" })}>
-        <ArrowLeft aria-hidden="true" />
+    <div className="flex flex-wrap items-center justify-between gap-2 print:hidden">
+      <Link href={`/trips/${tripId}`} className={buttonVariants({ variant: "white" })}>
+        <ChevronLeft aria-hidden="true" />
         Back to trip
       </Link>
       {ready && (
@@ -226,38 +234,41 @@ export function TripPrintView() {
     </div>
   )
 
+  if (failed && notFound) {
+    return (
+      <StatusPage
+        sticker="beach"
+        title="Trip not found"
+        description="This trip may have been deleted or you no longer have access to it."
+        action={
+          <Link href="/trips" className={buttonVariants()}>
+            Back to Trips
+          </Link>
+        }
+      />
+    )
+  }
+
   if (failed) {
     return (
-      <main className="mx-auto max-w-3xl px-margin-mobile py-10 md:px-margin-desktop">
-        <div className="rounded-2xl border bg-card p-6 text-center">
-          <AlertTriangle className="mx-auto h-6 w-6 text-destructive" aria-hidden="true" />
-          <h1 className="mt-3 font-display text-xl font-extrabold text-foreground">
-            {notFound ? "Trip not found" : "Couldn't load this trip"}
-          </h1>
-          <p className="mt-2 text-sm text-muted-foreground">
-            {notFound
-              ? "This trip may have been deleted or you no longer have access to it."
-              : "Check your connection and try again."}
-          </p>
-          <div className="mt-5 flex flex-wrap justify-center gap-2">
-            {!notFound && (
-              <Button type="button" onClick={() => queries.forEach((q) => q.isError && void q.refetch())}>
-                <RefreshCw aria-hidden="true" />
-                Try again
-              </Button>
-            )}
-            <Link href={`/trips/${tripId}`} className={buttonVariants({ variant: "outline" })}>
+      <StatusPage
+        title="Couldn’t load this trip"
+        description="Check your connection and try again."
+        action={
+          <div className="flex flex-wrap justify-center gap-3">
+            <Button onClick={() => queries.forEach((q) => q.isError && void q.refetch())}>Try again</Button>
+            <Link href={`/trips/${tripId}`} className={buttonVariants({ variant: "soft" })}>
               Back to trip
             </Link>
           </div>
-        </div>
-      </main>
+        }
+      />
     )
   }
 
   if (!ready || !trip.data) {
     return (
-      <main className="mx-auto max-w-3xl space-y-3 px-margin-mobile py-10 md:px-margin-desktop" aria-label="Loading itinerary" aria-busy="true">
+      <main className="mx-auto max-w-3xl space-y-4 px-edge py-4 md:py-8" aria-label="Loading itinerary" aria-busy="true">
         <Skeleton className="h-10 w-2/3" />
         <Skeleton className="h-40 w-full rounded-xl" />
         <Skeleton className="h-40 w-full rounded-xl" />
@@ -272,21 +283,24 @@ export function TripPrintView() {
   const days = [...(t.days ?? [])].sort((a, b) => a.day_number - b.day_number)
 
   return (
-    <main className="mx-auto max-w-3xl px-margin-mobile py-8 text-foreground md:px-margin-desktop [page:itinerary] print:max-w-none print:p-0">
+    <main className="mx-auto max-w-3xl px-edge py-4 text-foreground [page:itinerary] md:py-8 print:max-w-none print:p-0">
       {toolbar}
-      <header className="mt-6 print:mt-0">
-        <h1 className="font-display text-3xl font-extrabold leading-tight text-balance">{t.title}</h1>
-        <p className="mt-1 text-sm font-semibold text-muted-foreground tabular-nums">
-          {[formatTripRange(t.start_date, t.end_date), t.description].filter(Boolean).join(" · ")}
-        </p>
-        {t.notes && <Detail>{t.notes}</Detail>}
-      </header>
-      {days.map((day) => {
-        const date = day.date.slice(0, 10)
-        const entries = interleaveTimeline(byDay[day.id] ?? [], buildStaticItems(transportList, stayList, date))
-        return <PrintDay key={day.id} day={day} entries={entries} />
-      })}
-      <Bookings transports={transportList} stays={stayList} />
+      {/* A white sheet on screen; on paper only its content. */}
+      <Card className="mt-4 md:p-8 print:mt-0 print:rounded-none print:p-0 print:shadow-none">
+        <header>
+          <h1 className="text-balance font-display text-2xl font-extrabold md:text-3xl">{t.title}</h1>
+          <p className="mt-1 text-sm font-semibold text-muted-foreground tabular-nums">
+            {[formatTripRange(t.start_date, t.end_date), t.description].filter(Boolean).join(" · ")}
+          </p>
+          {t.notes && <Detail>{t.notes}</Detail>}
+        </header>
+        {days.map((day) => {
+          const date = day.date.slice(0, 10)
+          const entries = interleaveTimeline(byDay[day.id] ?? [], buildStaticItems(transportList, stayList, date))
+          return <PrintDay key={day.id} day={day} entries={entries} />
+        })}
+        <Bookings transports={transportList} stays={stayList} />
+      </Card>
     </main>
   )
 }

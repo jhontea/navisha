@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils"
 
 /**
  * A row the user ticks to keep (AI suggestions, generated draft activities):
- * a checkbox mark followed by any content, toggled as a whole.
+ * any content followed by a checkbox mark, toggled as a whole.
  */
 export function SelectableRow({
   selected,
@@ -25,20 +25,21 @@ export function SelectableRow({
       onClick={onToggle}
       disabled={disabled}
       className={cn(
-        "flex min-h-11 w-full items-start gap-2.5 rounded-xl border p-3 text-left transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60",
-        selected ? "border-primary/40 bg-primary-soft/60" : "bg-card text-muted-foreground hover:bg-muted",
+        "flex min-h-11 w-full items-start gap-3 rounded-xl p-3 text-left transition-colors hover:bg-primary-soft focus-visible:outline-offset-0 disabled:cursor-not-allowed disabled:text-muted-foreground",
+        !selected && "text-muted-foreground",
       )}
     >
+      {children}
       <span
         className={cn(
-          "mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition-colors",
-          selected ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card text-transparent",
+          "ml-auto grid size-6 shrink-0 place-items-center rounded-sm border-2 transition-colors",
+          selected ? "border-primary bg-primary text-primary-foreground" : "border-input bg-card",
+          disabled && "border-primary-soft-pressed bg-border text-muted-foreground",
         )}
         aria-hidden="true"
       >
-        <Check className="h-3.5 w-3.5" />
+        {selected && <Check className="size-4" strokeWidth={4} />}
       </span>
-      {children}
     </button>
   )
 }

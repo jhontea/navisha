@@ -35,7 +35,7 @@ Kategori expense: Stay, Transport, Food, Activity, Gift, Shopping, Other.
 - Sentence case di semua judul: "Budget overview", "Recent expenses".
 - Label form singkat, tanpa titik dua: "Title", "Start date".
 - Placeholder memberi contoh, bukan instruksi ulang label: `e.g. Tokyo, Japan`.
-- Opsional ditandai "(optional)", wajib tidak diberi tanda bintang kecuali form panjang.
+- Kolom tidak wajib ditandai "Optional" (tanpa kurung), kolom wajib diberi `*`; keduanya dari `FormFieldLabel` / `TimeField`.
 
 ## 4. Pesan status
 

@@ -150,16 +150,22 @@ export const DEFAULT_TRIP_COVERS: TripCoverDefinition[] = [
     aliases: ["seoul", "seoul south korea", "south korea", "korea selatan", "republic of korea", "korea"],
     filename: "navisha-seoul.png",
   },
+  // Above the country cover; a trip to both cities gets the one named first.
+  {
+    aliases: ["madinah", "medina", "madinah al munawwarah"],
+    filename: "navisha-madinah.png",
+    priority: 10,
+  },
+  {
+    aliases: ["makkah", "mecca", "mekkah", "mekah", "makkah al mukarramah"],
+    filename: "navisha-makkah.png",
+    priority: 10,
+  },
   {
     aliases: [
       "saudi arabia",
       "arab saudi",
       "kingdom of saudi arabia",
-      "makkah",
-      "mecca",
-      "mekkah",
-      "madinah",
-      "medina",
       "jeddah",
       "riyadh",
     ],

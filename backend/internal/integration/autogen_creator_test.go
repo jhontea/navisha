@@ -2,6 +2,7 @@ package integration
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"testing"
 	"time"
@@ -146,6 +147,19 @@ func TestGroupThousands(t *testing.T) {
 	for in, want := range map[float64]string{0: "0", 950: "950", 1000: "1.000", 2750000: "2.750.000"} {
 		if got := groupThousands(in); got != want {
 			t.Errorf("groupThousands(%v) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+func TestBuildActivityPayload_PlaceKind(t *testing.T) {
+	for in, want := range map[string]string{"temple": "temple", "": "", "castle": ""} {
+		raw, err := buildActivityPayload(autogen.ActivityDraft{Type: "location", LocationName: "Senso-ji", PlaceKind: in})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got activity.LocationPayload
+		if err := json.Unmarshal(raw, &got); err != nil || got.PlaceKind != want {
+			t.Errorf("place_kind %q saved as %q, want %q (%v)", in, got.PlaceKind, want, err)
 		}
 	}
 }

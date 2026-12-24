@@ -1,28 +1,23 @@
 "use client"
 
-import { Chip } from "@/components/Chip"
-import { SegmentedControl } from "@/components/SegmentedControl"
 import { useEffect, useState } from "react"
 import dynamic from "next/dynamic"
-import Link from "next/link"
-
-import { BrandMark } from "@/components/BrandMark"
 import { List, Map as MapIcon, MapPin } from "lucide-react"
 
 import { DateCircles } from "@/components/DateCircles"
-import { buttonVariants } from "@/components/ui/button"
+import { SegmentedControl } from "@/components/SegmentedControl"
+import { Button } from "@/components/ui/button"
+import { Card } from "@/components/ui/card"
+import { MD_MEDIA_QUERY, useMediaQuery, useOnceTrue } from "@/lib/useMediaQuery"
 import { cn } from "@/lib/utils"
-import { ItineraryFocusProvider, useItineraryFocus } from "@/features/activity/ItineraryFocus"
-import { colorForDay } from "@/features/map/components/mapColors"
-import { formatTripRange, tripTimingLabel } from "../../lib/home"
-import { getTripDateMetrics } from "../../lib/status"
-import { resolveTripCover } from "../../lib/cover"
+import { HERO_COVER_WIDTHS, resolveTripCover, tripCoverSrcSet } from "../../lib/cover"
+import { formatTripRange } from "../../lib/home"
 import { hasValidCoords } from "../../lib/mapsUrl"
 import { defaultOpenDayId } from "../../lib/sharedTrip"
+import { getTripDateMetrics } from "../../lib/status"
 import { splitTripTitle } from "../../lib/title"
-import type { PublicItinerary } from "../../types"
+import type { PublicItinerary, PublicTripDay } from "../../types"
 import { SharedDay } from "./SharedDay"
-import { LG_MEDIA_QUERY, useMediaQuery, useOnceTrue } from "@/lib/useMediaQuery"
 
 const SharedTripMap = dynamic(() => import("../SharedTripMap").then((m) => m.SharedTripMap), {
   ssr: false,
@@ -31,192 +26,195 @@ const SharedTripMap = dynamic(() => import("../SharedTripMap").then((m) => m.Sha
 
 const EXPIRY_FORMAT = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" })
 
-/** Read-only shared trip: hero, day timelines, and a map (side by side on desktop). */
-export function SharedTripView({ trip }: { trip: PublicItinerary }) {
-  return (
-    <ItineraryFocusProvider initialDayId={trip.days[0]?.id ?? null}>
-      <div className="min-h-screen bg-background pb-12">
-        <header className="sticky top-[env(safe-area-inset-top)] z-30 bg-background/90 backdrop-blur-sm">
-          <div className="mx-auto flex h-16 max-w-max-width items-center justify-between gap-3 px-margin-mobile md:px-margin-desktop">
-            <Link href="/" className="flex min-h-11 items-center gap-2 rounded-full" aria-label="Navisha home">
-              <BrandMark className="text-foreground" />
-              <span className="font-display text-xl font-black tracking-tight text-foreground">Navisha</span>
-              <span className="hidden text-sm font-semibold text-muted-foreground sm:inline">· Shared trip</span>
-            </Link>
-            <Link href="/" className={buttonVariants({ variant: "soft", size: "sm" })}>
-              Plan your own trip
-            </Link>
-          </div>
-        </header>
+const hasPlaces = (day: PublicTripDay) => day.activities.some((a) => hasValidCoords(a.payload.lat, a.payload.lng))
 
-        <main className="mx-auto max-w-max-width px-margin-mobile md:px-margin-desktop">
+/** Read-only shared trip: cover, one day at a time, and its map (beside it from md). */
+export function SharedTripView({ trip }: { trip: PublicItinerary }) {
+  const [dayId, setDayId] = useState(trip.days[0]?.id ?? null)
+  const [allDays, setAllDays] = useState(false)
+  const [view, setView] = useState<"list" | "map">("list")
+  const [selected, setSelected] = useState<string | null>(null)
+  const wide = useMediaQuery(MD_MEDIA_QUERY)
+
+  // Day 1 when rendered, then today's day once the browser knows the date (the server
+  // may be in another time zone).
+  useEffect(() => {
+    const id = defaultOpenDayId(trip.days)
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the date is only known in the browser
+    if (id) setDayId(id)
+  }, [trip.days])
+
+  const day = trip.days.find((d) => d.id === dayId) ?? trip.days[0]
+  const tripHasPlaces = trip.days.some(hasPlaces)
+
+  const pickDay = (id: string) => {
+    setSelected(null)
+    setAllDays(false)
+    setDayId(id)
+  }
+  const pickOnMap = (id: string) => {
+    const owner = trip.days.find((d) => d.activities.some((a) => a.id === id))
+    if (owner && !allDays) {
+      document.getElementById(`activity-${id}`)?.scrollIntoView({
+        behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+        block: "nearest",
+      })
+    }
+    setSelected(id)
+  }
+
+  return (
+    <>
+      <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.12fr)] md:gap-6">
+        <div className="flex min-w-0 flex-col gap-4">
           <Hero trip={trip} />
-          <Body trip={trip} />
-          <p className="mt-8 text-center text-xs text-muted-foreground">
-            Read-only copy shared from Navisha · Link expires {EXPIRY_FORMAT.format(new Date(trip.expires_at))}
-          </p>
-        </main>
+          {!day && (
+            <Card>
+              <p className="text-muted-foreground">This trip has no days yet.</p>
+            </Card>
+          )}
+          {day && (
+            <DateCircles
+              aria-label="Trip day"
+              days={trip.days.map((d) => ({ id: d.id, date: d.date, hasItems: d.activities.length > 0 }))}
+              value={day.id}
+              onChange={pickDay}
+              className="-mt-1.5 -mb-4"
+            />
+          )}
+          {tripHasPlaces && (
+            <SegmentedControl
+              aria-label="View"
+              surface="page"
+              className="md:hidden"
+              value={view}
+              onChange={setView}
+              options={[
+                { value: "list", label: "Itinerary", icon: List },
+                { value: "map", label: "Map", icon: MapIcon },
+              ]}
+            />
+          )}
+          {day && (
+            <div className={cn(tripHasPlaces && view === "map" && "max-md:hidden")}>
+              <SharedDay
+                day={day}
+                transportations={trip.transportations ?? []}
+                accommodations={trip.accommodations ?? []}
+                selectedActivityId={wide ? selected : null}
+                onSelectActivity={wide ? setSelected : undefined}
+              />
+            </div>
+          )}
+        </div>
+        {day && tripHasPlaces && (
+          <DayMapCard
+            trip={trip}
+            day={day}
+            allDays={allDays}
+            onToggleAll={() => {
+              setSelected(null)
+              setAllDays(!allDays)
+            }}
+            // A hidden map is still loaded (and billed), so phones load it when it is opened.
+            visible={wide || view === "map"}
+            selected={selected}
+            onSelect={pickOnMap}
+          />
+        )}
       </div>
-    </ItineraryFocusProvider>
+      <p className="mt-6 text-center text-xs text-muted-foreground md:text-sm">
+        Read-only copy shared from Navisha · Link expires {EXPIRY_FORMAT.format(new Date(trip.expires_at))}
+      </p>
+    </>
   )
 }
 
 function Hero({ trip }: { trip: PublicItinerary }) {
   const cover = resolveTripCover(trip.cover_image_url, trip.description, 1600)
-  const metrics = getTripDateMetrics(trip.start_date, trip.end_date)
-  const nights = Math.max(0, metrics.totalDays - 1)
+  const nights = Math.max(0, getTripDateMetrics(trip.start_date, trip.end_date).totalDays - 1)
   const { main, rest } = splitTripTitle(trip.title)
-  const meta = `${formatTripRange(trip.start_date, trip.end_date)} · ${nights} ${nights === 1 ? "night" : "nights"}`
 
-  // Same cover hero as the app (DESIGN.md §5 TripCover); no cover → dusk navy.
   return (
-    <section className="bg-cover-fallback relative mt-2 overflow-hidden rounded-3xl">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      {cover && <img src={cover} alt="" className="absolute inset-0 h-full w-full object-cover object-[75%_50%]" />}
-      <div className="absolute inset-0 bg-linear-to-r from-black/45 via-black/15 to-transparent" aria-hidden="true" />
-      <div className="relative flex min-h-56 flex-col justify-end gap-2 p-5 text-on-cover md:min-h-64 md:p-8">
-        <span className="self-start rounded-full bg-cover-button/90 px-3 py-1 text-xs font-extrabold text-cover-button-foreground">
-          {tripTimingLabel(metrics)}
-        </span>
-        <h1 className="max-w-3xl font-display text-3xl font-extrabold leading-tight text-balance md:text-hero">
-          {main}
-          {rest && <span className="opacity-70"> {rest}</span>}
-        </h1>
-        <p className="flex flex-wrap items-center gap-x-2 text-sm font-semibold text-on-cover/85 tabular-nums">
-          <span>{meta}</span>
-          {trip.description && (
-            <span className="inline-flex items-center gap-1">
-              <MapPin className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              {trip.description}
-            </span>
-          )}
-        </p>
-      </div>
-    </section>
+    <header className="bg-cover-fallback relative flex min-h-50 flex-col items-start gap-1 overflow-hidden rounded-3xl p-pad text-on-cover md:min-h-65">
+      {cover && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={cover}
+          srcSet={tripCoverSrcSet(trip.cover_image_url, trip.description, HERO_COVER_WIDTHS)}
+          sizes="(min-width: 60rem) 570px, 100vw"
+          alt=""
+          width={1904}
+          height={1000}
+          fetchPriority="high"
+          decoding="async"
+          className="absolute inset-0 h-full w-full object-cover object-[78%_50%]"
+        />
+      )}
+      <div className="absolute inset-0 bg-linear-to-b from-shade/80 via-shade/55 to-shade/10" aria-hidden="true" />
+      <span className="relative mb-1 rounded-full bg-cover-button px-3 py-1 text-xs font-extrabold text-cover-button-foreground">
+        Shared itinerary · View only
+      </span>
+      <h1 className="relative line-clamp-4 font-display text-2xl font-extrabold text-balance wrap-anywhere md:text-4xl">
+        {main}
+        {rest && <span className="font-bold text-on-cover-muted"> {rest}</span>}
+      </h1>
+      <p className="relative text-sm text-on-cover-muted tabular-nums md:text-base">
+        {[formatTripRange(trip.start_date, trip.end_date), `${nights} ${nights === 1 ? "night" : "nights"}`, trip.description].filter(Boolean).join(" · ")}
+      </p>
+    </header>
   )
 }
 
-function Body({ trip }: { trip: PublicItinerary }) {
-  const [mobileView, setMobileView] = useState<"list" | "map">("list")
-  // Day shown on the phone map; null = every day.
-  const [mobileMapDay, setMobileMapDay] = useState<string | null>(null)
-  const { activeDayId, setActiveDayId, selectedActivityId, selectActivity } = useItineraryFocus()
-  const transportations = trip.transportations ?? []
-  const accommodations = trip.accommodations ?? []
-  // One day at a time, like the app: Day 1 when rendered, then today's day
-  // once the browser knows the date (the server may be in another time zone).
-  const activeDay = trip.days.find((d) => d.id === activeDayId) ?? trip.days[0]
-  const dayHasPlaces = (d: PublicItinerary["days"][number]) => d.activities.some((a) => hasValidCoords(a.payload.lat, a.payload.lng))
-  const hasPlaces = trip.days.some(dayHasPlaces)
-  // The desktop side map mounts only on wide screens (a hidden Google map is
-  // still loaded and billed), and stays mounted across days without places.
-  const isWide = useMediaQuery(LG_MEDIA_QUERY)
-  const activeDayHasPlaces = activeDay ? dayHasPlaces(activeDay) : true
-  const sideMapMounted = useOnceTrue(isWide && activeDayHasPlaces)
-
-  useEffect(() => {
-    const id = defaultOpenDayId(trip.days)
-    if (id && id !== trip.days[0]?.id) setActiveDayId(id)
-  }, [trip.days, setActiveDayId])
-
-  // A marker click on desktop brings its card into view.
-  useEffect(() => {
-    if (selectedActivityId) {
-      document.getElementById(`activity-${selectedActivityId}`)?.scrollIntoView({ behavior: "smooth", block: "nearest" })
-    }
-  }, [selectedActivityId])
-
-  if (trip.days.length === 0) {
-    return <p className="mt-6 rounded-2xl border-2 border-dashed bg-card/60 p-6 text-center text-sm text-muted-foreground">This trip has no days yet.</p>
-  }
+/** The day's places, or every day's. As tall as the itinerary beside it, up to the screen. */
+function DayMapCard({
+  trip,
+  day,
+  allDays,
+  onToggleAll,
+  visible,
+  selected,
+  onSelect,
+}: {
+  trip: PublicItinerary
+  day: PublicTripDay
+  allDays: boolean
+  onToggleAll: () => void
+  visible: boolean
+  selected: string | null
+  onSelect: (activityId: string) => void
+}) {
+  const empty = !allDays && !hasPlaces(day)
+  // Stays mounted across days without places: a new map is a new billed load.
+  const mounted = useOnceTrue(visible && !empty)
 
   return (
-    <div className="mt-6">
-      {hasPlaces && (
-        <SegmentedControl
-          aria-label="View"
-          className="mb-4 lg:hidden"
-          value={mobileView}
-          onChange={setMobileView}
-          options={[
-            { value: "list", label: "Itinerary", icon: List },
-            { value: "map", label: "Map", icon: MapIcon },
-          ]}
-        />
-      )}
-
-      {mobileView === "map" && (
-        <div className="flex flex-col gap-3 lg:hidden">
-          <div role="group" aria-label="Show day" className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 scrollbar-none">
-            <Chip pressed={mobileMapDay === null} onClick={() => setMobileMapDay(null)}>
-              All days
-            </Chip>
-            {trip.days.filter(dayHasPlaces).map((d) => {
-              const pressed = mobileMapDay === d.id
-              return (
-                <Chip key={d.id} pressed={pressed} onClick={() => setMobileMapDay(pressed ? null : d.id)}>
-                  <span className="h-2 w-2 rounded-full" style={{ backgroundColor: colorForDay(d.day_number) }} aria-hidden="true" />
-                  Day {d.day_number}
-                </Chip>
-              )
-            })}
-          </div>
-          <div className="h-[65vh] overflow-hidden rounded-2xl border shadow-card">
-            <SharedTripMap days={trip.days} dayId={mobileMapDay} />
-          </div>
-        </div>
-      )}
-
-      <div
-        className={cn(
-          "grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] xl:grid-cols-[minmax(0,37.5rem)_minmax(0,1fr)]",
-          mobileView === "map" && "max-lg:hidden",
-        )}
+    <div className={cn("min-w-0", !visible && "max-md:hidden")}>
+      <Card
+        render={<section aria-labelledby="shared-map" />}
+        className={cn("flex flex-col overflow-hidden p-0 md:sticky md:top-6", !empty && "md:h-full md:max-h-[calc(100dvh-3rem)] md:min-h-140")}
       >
-        <div className="flex min-w-0 flex-col gap-3">
-          <DateCircles
-            aria-label="Trip day"
-            days={trip.days.map((d) => ({ id: d.id, date: d.date, hasItems: d.activities.length > 0 }))}
-            value={activeDay.id}
-            onChange={(id) => {
-              selectActivity(null)
-              setActiveDayId(id)
-            }}
-          />
-          <SharedDay key={activeDay.id} day={activeDay} transportations={transportations} accommodations={accommodations} />
+        <div className="flex items-center justify-between gap-3 py-3 pr-3 pl-pad">
+          <h2 id="shared-map" className="font-display text-xl font-extrabold text-foreground">
+            Day map <span className="font-bold text-muted-foreground">{allDays ? "All days" : `Day ${day.day_number}`}</span>
+          </h2>
+          <Button variant="soft" onClick={onToggleAll}>
+            {allDays ? `Day ${day.day_number}` : "All days"}
+          </Button>
         </div>
-
-        {hasPlaces && isWide && (
-          <aside
-            aria-label="Map of the selected day"
-            className="sticky top-20 hidden h-[calc(100vh-6rem)] flex-col overflow-hidden rounded-2xl border bg-card shadow-card lg:flex"
-          >
-            <p className="border-b px-5 py-3 font-display text-base font-extrabold text-foreground">
-              {activeDay ? `Day ${activeDay.day_number} map` : "Map"}
-            </p>
-            <div className="relative min-h-0 flex-1">
-              {sideMapMounted && (
-                <SharedTripMap
-                  days={trip.days}
-                  dayId={activeDayId}
-                  selectedActivityId={selectedActivityId}
-                  onSelectActivity={selectActivity}
-                />
-              )}
-              {activeDay && !activeDayHasPlaces && (
-                <p
-                  className={cn(
-                    "flex items-center justify-center p-6 text-center text-sm text-muted-foreground",
-                    sideMapMounted ? "absolute inset-0 z-10 bg-card/80 backdrop-blur-xs" : "h-full",
-                  )}
-                >
-                  No places with a location on Day {activeDay.day_number}.
-                </p>
-              )}
-            </div>
-          </aside>
+        {/* 16px corners at the bottom: Google's own links there may not be clipped. */}
+        <div className={cn("overflow-hidden rounded-b-lg bg-map-land", empty ? "invisible h-0" : "h-85 md:h-auto md:min-h-0 md:flex-1")}>
+          {mounted && (
+            <SharedTripMap days={trip.days} dayId={allDays ? null : day.id} selectedActivityId={selected} onSelectActivity={onSelect} />
+          )}
+        </div>
+        {empty && (
+          <p className="mx-pad mb-pad flex items-center gap-3 rounded-xl bg-primary-soft px-4 py-3 text-sm text-primary-soft-foreground">
+            <MapPin className="size-5 shrink-0 text-primary" aria-hidden="true" />
+            No places with a location on Day {day.day_number}.
+          </p>
         )}
-      </div>
+      </Card>
     </div>
   )
 }

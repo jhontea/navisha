@@ -85,3 +85,10 @@ export function findActivityOverlaps(
 
   return overlaps
 }
+
+/** The shortcuts under a start and end time. */
+export const QUICK_DURATIONS = [
+  { label: "30 min", minutes: 30 },
+  { label: "1 hour", minutes: 60 },
+  { label: "2 hours", minutes: 120 },
+] as const

@@ -19,7 +19,7 @@ func TestGeoapifyClientAutocomplete(t *testing.T) {
 			t.Fatalf("path = %q", got)
 		}
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`{"results":[{"place_id":"city-1","name":"Jakarta","formatted":"Jakarta, Indonesia","country_code":"id","lat":-6.2,"lon":106.8}]}`))
+		_, _ = w.Write([]byte(`{"results":[{"place_id":"city-1","name":"Jakarta","formatted":"Jakarta, Indonesia","country_code":"id","category":"administrative","lat":-6.2,"lon":106.8}]}`))
 	}))
 	defer server.Close()
 
@@ -28,7 +28,7 @@ func TestGeoapifyClientAutocomplete(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Autocomplete() error = %v", err)
 	}
-	if len(items) != 1 || items[0].ExternalID != "city-1" || items[0].CountryCode != "ID" {
+	if len(items) != 1 || items[0].ExternalID != "city-1" || items[0].CountryCode != "ID" || items[0].Category != "administrative" {
 		t.Fatalf("Autocomplete() items = %#v", items)
 	}
 }

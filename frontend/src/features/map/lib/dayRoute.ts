@@ -1,12 +1,10 @@
 import type { Accommodation } from "@/features/accommodation/types"
 import type { Activity } from "@/features/activity/types"
-import { buildStaticItems, interleaveTimeline } from "@/features/activity/lib/timeline"
+import { buildStaticItems, interleaveTimeline, type TimelineEntry } from "@/features/activity/lib/timeline"
 import type { Transportation } from "@/features/transportation/types"
 
-/** One stop on a day's route, in itinerary order. */
-export type RouteStop =
-  | { kind: "activity"; activity: Activity }
-  | { kind: "stay"; stay: Accommodation; event: "night" | "check_in" | "check_out" }
+/** One stop on a day's route: a timeline entry, or the hotel you wake up in. */
+export type RouteStop = Exclude<TimelineEntry, { kind: "transport" }> | { kind: "night"; data: Accommodation }
 
 /**
  * The day's route in the order of its itinerary: the hotel you wake up in
@@ -23,11 +21,10 @@ export function dayRoute(
 ): RouteStop[] {
   const stops: RouteStop[] = []
   for (const stay of stays) {
-    if (stay.check_in < date && date < stay.check_out) stops.push({ kind: "stay", stay, event: "night" })
+    if (stay.check_in < date && date < stay.check_out) stops.push({ kind: "night", data: stay })
   }
   for (const entry of interleaveTimeline(activities, buildStaticItems(transportations, stays, date))) {
-    if (entry.kind === "activity") stops.push({ kind: "activity", activity: entry.activity })
-    else if (entry.kind === "accommodation") stops.push({ kind: "stay", stay: entry.data, event: entry.event })
+    if (entry.kind !== "transport") stops.push(entry)
   }
   return stops
 }

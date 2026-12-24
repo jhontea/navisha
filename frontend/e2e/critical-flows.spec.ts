@@ -36,7 +36,7 @@ test.describe("critical flows", () => {
     await expect(page).toHaveURL(/\/trips\/[0-9a-f-]{36}$/)
     // TripHeader renders one h1 for phones and one for desktop; check the shown one.
     await expect(page.locator("h1:visible", { hasText: "E2E weekend in Kyoto" })).toBeVisible()
-    await expect(page.getByRole("button", { name: /Day 1/ }).first()).toBeVisible()
+    await expect(page.getByRole("radio", { name: /^Day 1,/ })).toBeVisible()
   })
 
   test("add an activity to a day", async ({ page }) => {
@@ -83,10 +83,9 @@ test.describe("critical flows", () => {
     await expect(sheet).toBeHidden()
 
     await expect(page.getByText("Ramen dinner")).toBeVisible()
-    const spent = page.locator("section", { has: page.getByRole("heading", { name: "Spent" }) })
-    await expect(spent).toContainText("Rp 150,000")
-    await expect(spent).toContainText("of Rp 1,000,000 budget")
-    await expect(spent).toContainText("15% used")
-    await expect(spent).toContainText("Rp 850,000 left")
+    const budget = page.locator("section", { has: page.getByRole("heading", { name: "Budget left" }) })
+    await expect(budget).toContainText("Rp 850,000")
+    await expect(budget).toContainText("Rp 150,000 of Rp 1,000,000")
+    await expect(budget).toContainText("15% spent")
   })
 })

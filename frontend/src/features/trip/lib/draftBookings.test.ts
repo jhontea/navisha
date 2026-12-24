@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import type { ActivityDraft, TripDraft } from "../types"
-import { budgetRows, curateDraft, draftKeys, legKey, nights, stayKey } from "./draftBookings"
-import { suggestionKey } from "./suggestionKey"
+import { activityKey, budgetRows, curateDraft, draftKeys, legKey, nights, stayKey } from "./draftBookings"
 
 const act = (title: string): ActivityDraft => ({
   type: "location",
@@ -59,9 +58,9 @@ function draft(): TripDraft {
 describe("draftKeys", () => {
   it("lists activities, legs and stays", () => {
     expect(draftKeys(draft())).toEqual([
-      suggestionKey(act("Bandar Djakarta")),
-      suggestionKey(act("Fan Meeting")),
-      suggestionKey(act("Eco Park")),
+      "day:1:0",
+      "day:1:1",
+      "day:2:0",
       "leg:0",
       "leg:1",
       "stay:0",
@@ -78,13 +77,23 @@ describe("draftKeys", () => {
 describe("curateDraft", () => {
   it("keeps only the selected activities, legs and stays", () => {
     const d = draft()
-    const selected = new Set([suggestionKey(act("Fan Meeting")), legKey(1)])
+    const selected = new Set([activityKey(1, 1), legKey(1)])
     const out = curateDraft(d, selected)
     expect(out.days.map((day) => day.activities.map((a) => a.title))).toEqual([["Fan Meeting"], []])
     expect(out.transport_legs?.map((l) => l.label)).toEqual(["Ancol → Majalengka"])
     expect(out.lodging).toEqual([])
     expect(out.budget_breakdown).toEqual(d.budget_breakdown)
     expect(d.transport_legs).toHaveLength(2) // input untouched
+  })
+
+  it("tells the same activity on two days apart", () => {
+    const d = draft()
+    d.days[0].activities = [act("Breakfast at hotel")]
+    d.days[1].activities = [act("Breakfast at hotel")]
+    const keys = new Set(draftKeys(d))
+    expect(keys.size).toBe(5) // 2 breakfasts, 2 legs, 1 stay
+    keys.delete(activityKey(1, 0))
+    expect(curateDraft(d, keys).days.map((day) => day.activities.length)).toEqual([0, 1])
   })
 
   it("keeps a selected stay", () => {

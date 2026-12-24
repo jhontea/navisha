@@ -10,7 +10,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
-import { cn } from "@/lib/utils"
 
 interface Props {
   open: boolean
@@ -58,10 +57,7 @@ export function ConfirmDialog({
               if (!closeOnConfirm) event.preventDefault()
               onConfirm()
             }}
-            className={cn(
-              destructive &&
-                "bg-destructive text-destructive-foreground hover:bg-destructive/90",
-            )}
+            variant={destructive ? "danger" : "default"}
           >
             {isPending ? "Working…" : confirmLabel}
           </AlertDialogAction>

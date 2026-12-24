@@ -1,11 +1,11 @@
 import Link from "next/link"
 import { memo, useLayoutEffect, useRef, ViewTransition } from "react"
-import { Compass, MapPin } from "lucide-react"
+import { ChevronRight, Compass } from "lucide-react"
 
-import { StatusChip } from "@/components/StatusChip"
+import { Card } from "@/components/ui/card"
 import { cn } from "@/lib/utils"
-import { formatTripRange, tripTimingLabel } from "../lib/home"
-import { getTripDateMetrics } from "../lib/status"
+import { formatTripRange } from "../lib/home"
+import { getTripDateMetrics, STATUS_LABEL } from "../lib/status"
 import { preloadHeroCover, resolveTripCover, TRIP_COVER_SHARE, tripCoverSrcSet } from "../lib/cover"
 import type { Trip } from "../types"
 
@@ -17,7 +17,7 @@ export function TripCover({
   priority = false,
   muted = false,
 }: {
-  trip: Trip
+  trip: Pick<Trip, "cover_image_url" | "description">
   sizes: string
   className?: string
   priority?: boolean
@@ -73,41 +73,27 @@ export function useOpenTripLink(trip: Trip) {
   }
 }
 
-/** One trip in the Trips grid: cover, title, destination, one meta line. */
-export const TripCard = memo(function TripCard({ trip }: { trip: Trip }) {
-  const metrics = getTripDateMetrics(trip.start_date, trip.end_date)
-  const timing = tripTimingLabel(metrics)
+/** One trip in the Trips list: thumbnail, title and dates. `titleAs` keeps the heading order. */
+export const TripCard = memo(function TripCard({ trip, titleAs: Title = "h3" }: { trip: Trip; titleAs?: "h2" | "h3" }) {
+  const { status } = getTripDateMetrics(trip.start_date, trip.end_date)
   const openLink = useOpenTripLink(trip)
 
   return (
-    <Link
-      href={`/trips/${trip.id}`}
-      {...openLink}
-      className="group flex flex-col rounded-2xl border bg-card p-1.5 shadow-card transition-[translate,scale,box-shadow] duration-150 ease-out hover:-translate-y-0.5 motion-safe:active:scale-[.96] hover:shadow-overlay focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background motion-reduce:hover:translate-y-0"
-    >
+    <Card render={<Link href={`/trips/${trip.id}`} {...openLink} />} className="flex items-center gap-3">
       <ViewTransition name={`trip-cover-${trip.id}`} share={TRIP_COVER_SHARE} default="none">
         <TripCover
           trip={trip}
-          muted={metrics.status === "past"}
-          sizes="(max-width: 639px) calc(100vw - 2rem), (max-width: 1023px) 50vw, 480px"
-          className="aspect-video w-full rounded-xl [&_img]:object-[75%_50%]"
+          muted={status === "past"}
+          sizes="96px"
+          className="h-16 w-21 shrink-0 rounded-lg [&_img]:object-right [&_svg]:size-7"
         />
       </ViewTransition>
-      <div className="flex flex-1 flex-col gap-1 px-2.5 pb-2 pt-3">
-        <h3 className="line-clamp-2 font-display text-lg font-extrabold leading-snug text-foreground">{trip.title}</h3>
-        {trip.description && (
-          <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
-            <MapPin className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            <span className="line-clamp-1">{trip.description}</span>
-          </p>
-        )}
-        <div className="mt-auto flex flex-wrap items-center gap-2 pt-2 text-xs text-muted-foreground tabular-nums">
-          <StatusChip tone={metrics.status === "past" ? "neutral" : metrics.status === "active" ? "success" : "info"}>{timing}</StatusChip>
-          <span>
-            {formatTripRange(trip.start_date, trip.end_date)} · {trip.base_currency}
-          </span>
-        </div>
+      <div className="min-w-0 flex-1">
+        <p className="text-xs text-muted-foreground md:text-sm">{STATUS_LABEL[status]}</p>
+        <Title className="line-clamp-2 font-display text-xl font-extrabold wrap-anywhere text-foreground">{trip.title}</Title>
+        <p className="text-xs text-muted-foreground tabular-nums md:text-sm">{formatTripRange(trip.start_date, trip.end_date)}</p>
       </div>
-    </Link>
+      <ChevronRight className="size-5 shrink-0 text-primary" aria-hidden="true" />
+    </Card>
   )
 })

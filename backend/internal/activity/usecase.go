@@ -357,6 +357,9 @@ func validatePayload(t Type, payload json.RawMessage) error {
 		if p.LocationVerification != "" && p.LocationVerification != "verified" && p.LocationVerification != "needs_review" {
 			return fmt.Errorf("location_verification invalid: %w", ErrInvalidPayload)
 		}
+		if p.PlaceKind != "" && !ValidPlaceKind(p.PlaceKind) {
+			return fmt.Errorf("place_kind invalid: %w", ErrInvalidPayload)
+		}
 		if p.ExternalURL != "" && !validExternalURL(p.ExternalURL) {
 			return fmt.Errorf("external_url must use http or https: %w", ErrInvalidPayload)
 		}

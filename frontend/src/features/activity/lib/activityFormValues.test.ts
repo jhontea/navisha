@@ -5,6 +5,7 @@ import {
   activityFormDefaults,
   activityFormSchema,
   activityPayload,
+  pickedPlaceKind,
   parseCoord,
   type ActivityFormValues,
 } from "./activityFormValues"
@@ -56,6 +57,22 @@ describe("activityFormDefaults / activityPayload", () => {
       location_verification: "verified",
       location_confidence: 100,
     })
+  })
+
+  it("keeps the kind of place through an edit, and leaves it out when there is none", () => {
+    const saved = (place_kind?: string) =>
+      activity({ payload: { location_name: "Senso-ji", google_place_id: "p1", place_kind } } as Partial<Activity>)
+    expect(activityPayload({ ...activityFormDefaults(saved("temple")), title: "Renamed" })).toMatchObject({ place_kind: "temple" })
+    expect(JSON.stringify(activityPayload(activityFormDefaults(saved())))).not.toContain("place_kind")
+  })
+
+  it("replaces the kind only when another place is picked", () => {
+    const cafe = { google_place_id: "p1", place_kind: "cafe" } as const
+    expect(pickedPlaceKind(undefined, "", cafe)).toBe("cafe")
+    expect(pickedPlaceKind("gift", "p1", cafe)).toBe("gift")
+    expect(pickedPlaceKind("gift", "p2", cafe)).toBe("cafe")
+    expect(pickedPlaceKind(undefined, "p1", cafe)).toBe("cafe")
+    expect(pickedPlaceKind("gift", "", { ...cafe, google_place_id: "" })).toBe("cafe")
   })
 
   it("marks a location without coordinates for review", () => {

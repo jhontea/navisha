@@ -12,7 +12,7 @@ const leg = (id: string, departure: string, arrival?: string) =>
   ({ id, type: "flight", departure_datetime: departure, arrival_datetime: arrival }) as unknown as Transportation
 
 const order = (stops: ReturnType<typeof dayRoute>) =>
-  stops.map((s) => (s.kind === "activity" ? s.activity.id : `${s.stay.id}:${s.event}`))
+  stops.map((s) => (s.kind === "activity" ? s.activity.id : `${s.data.id}:${s.kind === "night" ? "night" : s.event}`))
 
 describe("dayRoute", () => {
   const anjum = stay("anjum", "2027-01-10", "2027-01-14")
