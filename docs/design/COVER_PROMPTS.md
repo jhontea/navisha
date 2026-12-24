@@ -84,7 +84,7 @@ Untuk dipilih otomatis berdasarkan jenis destinasi, jika kelak ada klasifikasi (
 
 ## 5. Cover per destinasi yang belum ada
 
-Ditemukan dari trip yang ada: **Makkah** dan **Madinah**. Nama file: `navisha-<kota>.png`. Tambahkan alias di `coverCatalog.ts`.
+**Makkah** dan **Madinah** sudah dibuat dan terdaftar (24 Des 2026). Nama file: `navisha-<kota>.png`. Tambahkan alias di `coverCatalog.ts`.
 
 | File | Scene |
 |---|---|
