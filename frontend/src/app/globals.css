@@ -303,6 +303,54 @@
   }
 }
 
+/* Colours of the approved drawings (components/illustrations). Fixed artwork, not UI tokens. */
+.map-art {
+  --m-land: #e0ebfd;
+  --m-land2: #d5e4fb;
+  --m-road: #fff;
+  --m-river: #a9c8f2;
+  --m-park: #cfeadf;
+  --m-route: #3a78d0;
+}
+.login-art {
+  --art-bg: #e5effe;
+  --art-floor: #cfe1fb;
+  --art-paper: #fff;
+  --art-shade: #d3e6fd;
+  --art-edge: #a9c8f2;
+  --art-mid: #5b93dc;
+  --art-mid2: #3a78d0;
+  --art-blue: #1957c7;
+  --art-blue2: #123f8f;
+  --art-ink: #254361;
+  --art-coral: #ff8974;
+  --art-coral2: #d9606a;
+}
+@media screen {
+  .dark .map-art {
+    --m-land: #22375c;
+    --m-land2: #263e67;
+    --m-road: #3b5684;
+    --m-river: #17294a;
+    --m-park: #2c5560;
+    --m-route: #86b1f5;
+  }
+  .dark .login-art {
+    --art-bg: #1b2c4c;
+    --art-floor: #2a4470;
+    --art-paper: #dfe9f9;
+    --art-shade: #b9cfee;
+    --art-edge: #86a9dc;
+    --art-blue: #2a69d8;
+    --art-blue2: #1a4fae;
+  }
+}
+@media (max-width: 59.99rem) {
+  .login-art-calendar {
+    transform: translate(210px, 261px) scale(.88) translate(-210px, -261px);
+  }
+}
+
 /* Google Places Autocomplete dropdown — ensure it's above everything */
 .pac-container {
   z-index: 9999 !important;
@@ -492,9 +540,8 @@
   }
 }
 
-/* Landing reveal (C19, P9 A). CSS only: the landing ships no animation JS. The hero cover
-   image is the LCP and never animates. `translate`, not `transform`, so the pass keeps its
-   `-rotate-2`. Nothing here applies with reduced motion, so nothing ever starts hidden.
+/* Landing reveal (C19, P9 A). CSS only: the landing ships no animation JS.
+   Nothing here applies with reduced motion, so nothing ever starts hidden.
    Screen only: in print the view() timeline never advances and `backwards` would keep the
    cards at opacity 0. */
 @keyframes landing-rise-8 {
@@ -507,7 +554,7 @@
   .landing-hero-text {
     animation: landing-rise-8 var(--motion-base) cubic-bezier(.2, .8, .2, 1) backwards;
   }
-  .landing-hero-pass {
+  .landing-hero-demo {
     animation: landing-rise-16 400ms cubic-bezier(.2, .8, .2, 1) 80ms backwards;
   }
   /* Driven by scroll, where time delays do not apply: the stagger (--i, column index) shifts

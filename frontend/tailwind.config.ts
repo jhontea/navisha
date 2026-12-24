@@ -128,7 +128,7 @@ const config: Config = {
         black: "900",
       },
       fontSize: {
-        // Seven sizes (DESIGN.md §3): 12 14 16 20 28 40 64. lg, 3xl, hero and 5xl repeat a
+        // Seven sizes (DESIGN.md §3): 12 14 16 20 28 40 64. lg, 3xl and hero repeat a
         // size so older pages land on the scale; new code uses xs sm base xl 2xl 4xl 6xl.
         xs: ["0.75rem", { lineHeight: "1.4" }],
         sm: ["0.875rem", { lineHeight: "1.4" }],
@@ -139,7 +139,6 @@ const config: Config = {
         "3xl": ["1.75rem", { lineHeight: "1.15", letterSpacing: "-0.03em" }],
         "4xl": ["2.5rem", { lineHeight: "1.15", letterSpacing: "-0.03em" }],
         hero: ["2.5rem", { lineHeight: "1.15", letterSpacing: "-0.03em" }],
-        "5xl": ["2.5rem", { lineHeight: "1.15", letterSpacing: "-0.03em" }],
         "6xl": ["4rem", { lineHeight: "1.15", letterSpacing: "-0.03em" }],
       },
       boxShadow: {

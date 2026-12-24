@@ -1,100 +1,86 @@
 import Link from "next/link"
-import { Ban, Clock3 } from "lucide-react"
+import { ArrowLeft, Clock3 } from "lucide-react"
 
-import { BrandLogo } from "@/components/BrandLogo"
+import { Footer } from "@/components/landing/Footer"
+import { PublicHeader } from "@/components/landing/Navbar"
+import { Notice } from "@/components/Notice"
+import { buttonVariants } from "@/components/ui/button"
+import { LoginArt } from "@/features/auth/components/LoginArt"
 import { LoginButton } from "@/features/auth/components/LoginButton"
-import { getDefaultTripCover } from "@/features/trip/lib/cover"
+import { pickLoginArt } from "@/features/auth/lib/loginArt"
 
-// A catalog cover instead of a stock illustration (docs/DESIGN.md §7).
-const COVER = getDefaultTripCover("Bali", 1280)
+export const metadata = { title: "Sign in" }
 
 interface Props {
   searchParams: Promise<{ error?: string; reason?: string }>
 }
 
+const LEGAL_LINK = "inline-flex min-h-11 items-center font-extrabold text-primary underline underline-offset-3"
+
 export default async function LoginPage({ searchParams }: Props) {
-  const params = await searchParams
-  const isNotAllowed = params.error === "not_allowed"
-  const sessionExpired = params.reason === "session-expired"
+  const { error, reason } = await searchParams
+  const notAllowed = error === "not_allowed"
 
   return (
-    <main className="flex min-h-dvh flex-col bg-background">
-      <div className="mx-auto flex w-full max-w-6xl flex-1 items-stretch px-margin-mobile py-6 md:px-margin-desktop md:py-10">
-        <div className="grid w-full items-center gap-6 lg:items-stretch lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
-          <section className="mx-auto flex w-full max-w-md flex-col justify-center rounded-3xl border bg-card p-6 shadow-card sm:p-10 lg:max-w-none">
-            <Link href="/" className="flex min-h-11 w-fit items-center rounded-full" aria-label="Navisha home">
-              <BrandLogo />
-            </Link>
+    <>
+      <PublicHeader>
+        <Link href="/" className={buttonVariants({ variant: "ghost" })}>
+          <ArrowLeft aria-hidden="true" />
+          Back to home
+        </Link>
+      </PublicHeader>
 
-            <h1 className="mt-8 font-display text-3xl font-extrabold leading-tight text-foreground">
-              Sign in <span className="block text-muted-foreground">and start planning</span>
-            </h1>
-            <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-              Plan each day, see it on a map, and track spending in your currency. New here? Signing in with Google
-              creates your account.
-            </p>
+      <main className="mx-auto w-full max-w-272 px-edge pb-4">
+        <div className="grid overflow-hidden rounded-3xl bg-card shadow-card md:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
+          <div className="relative h-50 md:h-auto md:min-h-130">
+            <LoginArt script={`(${pickLoginArt.toString()})()`} />
+          </div>
 
-            {isNotAllowed && (
-              <div role="alert" className="mt-5 flex items-start gap-3 rounded-2xl bg-destructive-bg p-3">
-                <Ban className="mt-0.5 h-4 w-4 shrink-0 text-destructive" aria-hidden="true" />
-                <div className="text-sm">
-                  <p className="font-medium text-foreground">This account doesn&apos;t have access yet</p>
-                  <p className="mt-0.5 text-muted-foreground">
-                    Navisha is invite-only for now. Ask the administrator to add your Google account.
-                  </p>
-                </div>
-              </div>
+          {/* A ticket stub: dashed tear line with a notch in the page colour at each end. */}
+          <section className="relative grid content-center gap-4 border-t-2 border-dashed border-primary-soft-pressed px-pad py-6 text-sm before:absolute before:-top-4.25 before:-left-4 before:size-8 before:rounded-full before:bg-background after:absolute after:-top-4.25 after:-right-4 after:size-8 after:rounded-full after:bg-background md:gap-6 md:border-t-0 md:border-l-2 md:px-8 md:py-12 md:before:-top-4 md:after:top-auto md:after:right-auto md:after:-bottom-4 md:after:-left-4">
+            <h1 className="text-2xl font-extrabold md:text-4xl">Sign in to Navisha</h1>
+            <p className="text-muted-foreground">Your itinerary, bookings and budget in one place.</p>
+
+            {notAllowed && (
+              <Notice tone="error" title="This account doesn’t have access yet." className="mb-0">
+                Navisha is invite-only for now. Ask the administrator to add your Google account, or try a different
+                account.
+              </Notice>
+            )}
+            {error === "email_unverified" && (
+              <Notice tone="error" title="Google hasn’t verified this email yet." className="mb-0">
+                Verify the email address in your Google account, then sign in again.
+              </Notice>
+            )}
+            {reason === "session-expired" && (
+              <Notice tone="warning" title="Your session expired." icon={Clock3} className="mb-0">
+                Sign in again to pick up where you left off.
+              </Notice>
             )}
 
-            {sessionExpired && (
-              <div role="status" className="mt-5 flex items-start gap-3 rounded-2xl bg-muted p-3">
-                <Clock3 className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-                <div className="text-sm">
-                  <p className="font-medium text-foreground">Your session expired</p>
-                  <p className="mt-0.5 text-muted-foreground">Sign in again to pick up where you left off.</p>
-                </div>
-              </div>
+            <LoginButton />
+
+            {!notAllowed && (
+              <p className="text-center text-xs text-muted-foreground md:text-sm">
+                New here? Signing in creates your account.
+              </p>
             )}
-
-            <div className="mt-6">
-              <LoginButton />
-            </div>
-
-            <p className="mt-4 text-center text-xs leading-relaxed text-muted-foreground">
-              By continuing, you agree to the{" "}
-              <Link href="/terms" className="font-medium text-foreground underline-offset-2 hover:underline">
+            {/* The links share a line of their own, so both get a 44px tap area without overlapping. */}
+            <p className="-mb-3 border-t pt-4 text-center text-xs text-muted-foreground md:text-sm">
+              <span className="-mb-2 block">By continuing, you agree to the</span>
+              <Link href="/terms" className={LEGAL_LINK}>
                 Terms of Service
               </Link>{" "}
               and{" "}
-              <Link href="/privacy" className="font-medium text-foreground underline-offset-2 hover:underline">
+              <Link href="/privacy" className={LEGAL_LINK}>
                 Privacy Policy
               </Link>
               .
             </p>
           </section>
-
-          <div className="bg-cover-fallback relative hidden min-h-128 overflow-hidden rounded-3xl lg:block">
-            {COVER && (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={COVER} alt="" className="absolute inset-0 h-full w-full object-cover object-[75%_50%]" />
-            )}
-            <div className="absolute inset-0 bg-linear-to-r from-black/50 via-black/15 to-transparent" aria-hidden="true" />
-            <div className="absolute bottom-10 left-10 max-w-sm text-on-cover">
-              <p className="font-display text-3xl font-extrabold leading-tight">
-                Every day of the trip, <span className="opacity-70">on one map.</span>
-              </p>
-              <p className="mt-2 text-sm font-semibold text-on-cover/80">Itinerary, bookings and budget in one place.</p>
-            </div>
-          </div>
         </div>
-      </div>
-
-      <footer className="flex flex-col items-center justify-between gap-2 px-margin-mobile py-3 sm:flex-row md:px-margin-desktop">
-        <p className="text-xs text-muted-foreground">&copy; {new Date().getFullYear()} Navisha</p>
-        <Link href="/" className="inline-flex min-h-9 items-center text-sm text-muted-foreground hover:text-foreground">
-          Back to home
-        </Link>
-      </footer>
-    </main>
+      </main>
+      <Footer />
+    </>
   )
 }

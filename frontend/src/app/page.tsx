@@ -1,20 +1,18 @@
-import { Navbar } from "@/components/landing/Navbar"
-import { HeroSection } from "@/components/landing/HeroSection"
-import { FeatureGrid } from "@/components/landing/FeatureGrid"
-import { CTASection } from "@/components/landing/CTASection"
 import { Footer } from "@/components/landing/Footer"
+import { Hero } from "@/components/landing/Hero"
+import { HowItWorks } from "@/components/landing/HowItWorks"
+import { Navbar } from "@/components/landing/Navbar"
 import { LandingSessionProvider } from "@/components/landing/session"
 
 export default function LandingPage() {
   return (
     <LandingSessionProvider>
-      <main className="min-h-screen bg-background text-foreground">
-        <Navbar />
-        <HeroSection />
-        <FeatureGrid />
-        <CTASection />
-        <Footer />
+      <Navbar />
+      <main className="mx-auto w-full max-w-max-width px-edge pb-6">
+        <Hero />
+        <HowItWorks />
       </main>
+      <Footer />
     </LandingSessionProvider>
   )
 }

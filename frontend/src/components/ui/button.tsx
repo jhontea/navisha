@@ -11,7 +11,7 @@ const soft =
 const TEXT_SIZES = ["default", "lg", "sm", "xs"] as const
 const ICON_SIZES = ["icon", "icon-lg", "icon-sm", "icon-xs"] as const
 
-const buttonVariants = cva(
+const variants = cva(
   "group/button inline-flex shrink-0 items-center justify-center rounded-full text-sm leading-tight font-extrabold whitespace-nowrap transition-[color,background-color,scale] duration-150 ease-out select-none motion-safe:active:scale-[.97] disabled:cursor-not-allowed disabled:scale-100 disabled:bg-border disabled:text-muted-foreground disabled:shadow-none aria-disabled:cursor-not-allowed aria-disabled:scale-100 aria-disabled:bg-border aria-disabled:text-muted-foreground aria-disabled:shadow-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-5",
   {
     variants: {
@@ -60,15 +60,18 @@ const buttonVariants = cva(
   }
 )
 
+/** Button classes for a link. Merged, so a size or `className` replaces the base class it overrides. */
+const buttonVariants = (props?: Parameters<typeof variants>[0]) => cn(variants(props))
+
 const Button = React.forwardRef<
   HTMLButtonElement,
-  ButtonPrimitive.Props & VariantProps<typeof buttonVariants>
+  ButtonPrimitive.Props & VariantProps<typeof variants>
 >(({ className, variant = "default", size = "default", ...props }, ref) => {
   return (
     <ButtonPrimitive
       ref={ref}
       data-slot="button"
-      className={cn(buttonVariants({ variant, size, className }))}
+      className={buttonVariants({ variant, size, className })}
       {...props}
     />
   )

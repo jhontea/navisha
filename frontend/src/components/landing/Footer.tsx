@@ -1,65 +1,23 @@
 import Link from "next/link"
-import { BrandLogo } from "@/components/BrandLogo"
+
+import { buttonVariants } from "@/components/ui/button"
+
+const LINKS = [
+  { label: "Privacy", href: "/privacy" },
+  { label: "Terms", href: "/terms" },
+  { label: "Contact", href: "/contact" },
+]
 
 export function Footer() {
   return (
-    <footer className="border-t bg-card">
-      <div className="mx-auto max-w-max-width px-margin-mobile py-10 md:px-margin-desktop md:py-12">
-        <div className="grid grid-cols-1 gap-10 md:grid-cols-3">
-          {/* Brand column */}
-          <div className="flex flex-col gap-4">
-            <Link href="/" className="flex min-h-11 w-fit items-center rounded-full" aria-label="Navisha home">
-              <BrandLogo />
-            </Link>
-            <p className="text-sm text-muted-foreground leading-relaxed max-w-xs">
-              Plan each day, see it on a map, and track spending in your currency.
-            </p>
-            <p className="text-xs text-muted-foreground">
-              © {new Date().getFullYear()} Navisha. All rights reserved.
-            </p>
-          </div>
-
-          {/* Product links */}
-          <div>
-            <p className="text-xs font-semibold text-foreground mb-3">Product</p>
-            <ul className="space-y-1">
-              {[
-                { label: "Features", href: "#features" },
-                { label: "How it works", href: "#how-it-works" },
-              ].map((item) => (
-                <li key={item.label}>
-                  <Link
-                    href={item.href}
-                    className="inline-flex min-h-9 items-center text-sm text-muted-foreground hover:text-foreground"
-                  >
-                    {item.label}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          {/* Legal links */}
-          <div>
-            <p className="text-xs font-semibold text-foreground mb-3">Legal</p>
-            <ul className="space-y-1">
-              {[
-                { label: "Privacy Policy", href: "/privacy" },
-                { label: "Terms of Service", href: "/terms" },
-                { label: "Contact Us", href: "/contact" },
-              ].map((item) => (
-                <li key={item.label}>
-                  <Link
-                    href={item.href}
-                    className="inline-flex min-h-9 items-center text-sm text-muted-foreground hover:text-foreground"
-                  >
-                    {item.label}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </div>
+    <footer className="mx-auto flex w-full max-w-max-width flex-wrap items-center justify-center px-edge py-3 text-xs text-muted-foreground md:justify-between md:text-sm">
+      <span>© {new Date().getFullYear()} Navisha</span>
+      <div className="flex items-center gap-3">
+        {LINKS.map(({ label, href }) => (
+          <Link key={href} href={href} className={buttonVariants({ variant: "ghost" })}>
+            {label}
+          </Link>
+        ))}
       </div>
     </footer>
   )
