@@ -19,7 +19,7 @@ export interface DayRowData {
   end: string | null
   /** Ends on a later day (an overnight flight), so it is never over today. */
   endsLater?: boolean
-  /** Null: a line icon instead (to-dos and transport without a sticker). */
+  /** Null: a line icon instead ("other" transport). */
   sticker: StickerName | null
   directionsUrl: string | null
 }
@@ -94,7 +94,7 @@ export function dayRow(entry: DayRowEntry): DayRowData {
   }
   if (a.type === "todo") {
     const items = (a.payload as TodoPayload | null)?.items ?? []
-    return { ...row, meta: `${items.filter((i) => i.completed).length} of ${items.length} done` }
+    return { ...row, meta: `${items.filter((i) => i.completed).length} of ${items.length} done`, sticker: "todo" }
   }
   return { ...row, sticker: "note" }
 }

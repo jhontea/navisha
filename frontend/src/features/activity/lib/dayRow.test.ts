@@ -24,10 +24,10 @@ describe("dayRow", () => {
     expect(row).toMatchObject({ meta: "Cafe", directionsUrl: null })
   })
 
-  it("shows notes with their sticker and to-dos with a line icon", () => {
+  it("shows notes and to-dos with their sticker", () => {
     expect(dayRow({ kind: "activity", activity: place({ content: "x" }, { type: "note" }) }).sticker).toBe("note")
     const todo = place({ items: [{ id: "1", text: "x", completed: true }, { id: "2", text: "y", completed: false }] }, { type: "todo", start_time: "", end_time: "" })
-    expect(dayRow({ kind: "activity", activity: todo })).toMatchObject({ sticker: null, start: null, meta: "1 of 2 done" })
+    expect(dayRow({ kind: "activity", activity: todo })).toMatchObject({ sticker: "todo", start: null, meta: "1 of 2 done" })
   })
 
   it("keeps the arrival of an overnight flight out of today's end time", () => {
