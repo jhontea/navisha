@@ -1,5 +1,6 @@
 import type { ComponentType, ReactNode } from "react"
 
+import type { PlaceKind } from "../placeKind"
 import type { PlaceCandidate } from "../placeMatching"
 import type { LocationProviderName } from "../types"
 
@@ -10,6 +11,7 @@ export interface PlaceData {
   lat: number
   lng: number
   google_place_id: string
+  place_kind: PlaceKind
   /** Original Google Maps link when the place came from a pasted URL. */
   source_url?: string
 }

@@ -13,6 +13,8 @@ export interface LocationSuggestion {
   source_url?: string
   /** Provider result kind (amenity, building, street, city, ...). */
   result_type?: string
+  /** Geoapify place category, e.g. "catering.cafe". */
+  category?: string
   /** True when the search was limited to the place's city. */
   near_city?: boolean
 }

@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState, type ReactNode } from "react"
+import { useEffect, useRef, useState, type ReactNode } from "react"
 import { ChevronDown, Info } from "lucide-react"
 import { Controller, type UseFormReturn } from "react-hook-form"
 
@@ -10,7 +10,7 @@ import { TimeField } from "@/components/forms/TimeField"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 
-import type { ActivityFormValues } from "../../lib/activityFormValues"
+import { pickedPlaceKind, type ActivityFormValues } from "../../lib/activityFormValues"
 import { addMinutesToTime, getDurationMinutes } from "../../lib/time"
 import { LocationAutocomplete } from "../LocationAutocomplete"
 
@@ -59,6 +59,8 @@ export function LocationFields({
   }, [needsReview])
 
   const v = getValues()
+  // Typing clears google_place_id, so remember which place the kind belongs to.
+  const kindPlaceId = useRef(v.google_place_id)
   const [detailsOpen, setDetailsOpen] = useState(
     Boolean(v.address?.trim() || v.location_notes?.trim() || v.external_url?.trim()),
   )
@@ -104,6 +106,8 @@ export function LocationFields({
                 setValue("lng", String(p.lng), { shouldValidate: true })
                 setValue("address", p.address)
                 setValue("google_place_id", p.google_place_id)
+                setValue("place_kind", pickedPlaceKind(getValues("place_kind"), kindPlaceId.current, p))
+                kindPlaceId.current = p.google_place_id
                 setValue("location_verification", "verified")
                 // Keep the original Google Maps link so "Open in Google Maps"
                 // reopens the exact place, not a coordinate approximation.

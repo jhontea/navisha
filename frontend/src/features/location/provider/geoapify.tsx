@@ -4,6 +4,7 @@ import type { ReactNode } from "react"
 
 import { resolveLocationSuggestions, searchLocationSuggestions } from "../api"
 import { GeoapifyAutocomplete } from "../components/GeoapifyAutocomplete"
+import { geoapifyPlaceKind } from "../placeKind"
 import type { PlaceCandidate } from "../placeMatching"
 import type { LocationSuggestion } from "../types"
 import type { DestinationSearchProps, LocationProvider, PlaceSearchProps } from "./types"
@@ -29,6 +30,7 @@ function PlaceSearch(props: PlaceSearchProps) {
           lat: suggestion.lat,
           lng: suggestion.lng,
           google_place_id: suggestion.external_id,
+          place_kind: geoapifyPlaceKind(suggestion.category),
         })
       }
     />
@@ -63,6 +65,7 @@ function toCandidate(suggestion: LocationSuggestion): PlaceCandidate {
     externalId: suggestion.external_id,
     resultType: suggestion.result_type,
     nearCity: suggestion.near_city,
+    placeKind: geoapifyPlaceKind(suggestion.category),
   }
 }
 

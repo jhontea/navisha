@@ -149,6 +149,7 @@ export function DayAIPlanner({
           notes: suggestion.notes,
           location_verification: suggestion.location_verification ?? "needs_review",
           location_confidence: suggestion.location_confidence ?? null,
+          place_kind: suggestion.place_kind,
           image_urls: [],
         },
       }))
