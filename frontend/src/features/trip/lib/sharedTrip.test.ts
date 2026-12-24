@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
 
-import { defaultOpenDayId, sharedTripPreview, sharedTripUrl } from "./sharedTrip"
+import { defaultOpenDayId, fetchSharedTrip, sharedTripPreview, sharedTripUrl } from "./sharedTrip"
 
 describe("sharedTripPreview", () => {
   it("summarises dates, length and destination", () => {
@@ -49,5 +49,20 @@ describe("defaultOpenDayId", () => {
 
   it("has nothing to open without days", () => {
     expect(defaultOpenDayId([])).toBeNull()
+  })
+})
+
+describe("fetchSharedTrip", () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  // null lets the browser try again; only a real 404 may say the trip is gone.
+  it.each([
+    [410, { status: "expired" }],
+    [404, { status: "missing" }],
+    [429, null],
+    [502, null],
+  ])("answers %s with %o", async (status, result) => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status })))
+    expect(await fetchSharedTrip("t")).toEqual(result)
   })
 })

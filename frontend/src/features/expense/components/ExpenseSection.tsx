@@ -155,9 +155,9 @@ export function ExpenseSection({
     return (
       <Collapse key={e.id} as="li" rowId={e.id}>
         <div className="flex items-center gap-2 border-t py-2 md:gap-3">
-          <Sticker name={cfg.sticker} className="hidden md:block" />
+          <Sticker name={cfg.sticker} />
           <div className="min-w-0 flex-1 wrap-anywhere">
-            <h3 className="line-clamp-2 text-sm tracking-tight text-foreground md:text-base">{e.title}</h3>
+            <h3 className="line-clamp-3 text-sm tracking-tight text-foreground md:text-base">{e.title}</h3>
             <p className="line-clamp-2 text-xs text-muted-foreground md:text-sm">{meta}</p>
           </div>
           <div className="shrink-0 text-right">

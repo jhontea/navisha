@@ -65,6 +65,8 @@ services:
     container_name: navisha-frontend
     restart: unless-stopped
     environment:
+      # Server-side fetches of shared trips stay inside this network.
+      INTERNAL_API_URL: http://backend:8090/api/v1
       MAP_TILE_UPSTREAM_URL: ${MAP_TILE_UPSTREAM_URL:-https://basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png}
     ports:
       - "127.0.0.1:3000:3000"

@@ -10,6 +10,7 @@ import { TimeField } from "@/components/forms/TimeField"
 import { Sticker } from "@/components/Sticker"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
+import { placeKindFromName } from "@/features/location/placeKind"
 
 import { pickedPlaceKind, type ActivityFormValues } from "../../lib/activityFormValues"
 import { addMinutesToTime, getDurationMinutes, QUICK_DURATIONS } from "../../lib/time"
@@ -51,7 +52,7 @@ export function LocationFields({
   const startTime = watch("start_time") ?? ""
   const endTime = watch("end_time") ?? ""
   const durationMinutes = getDurationMinutes(startTime, endTime)
-  const placeKind = watch("place_kind") ?? "pin"
+  const placeKind = watch("place_kind") ?? placeKindFromName(watch("location_name"))
   const showReviewHint = Boolean(needsReview) && !watch("lat")
 
   useEffect(() => {
