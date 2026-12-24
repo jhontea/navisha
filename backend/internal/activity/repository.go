@@ -37,6 +37,13 @@ type Repository interface {
 	InsertTx(ctx context.Context, tx pgx.Tx, a *Activity) (*Activity, error)
 	// LockDayTx row-locks the day so concurrent writes to its order run one at a time.
 	LockDayTx(ctx context.Context, tx pgx.Tx, dayID string) error
+	// LockTripDaysTx row-locks every day of dayID's trip, in id order.
+	LockTripDaysTx(ctx context.Context, tx pgx.Tx, dayID string) error
+	// ListTripActivitiesByIDsTx locks and returns the activities among ids that
+	// belong to dayID's trip, in trip order (day date, then order_index).
+	ListTripActivitiesByIDsTx(ctx context.Context, tx pgx.Tx, dayID string, ids []string) ([]Activity, error)
+	// MoveTx sets day_id to dayID and order_index from orderMap for every listed activity.
+	MoveTx(ctx context.Context, tx pgx.Tx, dayID string, orderMap map[string]int) error
 	CountOwnedDaysTx(ctx context.Context, tx pgx.Tx, userID string, dayIDs []string) (int, error)
 	BatchInsertTx(ctx context.Context, tx pgx.Tx, activities []Activity) error
 	Update(ctx context.Context, a *Activity) (*Activity, error)

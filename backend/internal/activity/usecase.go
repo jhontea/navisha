@@ -22,6 +22,8 @@ type UsecaseInterface interface {
 	// CreateBatch saves several activities to one day atomically, placed by
 	// start time as if created one by one. Returns the day's full list.
 	CreateBatch(ctx context.Context, userID, dayID string, inputs []CreateInput) ([]Activity, error)
+	// MoveToDay moves activities of the same trip onto dayID. Returns the day's full list.
+	MoveToDay(ctx context.Context, userID, dayID string, ids []string) ([]Activity, error)
 	Update(ctx context.Context, userID, activityID string, in UpdateInput) (*Activity, error)
 	Delete(ctx context.Context, userID, activityID string) error
 	Reorder(ctx context.Context, userID, dayID string, orderedIDs []string) error
@@ -157,6 +159,19 @@ func insertPosition(existing []Activity, startTime string) int {
 	return len(existing)
 }
 
+// placeByTime inserts incoming into existing one at a time, each where
+// insertPosition puts it, and returns the resulting day order.
+func placeByTime(existing, incoming []Activity) []Activity {
+	final := append([]Activity(nil), existing...)
+	for _, a := range incoming {
+		pos := insertPosition(final, a.StartTime)
+		final = append(final, Activity{})
+		copy(final[pos+1:], final[pos:])
+		final[pos] = a
+	}
+	return final
+}
+
 // CreateMany validates and inserts activities for multiple days in one
 // transaction. Ownership is checked once for the distinct day set and the
 // repository assigns order indexes after any existing activities per day.
@@ -249,13 +264,7 @@ func (u *Usecase) CreateBatch(ctx context.Context, userID, dayID string, inputs 
 			return fmt.Errorf("activity.CreateBatch: read back %d of %d rows", len(all), len(inputs))
 		}
 		split := len(all) - len(inputs)
-		final := append([]Activity(nil), all[:split]...)
-		for _, a := range all[split:] {
-			pos := insertPosition(final, a.StartTime)
-			final = append(final, Activity{})
-			copy(final[pos+1:], final[pos:])
-			final[pos] = a
-		}
+		final := placeByTime(all[:split], all[split:])
 		orderMap := make(map[string]int, len(final))
 		for i, a := range final {
 			if a.OrderIndex != i {
@@ -266,6 +275,60 @@ func (u *Usecase) CreateBatch(ctx context.Context, userID, dayID string, inputs 
 			return nil
 		}
 		return u.repo.BatchUpdateOrderTx(ctx, tx, orderMap)
+	})
+	if err != nil {
+		return nil, err
+	}
+	return u.repo.ListByDay(ctx, dayID)
+}
+
+// MoveToDay moves activities of the target day's trip onto that day, each
+// placed by start time in their original trip order. Rows already on the day
+// are left alone, so a repeat is a no-op. Any id not found in the trip fails
+// the whole move.
+func (u *Usecase) MoveToDay(ctx context.Context, userID, dayID string, ids []string) ([]Activity, error) {
+	if err := u.verifyDayOwnership(ctx, userID, dayID); err != nil {
+		return nil, err
+	}
+	unique := make([]string, 0, len(ids))
+	seen := make(map[string]bool, len(ids))
+	for _, id := range ids {
+		if !seen[id] {
+			seen[id] = true
+			unique = append(unique, id)
+		}
+	}
+
+	err := dbtx.WithTx(ctx, u.repo, func(tx pgx.Tx) error {
+		if err := u.repo.LockTripDaysTx(ctx, tx, dayID); err != nil {
+			return err
+		}
+		found, err := u.repo.ListTripActivitiesByIDsTx(ctx, tx, dayID, unique)
+		if err != nil {
+			return err
+		}
+		if len(found) != len(unique) {
+			return ErrNotFound
+		}
+		incoming := make([]Activity, 0, len(found))
+		for _, a := range found {
+			if a.DayID != dayID {
+				incoming = append(incoming, a)
+			}
+		}
+		if len(incoming) == 0 {
+			return nil
+		}
+		existing, err := u.repo.ListByDayTx(ctx, tx, dayID)
+		if err != nil {
+			return err
+		}
+		final := placeByTime(existing, incoming)
+		orderMap := make(map[string]int, len(final))
+		for i, a := range final {
+			orderMap[a.ID] = i
+		}
+		return u.repo.MoveTx(ctx, tx, dayID, orderMap)
 	})
 	if err != nil {
 		return nil, err

@@ -144,6 +144,72 @@ func (r *postgresRepository) LockDayTx(ctx context.Context, tx pgx.Tx, dayID str
 	return nil
 }
 
+func (r *postgresRepository) LockTripDaysTx(ctx context.Context, tx pgx.Tx, dayID string) error {
+	_, err := tx.Exec(ctx,
+		`SELECT 1 FROM days
+		 WHERE trip_id = (SELECT trip_id FROM days WHERE id = $1)
+		 ORDER BY id FOR UPDATE`, dayID)
+	if err != nil {
+		return fmt.Errorf("activity.LockTripDaysTx: %w", err)
+	}
+	return nil
+}
+
+// ListTripActivitiesByIDsTx compares ids as text so a malformed id is simply
+// not found instead of failing the uuid cast.
+func (r *postgresRepository) ListTripActivitiesByIDsTx(ctx context.Context, tx pgx.Tx, dayID string, ids []string) ([]Activity, error) {
+	rows, err := tx.Query(ctx,
+		`SELECT a.id, a.day_id, a.type, a.title, a.start_time, a.end_time, a.order_index, a.payload, a.created_at, a.updated_at
+		 FROM activities a
+		 JOIN days d ON d.id = a.day_id
+		 WHERE d.trip_id = (SELECT trip_id FROM days WHERE id = $1)
+		   AND a.id::text = ANY($2::text[])
+		 ORDER BY d.date, a.order_index, a.created_at
+		 FOR UPDATE OF a`, dayID, ids)
+	if err != nil {
+		return nil, fmt.Errorf("activity.ListTripActivitiesByIDsTx: %w", err)
+	}
+	defer rows.Close()
+
+	out := []Activity{}
+	for rows.Next() {
+		var a Activity
+		var typ string
+		if err := rows.Scan(&a.ID, &a.DayID, &typ, &a.Title, &a.StartTime, &a.EndTime,
+			&a.OrderIndex, &a.Payload, &a.CreatedAt, &a.UpdatedAt); err != nil {
+			return nil, fmt.Errorf("activity.ListTripActivitiesByIDsTx scan: %w", err)
+		}
+		a.Type = Type(typ)
+		out = append(out, a)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("activity.ListTripActivitiesByIDsTx rows: %w", err)
+	}
+	return out, nil
+}
+
+// MoveTx is one statement on purpose: the activity trigger locks the trips row
+// at the end of each write, so a second statement could deadlock with a
+// single-row save (todo tick) waiting on trips.
+func (r *postgresRepository) MoveTx(ctx context.Context, tx pgx.Tx, dayID string, orderMap map[string]int) error {
+	ids := make([]string, 0, len(orderMap))
+	indexes := make([]int, 0, len(orderMap))
+	for id, idx := range orderMap {
+		ids = append(ids, id)
+		indexes = append(indexes, idx)
+	}
+	_, err := tx.Exec(ctx,
+		`UPDATE activities AS activity
+		 SET day_id = $1, order_index = moved.order_index, updated_at = NOW()
+		 FROM unnest($2::uuid[], $3::int[]) AS moved(id, order_index)
+		 WHERE activity.id = moved.id`,
+		dayID, ids, indexes)
+	if err != nil {
+		return fmt.Errorf("activity.MoveTx: %w", err)
+	}
+	return nil
+}
+
 func (r *postgresRepository) InsertTx(ctx context.Context, tx pgx.Tx, a *Activity) (*Activity, error) {
 	out := &Activity{}
 	var typ string
