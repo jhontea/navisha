@@ -233,6 +233,9 @@ func (u *Usecase) CreateBatch(ctx context.Context, userID, dayID string, inputs 
 	}
 
 	err := dbtx.WithTx(ctx, u.repo, func(tx pgx.Tx) error {
+		if err := u.repo.LockDayTx(ctx, tx, dayID); err != nil {
+			return err
+		}
 		if err := u.repo.BatchInsertTx(ctx, tx, activities); err != nil {
 			return err
 		}
@@ -344,7 +347,7 @@ func (u *Usecase) Update(ctx context.Context, userID, activityID string, in Upda
 		return nil
 	})
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("activity.Update: %w", err)
 	}
 	return updated, nil
 }
@@ -400,6 +403,9 @@ func (u *Usecase) Reorder(ctx context.Context, userID, dayID string, orderedIDs 
 		orderMap[id] = i
 	}
 	return dbtx.WithTx(ctx, u.repo, func(tx pgx.Tx) error {
+		if err := u.repo.LockDayTx(ctx, tx, dayID); err != nil {
+			return err
+		}
 		return u.repo.BatchUpdateOrderTx(ctx, tx, orderMap)
 	})
 }
