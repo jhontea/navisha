@@ -103,3 +103,25 @@ export function aiPlaceKind(category: string, name: string, found?: PlaceKind): 
   if (found && rule.refine.includes(found)) return found
   return rule.kind === "park" && BEACH_NAME.test(name) ? "beach" : rule.kind
 }
+
+/**
+ * For activities saved without a kind. Only words that settle it count, first match wins, and
+ * everything else stays a pin. Hotels and stations come first: "Seoul Station Mart" is no shop.
+ */
+const NAME_KINDS: [PlaceKind, RegExp][] = [
+  ["pin", /\b(hotel|airport|bandara|station|stasiun|terminal)\b/i],
+  ["mosque", MOSQUE_NAME],
+  ["gift", /\b(oleh[- ]oleh|souvenirs?)\b/i],
+  ["cafe", /\b(cafe|kafe|coffee|kopi)\b/i],
+  ["food", /\b(restaurant|restoran|warung|rumah makan|ramen|sushi|yakiniku|nasi|bakso|bubur|sate|soto|food)\b/i],
+  ["ticket", /\b(museum|aquarium|zoo|safari|stadium|stadion)\b/i],
+  ["shopping", /\b(mall|market|mart|pasar|store|shopping)\b/i],
+  ["temple", TEMPLE_NAME],
+  ["tower", /\b(tower|skytree|lighthouse|mercusuar)\b/i],
+  ["beach", /^pantai\b|\bbeach$/i],
+  ["park", /\bpark$|^taman\b/i],
+]
+
+export function placeKindFromName(name = ""): PlaceKind {
+  return NAME_KINDS.find(([, pattern]) => pattern.test(name.trim()))?.[0] ?? "pin"
+}

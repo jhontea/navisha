@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import { STICKER_NAMES } from "@/components/Sticker"
-import { aiPlaceKind, geoapifyPlaceKind, googlePlaceKind, PLACE_KINDS } from "./placeKind"
+import { aiPlaceKind, geoapifyPlaceKind, googlePlaceKind, PLACE_KINDS, placeKindFromName } from "./placeKind"
 
 it("has a sticker for every kind", () => {
   expect(STICKER_NAMES).toEqual(expect.arrayContaining([...PLACE_KINDS]))
@@ -109,5 +109,33 @@ describe("aiPlaceKind", () => {
     ["", "Somewhere", "temple", "pin"],
   ] as const)("%s, %s, found %s is %s", (category, name, found, kind) => {
     expect(aiPlaceKind(category, name, found)).toBe(kind)
+  })
+})
+
+describe("placeKindFromName", () => {
+  it.each([
+    ["Masjidil Haram", "mosque"],
+    ["Seoul Central Mosque", "mosque"],
+    ["Sensō-ji", "temple"],
+    ["Meiji Jingu", "temple"],
+    ["Toko Oleh-Oleh Krisna", "gift"],
+    ["Cafe de RURU", "cafe"],
+    ["Toribushi Halal Ramen", "food"],
+    ["Bali Safari & Marine Park", "ticket"],
+    ["Beach City International Stadium", "ticket"],
+    ["Nishiki Market", "shopping"],
+    ["Tokyo Skytree", "tower"],
+    ["pantai sanur", "beach"],
+    ["Gwangalli Beach", "beach"],
+    ["Ueno Park", "park"],
+    ["Solaria - Pantai Marina Ancol", "pin"],
+    ["LOTTE MART ZETTAPLEX Seoul Station", "pin"],
+    ["Bandara Soekarno-Hatta (CGK)", "pin"],
+    ["Mason Pine Hotel", "pin"],
+    ["Jabal Uhud", "pin"],
+    ["", "pin"],
+    [undefined, "pin"],
+  ])("%s is %s", (name, kind) => {
+    expect(placeKindFromName(name)).toBe(kind)
   })
 })

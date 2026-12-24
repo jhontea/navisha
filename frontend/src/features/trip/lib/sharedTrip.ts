@@ -5,22 +5,28 @@ import type { PublicItinerary, PublicTripDay } from "../types"
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8090/api/v1"
 
-export function sharedTripUrl(token: string): string {
-  return `${API_BASE}/shared-trips/${encodeURIComponent(token)}`
+export function sharedTripUrl(token: string, base = API_BASE): string {
+  return `${base}/shared-trips/${encodeURIComponent(token)}`
 }
+
+// In production the server reaches the API inside the Docker network: fetching the public
+// address from the container failed every time.
+const SERVER_API_BASE = process.env.INTERNAL_API_URL ?? API_BASE
 
 /**
  * Server-side fetch of a shared trip for the share route. Returns null when
- * the API cannot be reached, so the page falls back to fetching on the client.
+ * the API cannot be reached or refuses (all visitors share the server's rate
+ * limit), so the page falls back to fetching on the client.
  * Not cached: a revoked or expired link must stop showing the trip at once.
  */
 export async function fetchSharedTrip(
   token: string,
 ): Promise<{ status: "ready"; trip: PublicItinerary } | { status: "expired" | "missing" } | null> {
   try {
-    const response = await fetch(sharedTripUrl(token), { cache: "no-store" })
+    const response = await fetch(sharedTripUrl(token, SERVER_API_BASE), { cache: "no-store" })
     if (response.status === 410) return { status: "expired" }
-    if (!response.ok) return { status: "missing" }
+    if (response.status === 404) return { status: "missing" }
+    if (!response.ok) return null
     return { status: "ready", trip: (await response.json()) as PublicItinerary }
   } catch {
     return null
