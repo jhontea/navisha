@@ -13,6 +13,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { placeKindFromName } from "@/features/location/placeKind"
 
 import { pickedPlaceKind, type ActivityFormValues } from "../../lib/activityFormValues"
+import { activitySticker } from "../../lib/activitySticker"
 import { addMinutesToTime, getDurationMinutes, QUICK_DURATIONS } from "../../lib/time"
 import { LocationAutocomplete } from "../LocationAutocomplete"
 import { PLACE_KIND_LABELS, PlaceKindPicker } from "./PlaceKindPicker"
@@ -192,7 +193,10 @@ export function LocationFields({
       <details className={FOLD}>
         <summary className={FOLD_SUMMARY}>
           <span className="flex min-w-0 items-center gap-3">
-            <Sticker name={placeKind} className="md:size-8" />
+            <Sticker
+              name={activitySticker({ payload: { place_kind: placeKind, location_name: watch("location_name") } })}
+              className="md:size-8"
+            />
             <span>
               <span className="block text-sm font-extrabold text-foreground">Kind of place</span>
               <span className="block text-xs text-muted-foreground">{PLACE_KIND_LABELS[placeKind]}</span>
