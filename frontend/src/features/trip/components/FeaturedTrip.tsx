@@ -23,7 +23,7 @@ import { splitTripTitle } from "../lib/title"
 import { useTripOverview, type TripOverviewResponse } from "../overview"
 import type { Day, Trip } from "../types"
 import { TripCover, useOpenTripLink } from "./TripCard"
-import { FeaturedSheetSkeleton } from "./TripsSkeleton"
+import { FeaturedDaySkeleton, FeaturedSheetSkeleton, FeaturedSideSkeleton } from "./TripsSkeleton"
 
 const MAX_ROWS = 4
 const COLUMNS = "md:grid md:grid-cols-[minmax(0,1.27fr)_minmax(0,1fr)] md:gap-4"
@@ -60,6 +60,7 @@ export function FeaturedTrip({ trip }: { trip: Trip }) {
           <FeaturedSheetSkeleton />
         )}
       </TripArticle>
+      {!isError && !overview && <FeaturedSideSkeleton />}
     </div>
   )
 }
@@ -182,7 +183,9 @@ function TripDay({ trip, overview, day }: { trip: Trip; overview: TripOverviewRe
       </TripArticle>
 
       <div className="flex min-w-0 flex-col gap-4">
-        {!timeline.isLoading && (
+        {timeline.isLoading ? (
+          <FeaturedDaySkeleton />
+        ) : (
           // On phones the day joins the trip card above it, edge to edge.
           <Card
             render={<section aria-labelledby="featured-day" />}
