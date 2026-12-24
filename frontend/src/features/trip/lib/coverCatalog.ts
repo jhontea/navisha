@@ -34,6 +34,7 @@ export const DEFAULT_TRIP_COVERS: TripCoverDefinition[] = [
   {
     aliases: ["singapore", "singapura", "singapore city", "republic of singapore"],
     filename: "navisha-singapore.png",
+    version: 2,
   },
   {
     aliases: [
@@ -43,6 +44,7 @@ export const DEFAULT_TRIP_COVERS: TripCoverDefinition[] = [
       "kuala lumpur malaysia",
     ],
     filename: "navisha-malaysia.png",
+    version: 2,
   },
   {
     aliases: ["vietnam", "viet nam", "socialist republic of vietnam"],
