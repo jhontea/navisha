@@ -217,9 +217,19 @@ func (r *postgresRepository) BatchInsertTx(ctx context.Context, tx pgx.Tx, activ
 }
 
 func (r *postgresRepository) Update(ctx context.Context, a *Activity) (*Activity, error) {
+	return update(ctx, r.db, a)
+}
+
+func (r *postgresRepository) UpdateTx(ctx context.Context, tx pgx.Tx, a *Activity) (*Activity, error) {
+	return update(ctx, tx, a)
+}
+
+func update(ctx context.Context, q interface {
+	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
+}, a *Activity) (*Activity, error) {
 	out := &Activity{}
 	var typ string
-	err := r.db.QueryRow(ctx,
+	err := q.QueryRow(ctx,
 		`UPDATE activities
 		    SET title = $2, start_time = $3, end_time = $4, payload = $5, updated_at = NOW()
 		  WHERE id = $1

@@ -98,14 +98,19 @@ func (u *Usecase) Create(ctx context.Context, userID, dayID string, in CreateInp
 			return err
 		}
 		// Insert at the end first, then move it into place by start time so a
-		// 11:00 lunch added after a 14:00 meeting lands before it.
+		// 11:00 lunch added after a 14:00 meeting lands before it. "End" is the
+		// last order_index + 1: deletes leave gaps, so len(existing) can be lower.
+		last := 0
+		if len(existing) > 0 {
+			last = existing[len(existing)-1].OrderIndex + 1
+		}
 		created, err = u.repo.InsertTx(ctx, tx, &Activity{
 			DayID:      dayID,
 			Type:       in.Type,
 			Title:      in.Title,
 			StartTime:  in.StartTime,
 			EndTime:    in.EndTime,
-			OrderIndex: len(existing),
+			OrderIndex: last,
 			Payload:    in.Payload,
 		})
 		if err != nil {
@@ -228,6 +233,9 @@ func (u *Usecase) CreateBatch(ctx context.Context, userID, dayID string, inputs 
 	}
 
 	err := dbtx.WithTx(ctx, u.repo, func(tx pgx.Tx) error {
+		if err := u.repo.LockDayTx(ctx, tx, dayID); err != nil {
+			return err
+		}
 		if err := u.repo.BatchInsertTx(ctx, tx, activities); err != nil {
 			return err
 		}
@@ -266,7 +274,7 @@ func (u *Usecase) CreateBatch(ctx context.Context, userID, dayID string, inputs 
 }
 
 func (u *Usecase) Update(ctx context.Context, userID, activityID string, in UpdateInput) (*Activity, error) {
-	owner, _, err := u.repo.FindActivityOwner(ctx, activityID)
+	owner, dayID, err := u.repo.FindActivityOwner(ctx, activityID)
 	if err != nil {
 		return nil, err
 	}
@@ -278,6 +286,7 @@ func (u *Usecase) Update(ctx context.Context, userID, activityID string, in Upda
 	if err != nil {
 		return nil, err
 	}
+	oldStart := existing.StartTime
 	if in.Title != "" {
 		existing.Title = in.Title
 	}
@@ -289,7 +298,77 @@ func (u *Usecase) Update(ctx context.Context, userID, activityID string, in Upda
 		}
 		existing.Payload = in.Payload
 	}
-	return u.repo.Update(ctx, existing)
+	if in.StartTime == "" || in.StartTime == oldStart {
+		return u.repo.Update(ctx, existing)
+	}
+
+	// The start time changed: move the row only if it no longer fits between
+	// its timed neighbours, so untimed notes and a hand-made order stay put.
+	var updated *Activity
+	err = dbtx.WithTx(ctx, u.repo, func(tx pgx.Tx) error {
+		if err := u.repo.LockDayTx(ctx, tx, dayID); err != nil {
+			return err
+		}
+		day, err := u.repo.ListByDayTx(ctx, tx, dayID)
+		if err != nil {
+			return err
+		}
+		idx := -1
+		for i, a := range day {
+			if a.ID == activityID {
+				idx = i
+			}
+		}
+		if idx < 0 {
+			return ErrNotFound
+		}
+		updated, err = u.repo.UpdateTx(ctx, tx, existing)
+		if err != nil {
+			return err
+		}
+		if fitsBetweenNeighbours(day, idx, in.StartTime) {
+			return nil
+		}
+		rest := append(append([]Activity(nil), day[:idx]...), day[idx+1:]...)
+		pos := insertPosition(rest, in.StartTime)
+		final := append(append(append([]Activity(nil), rest[:pos]...), day[idx]), rest[pos:]...)
+		orderMap := make(map[string]int, len(final))
+		for i, a := range final {
+			if a.OrderIndex != i {
+				orderMap[a.ID] = i
+			}
+		}
+		if len(orderMap) > 0 {
+			if err := u.repo.BatchUpdateOrderTx(ctx, tx, orderMap); err != nil {
+				return err
+			}
+		}
+		updated.OrderIndex = pos
+		return nil
+	})
+	if err != nil {
+		return nil, fmt.Errorf("activity.Update: %w", err)
+	}
+	return updated, nil
+}
+
+// fitsBetweenNeighbours reports whether day[idx] starting at startTime still
+// sits in time order between the nearest timed activities before and after it.
+func fitsBetweenNeighbours(day []Activity, idx int, startTime string) bool {
+	for i := idx - 1; i >= 0; i-- {
+		if day[i].StartTime != "" {
+			if day[i].StartTime > startTime {
+				return false
+			}
+			break
+		}
+	}
+	for i := idx + 1; i < len(day); i++ {
+		if day[i].StartTime != "" {
+			return startTime <= day[i].StartTime
+		}
+	}
+	return true
 }
 
 func (u *Usecase) Delete(ctx context.Context, userID, activityID string) error {
@@ -324,6 +403,9 @@ func (u *Usecase) Reorder(ctx context.Context, userID, dayID string, orderedIDs 
 		orderMap[id] = i
 	}
 	return dbtx.WithTx(ctx, u.repo, func(tx pgx.Tx) error {
+		if err := u.repo.LockDayTx(ctx, tx, dayID); err != nil {
+			return err
+		}
 		return u.repo.BatchUpdateOrderTx(ctx, tx, orderMap)
 	})
 }

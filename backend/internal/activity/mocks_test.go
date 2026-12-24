@@ -2,6 +2,7 @@ package activity
 
 import (
 	"context"
+	"sort"
 
 	"github.com/jackc/pgx/v5"
 )
@@ -125,6 +126,10 @@ func (m *mockRepo) Update(_ context.Context, a *Activity) (*Activity, error) {
 	return a, nil
 }
 
+func (m *mockRepo) UpdateTx(ctx context.Context, _ pgx.Tx, a *Activity) (*Activity, error) {
+	return m.Update(ctx, a)
+}
+
 func (m *mockRepo) Delete(_ context.Context, id string) error {
 	if m.deleteErr != nil {
 		return m.deleteErr
@@ -195,4 +200,30 @@ func (m *mockRepo) ListByDayTx(_ context.Context, _ pgx.Tx, _ string) ([]Activit
 		out = append(out, a)
 	}
 	return out, m.listByDayErr
+}
+
+// dayTitles is the day as ListByDay would return it after the call under
+// test: listByDayResult plus any InsertTx row, with order updates applied,
+// sorted by order_index (stable, like ORDER BY order_index, created_at).
+func (m *mockRepo) dayTitles() []string {
+	rows := append([]Activity(nil), m.listByDayResult...)
+	if a, ok := m.activities["new-act-id"]; ok {
+		rows = append(rows, *a)
+	}
+	for i := range rows {
+		if a, ok := m.activities[rows[i].ID]; ok {
+			rows[i].StartTime = a.StartTime
+		}
+		for _, u := range m.orderUpdates {
+			if u.id == rows[i].ID {
+				rows[i].OrderIndex = u.order
+			}
+		}
+	}
+	sort.SliceStable(rows, func(i, j int) bool { return rows[i].OrderIndex < rows[j].OrderIndex })
+	out := make([]string, len(rows))
+	for i, a := range rows {
+		out[i] = a.Title
+	}
+	return out
 }
