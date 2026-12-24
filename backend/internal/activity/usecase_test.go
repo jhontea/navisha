@@ -39,7 +39,7 @@ func TestUsecase_Create_Success(t *testing.T) {
 func TestUsecase_Create_AppendsToEnd(t *testing.T) {
 	repo := newMockRepo()
 	repo.dayOwners["day-1"] = "user-1"
-	repo.listByDayResult = []Activity{{ID: "a"}, {ID: "b"}, {ID: "c"}} // 3 existing
+	repo.listByDayResult = []Activity{{ID: "a"}, {ID: "b", OrderIndex: 1}, {ID: "c", OrderIndex: 2}} // 3 existing
 	u := NewUsecase(repo)
 
 	got, err := u.Create(context.Background(), "user-1", "day-1", CreateInput{
@@ -82,6 +82,24 @@ func TestUsecase_Create_InsertsByStartTime(t *testing.T) {
 		if gotOrder[id] != order {
 			t.Errorf("order of %s = %d, want %d", id, gotOrder[id], order)
 		}
+	}
+}
+
+// After deletes leave gaps, a new last activity must still sort after the
+// rest: Dinner kept order_index 2, so Night market needs 3, not len(day)=1.
+func TestUsecase_Create_AppendsAfterGap(t *testing.T) {
+	repo := newMockRepo()
+	repo.dayOwners["day-1"] = "user-1"
+	repo.listByDayResult = []Activity{{ID: "dinner", Title: "Dinner", StartTime: "19:00", OrderIndex: 2}}
+	u := NewUsecase(repo)
+
+	if _, err := u.Create(context.Background(), "user-1", "day-1", CreateInput{
+		Type: TypeNote, Title: "Night market", StartTime: "21:00",
+	}); err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+	if got, want := repo.dayTitles(), []string{"Dinner", "Night market"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("day = %v, want %v", got, want)
 	}
 }
 
@@ -210,6 +228,81 @@ func TestUsecase_Update_Forbidden(t *testing.T) {
 	_, err := u.Update(context.Background(), "user-1", "a1", UpdateInput{Title: "x"})
 	if !errors.Is(err, apperr.ErrForbidden) {
 		t.Errorf("err = %v, want ErrForbidden", err)
+	}
+}
+
+func TestUsecase_Update_StartTimeMovesRow(t *testing.T) {
+	cases := []struct {
+		name      string
+		id        string
+		in        UpdateInput
+		want      []string
+		wantOrder int
+	}{
+		{"small shift stays", "a", UpdateInput{StartTime: "09:15"}, []string{"A", "note", "B", "C"}, 0},
+		{"later moves forward", "a", UpdateInput{StartTime: "11:00"}, []string{"note", "B", "A", "C"}, 2},
+		{"earlier moves back", "c", UpdateInput{StartTime: "08:00"}, []string{"C", "A", "note", "B"}, 0},
+		{"equal to neighbour stays", "a", UpdateInput{StartTime: "10:00"}, []string{"A", "note", "B", "C"}, 0},
+		{"cleared time stays", "b", UpdateInput{StartTime: ""}, []string{"A", "note", "B", "C"}, 2},
+		{"time added to untimed", "note", UpdateInput{StartTime: "11:00"}, []string{"A", "B", "note", "C"}, 2},
+		{"title only stays", "c", UpdateInput{Title: "C2", StartTime: "12:00"}, []string{"A", "note", "B", "C"}, 3},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			repo := newMockRepo()
+			repo.dayOwners["day-1"] = "user-1"
+			repo.listByDayResult = []Activity{
+				{ID: "a", Title: "A", StartTime: "09:00", OrderIndex: 0},
+				{ID: "note", Title: "note", OrderIndex: 1},
+				{ID: "b", Title: "B", StartTime: "10:00", OrderIndex: 2},
+				{ID: "c", Title: "C", StartTime: "12:00", OrderIndex: 3},
+			}
+			for _, a := range repo.listByDayResult {
+				a.DayID, a.Type = "day-1", TypeNote
+				repo.activities[a.ID] = &a
+			}
+			got, err := NewUsecase(repo).Update(context.Background(), "user-1", tc.id, tc.in)
+			if err != nil {
+				t.Fatalf("Update: %v", err)
+			}
+			if day := repo.dayTitles(); !reflect.DeepEqual(day, tc.want) {
+				t.Errorf("day = %v, want %v", day, tc.want)
+			}
+			if got.OrderIndex != tc.wantOrder {
+				t.Errorf("returned order_index = %d, want %d", got.OrderIndex, tc.wantOrder)
+			}
+		})
+	}
+}
+
+// A day ordered by hand (not by time) is left alone when only the title or a
+// to-do tick changes, even though its times are out of order.
+func TestUsecase_Update_UnchangedTimeKeepsManualOrder(t *testing.T) {
+	repo := newMockRepo()
+	repo.dayOwners["day-1"] = "user-1"
+	repo.listByDayResult = []Activity{
+		{ID: "late", Title: "late", StartTime: "18:00", OrderIndex: 0},
+		{ID: "early", Title: "early", StartTime: "08:00", OrderIndex: 1},
+	}
+	repo.activities["early"] = &Activity{ID: "early", DayID: "day-1", Type: TypeTodo, StartTime: "08:00", OrderIndex: 1}
+	payload, _ := json.Marshal(TodoPayload{Items: []TodoItem{{ID: "1", Text: "x", Completed: true}}})
+	if _, err := NewUsecase(repo).Update(context.Background(), "user-1", "early",
+		UpdateInput{StartTime: "08:00", Payload: payload}); err != nil {
+		t.Fatalf("Update: %v", err)
+	}
+	if len(repo.orderUpdates) != 0 || repo.beginTxCalls != 0 {
+		t.Errorf("order touched: updates=%v tx=%d", repo.orderUpdates, repo.beginTxCalls)
+	}
+}
+
+func TestUsecase_Update_DeletedMidwayIsNotFound(t *testing.T) {
+	repo := newMockRepo()
+	repo.dayOwners["day-1"] = "user-1"
+	repo.activities["a"] = &Activity{ID: "a", DayID: "day-1", Type: TypeNote, StartTime: "09:00"}
+	// listByDayResult is empty: the row vanished before the day was locked.
+	_, err := NewUsecase(repo).Update(context.Background(), "user-1", "a", UpdateInput{StartTime: "10:00"})
+	if !errors.Is(err, ErrNotFound) {
+		t.Errorf("err = %v, want ErrNotFound", err)
 	}
 }
 

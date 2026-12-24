@@ -40,6 +40,7 @@ type Repository interface {
 	CountOwnedDaysTx(ctx context.Context, tx pgx.Tx, userID string, dayIDs []string) (int, error)
 	BatchInsertTx(ctx context.Context, tx pgx.Tx, activities []Activity) error
 	Update(ctx context.Context, a *Activity) (*Activity, error)
+	UpdateTx(ctx context.Context, tx pgx.Tx, a *Activity) (*Activity, error)
 	Delete(ctx context.Context, id string) error
 
 	// UpdateOrderTx runs in a tx so reorder is atomic.

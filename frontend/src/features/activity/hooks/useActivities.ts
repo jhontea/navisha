@@ -91,6 +91,8 @@ export function useUpdateActivity(id: string, dayId: string, tripId: string) {
       qc.setQueryData<ActivityListResponse>(listKey(dayId), (current) =>
         current ? { items: current.items.map((item) => item.id === updated.id ? updated : item) } : current,
       )
+      // A new start time can move the row; order_index has gaps, so refetch the day.
+      qc.invalidateQueries({ queryKey: listKey(dayId), refetchType: "active" })
       invalidateActivityViews(qc, dayId, tripId)
     },
   })
