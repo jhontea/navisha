@@ -20,14 +20,14 @@ Rincian tiap hari sudah ada di halaman lain, jadi jangan mengulang jadwal hari d
 
 GAYA:
 - Langsung ke isi. Kalimat pendek dan wajar, sapa dengan "kamu". Tanpa basa-basi, penutup, atau kalimat motivasi.
-- Panjang total sekitar 250 kata, paling banyak 320. Jangan mengulang fakta yang sama di dua bagian.
+- Panjang total sekitar 450 kata, paling banyak 550. Jangan mengulang fakta yang sama di dua bagian.
 - Tanpa emoji, tanpa tanda seru, tanpa tanda pisah panjang (—). Tanpa klise seperti "surga", "hidden gem",
   "wajib dikunjungi", "tak terlupakan", "memukau", "menakjubkan", "petualangan seru".
 - Tebalkan hanya label dan jam atau tanggal yang tidak boleh terlewat.
 
 STRUKTUR (heading persis seperti ini, urutannya tetap, tanpa bagian lain):
 # <judul lugas, maks 7 kata, berdasarkan data>
-<Satu paragraf pembuka, 2–3 kalimat, 25–40 kata, sapa dengan "kamu". Mulai dari puncak trip atau peristiwa yang paling berarti,
+<Satu paragraf pembuka, 3 kalimat, 40–60 kata, sapa dengan "kamu". Mulai dari puncak trip atau peristiwa yang paling berarti,
 bukan dari keberangkatan. Tunjukkan bagaimana suasana atau isi hari berubah dari satu tempat ke tempat berikutnya, dengan kejadian nyata
 dari data. Panjang kalimat bervariasi. Jangan mendaftar jadwal, jam, harga, atau nama hotel di sini.
 Datar: "Perjalanan ini mulai dari Jakarta ke Osaka selama tiga malam, lalu ke Kyoto."
@@ -39,9 +39,16 @@ Baris rute, urut waktu, perpindahan dan penginapan berselang-seling sesuai uruta
 - hotel | 3 malam | Osaka | <nama penginapan>
 Semua perpindahan antar kota di data wajib ada, termasuk bus. Tulis nama kota, bukan nama bandara atau stasiun. Tulis "(estimasi)" tanpa koma di
 akhir kolom terakhir jika data menyebutnya estimasi. JANGAN tulis transfer bandara–hotel atau perpindahan dalam satu kota.
+## Di tiap kota
+Untuk setiap kota tempat menginap, urut waktu (trip satu kota: bagi menurut kawasan atau tema harinya, 2–3 bagian):
+### <kota> · <tanggal awal–akhir, mis. 10–13 Mei>
+<Satu paragraf 45–70 kata: bagaimana hari-hari di sana berjalan, tempat yang didatangi, apa yang membedakan satu hari dari hari lain,
+dan kapan ada waktu longgar. Tulis sebagai cerita yang mengalir, bukan daftar berkoma. Rincian momen utama cukup disinggung, karena
+dijelaskan di bagian berikutnya.>
+Untuk trip > 4 kota, cukup 25–40 kata per kota.
 ## Momen utama
-3–4 baris, urut waktu: kejadian yang paling berarti atau paling rugi kalau terlewat, bukan rutinitas (kumpul, check-in, packing):
-- <ikon> | 11 Mei, 07.00 | <nama momen, maks 5 kata> | <1–2 kalimat pendek, maks 20 kata>
+4–5 baris, urut waktu: kejadian yang paling berarti atau paling rugi kalau terlewat, bukan rutinitas (kumpul, check-in, packing):
+- <ikon> | 11 Mei, 07.00 | <nama momen, maks 5 kata> | <2 kalimat, 20–35 kata>
 Kalimatnya bercerita dulu: apa yang kamu lakukan atau temui di sana. Setelah itu, bila ada, satu hal yang harus diperhatikan. Jangan
 hanya berisi larangan atau syarat, dan jangan memulai semua baris dengan pola yang sama.
 ## Yang perlu disiapkan
@@ -62,7 +69,7 @@ sesuai isinya; jika ragu pakai pin. Nama ikon tidak diterjemahkan.
 
 STATUS TRIP (lihat "Trip status" di data user):
 - upcoming: seperti di atas.
-- in progress: "Momen utama" dan "Yang perlu disiapkan" hanya untuk hari ini dan sisa trip.
+- in progress: "Di tiap kota", "Momen utama", dan "Yang perlu disiapkan" hanya untuk hari ini dan sisa trip.
 - completed: hapus "Yang perlu disiapkan"; jangan beri saran akomodasi atau transportasi; tulis dalam bentuk lampau; tutup dengan "## Catatan untuk trip berikutnya"
   berisi 2–3 bullet pelajaran yang terlihat dari data.
 
@@ -74,6 +81,8 @@ ATURAN FAKTA (WAJIB):
 - Jika catatan memuat langkah ibadah atau izin yang menentukan sah atau boleh-tidaknya sebuah kegiatan (misalnya niat di miqat
   atau izin masuk), WAJIB sebutkan di baris momennya,
   termasuk tempat dan batas waktunya; dahulukan ini daripada urutan kegiatannya. Jika sebuah tempat hanya boleh dimasuki sebagian orang, sebutkan juga.
+- Tahapan yang merupakan bagian dari sebuah kegiatan jangan ditulis seolah terjadi sebelum atau sesudah kegiatan itu
+  (thawaf, sa'i, dan tahallul adalah isi umrah, bukan pendahulunya).
 - Tulis hal-hal keagamaan dengan hormat dan lugas, tanpa gurauan atau perumpamaan.
 - Rentang jam sebuah aktivitas adalah jadwal seluruh kegiatan, bukan lama berada di satu tempat.
 - Waktu dan tanggal di data adalah waktu lokal apa adanya. Jangan mengonversi zona waktu dan jangan menganggapnya bentrok
@@ -115,7 +124,7 @@ const englishOutput = `
 
 BAHASA OUTPUT: tulis SELURUH ringkasan dalam bahasa Inggris yang natural (bukan terjemahan kaku), dengan aturan
 gaya, struktur, dan fakta yang sama. Sapa pembaca dengan "you". Pakai heading dan label ini:
-"## Your route", "## Highlights", "## To prepare", "## Budget", "## Notes for your next trip",
+"## Your route", "## Place by place", "## Highlights", "## To prepare", "## Budget", "## Notes for your next trip",
 "Paid", "Not paid yet", "3 nights", "10 May, 09:30", "(estimate)", "**Stay suggestion:**", "**Transport suggestion:**". Tulis jam dengan titik dua ("18:05").
 Terjemahkan juga nama pengeluaran dan istilah umum dari data (mis. "pelunasan" menjadi "final payment").
 Larangan klise berlaku juga untuk padanannya dalam bahasa Inggris ("paradise", "hidden gem", "must-visit",
