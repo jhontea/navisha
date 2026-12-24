@@ -41,7 +41,7 @@ export function SummaryScreen() {
         {overview ? (
           <>
             <ComingUpCard overview={overview} today={today} />
-            <BudgetLinkCard overview={overview} />
+            <BudgetLinkCard overview={overview} today={today} />
           </>
         ) : (
           !isError && (

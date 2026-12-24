@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { budgetStatus, buildCategoryRows, buildDailyTotals, dailyAllowance } from "./budget"
+import { budgetStatus, buildCategoryRows, buildDailyTotals, dailyAllowance, splitPaid } from "./budget"
 
 describe("budgetStatus", () => {
   it("has no ratio without a budget", () => {
@@ -78,5 +78,15 @@ describe("dailyAllowance", () => {
     expect(left(-1, "2026-12-23")).toBeNull()
     expect(left(null, "2026-12-23")).toBeNull()
     expect(left(100, "2027-01-02")).toBeNull()
+  })
+})
+
+describe("splitPaid", () => {
+  it("counts today as paid and later dates as planned", () => {
+    const expense = (expense_date: string, converted_amount: number) => ({ expense_date, converted_amount })
+    expect(splitPaid([expense("2026-05-01", 30), expense("2026-05-10", 6), expense("2026-05-11", 100)], "2026-05-10")).toEqual({
+      paid: 36,
+      planned: 100,
+    })
   })
 })
