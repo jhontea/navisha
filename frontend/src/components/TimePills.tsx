@@ -12,7 +12,7 @@ export interface TimePill {
 
 /**
  * Times of the selected day as pills (docs/DESIGN.md §5 TimePills). Picking
- * one jumps to that activity; the current one is tinted.
+ * one jumps to that activity; the current one is solid blue.
  */
 export function TimePills({
   items,
@@ -28,7 +28,7 @@ export function TimePills({
   "aria-label"?: string
 }) {
   return (
-    <div aria-label={ariaLabel} role="group" className={cn("-mx-1 flex gap-2 overflow-x-auto px-1 py-1 scrollbar-none", className)}>
+    <div aria-label={ariaLabel} role="group" className={cn("-mx-1.5 flex gap-2 overflow-x-auto p-1.5 scrollbar-none", className)}>
       {items.map((item) => {
         const pressed = item.id === value
         return (
@@ -39,10 +39,10 @@ export function TimePills({
             aria-label={item.description ? `${item.label}, ${item.description}` : undefined}
             onClick={() => onChange(item.id)}
             className={cn(
-              "h-9 shrink-0 whitespace-nowrap rounded-full border px-3.5 text-sm font-bold tabular-nums transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
+              "h-11 shrink-0 whitespace-nowrap rounded-full px-4 text-sm font-extrabold tabular-nums transition-colors",
               pressed
-                ? "border-transparent bg-primary-soft text-primary-soft-foreground"
-                : "bg-card text-foreground hover:bg-muted",
+                ? "bg-primary text-primary-foreground"
+                : "bg-primary-soft text-primary-soft-foreground hover:bg-primary-soft-hover",
             )}
           >
             {item.label}

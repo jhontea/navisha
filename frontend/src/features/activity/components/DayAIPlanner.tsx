@@ -250,7 +250,7 @@ variant="outline" className="w-full justify-start border-primary/30 text-primary
                 {DAY_INTENTS.map((intent) => {
                   const selected = selectedIntents.has(intent.id)
                   return (
-                    <Chip key={intent.id} variant="option" pressed={selected} onClick={() => toggleIntent(intent.id)}>
+                    <Chip key={intent.id} pressed={selected} onClick={() => toggleIntent(intent.id)}>
                       {intent.label}
                     </Chip>
                   )

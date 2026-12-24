@@ -94,7 +94,7 @@ function SpentCard({
 
   return (
     <section className={CARD} aria-labelledby="budget-spent-heading">
-      <div className="flex items-start justify-between gap-3">
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <h2 id="budget-spent-heading" className="text-sm font-semibold text-muted-foreground">
             Spent

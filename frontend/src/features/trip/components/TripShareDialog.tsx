@@ -66,7 +66,7 @@ export function TripShareDialog({ tripId, open, onOpenChange }: Props) {
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent>
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2"><Link2 className="h-4 w-4 text-primary" /> Share itinerary</DialogTitle>
           <DialogDescription>Anyone with the link can view a read-only itinerary until it expires.</DialogDescription>
@@ -88,7 +88,6 @@ export function TripShareDialog({ tripId, open, onOpenChange }: Props) {
               {durations.map((item) => (
                 <Chip
                   key={item.value}
-                  variant="option"
                   pressed={duration === item.value}
                   onClick={() => setDuration(item.value)}
                   className="justify-center"
@@ -101,7 +100,7 @@ export function TripShareDialog({ tripId, open, onOpenChange }: Props) {
           </div>
         )}
         {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
-        <DialogFooter className="flex-row justify-end">
+        <DialogFooter>
           {link ? <><Button variant="destructive" onClick={revoke} disabled={loading} className="rounded-full"><Trash2 /> Disable link</Button><Button variant="outline" onClick={generate} disabled={loading} className="rounded-full">Create new link</Button></> : <Button onClick={generate} disabled={loading} className="rounded-full px-5">{loading && <Loader2 className="animate-spin" />} Create share link</Button>}
         </DialogFooter>
       </DialogContent>

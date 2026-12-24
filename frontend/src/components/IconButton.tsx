@@ -15,7 +15,7 @@ const SIZE = { default: "icon", sm: "icon-sm", xs: "icon-xs" } as const
 
 /**
  * Icon-only button with a mandatory accessible label. Default size is a 44px
- * touch target (40px from md up).
+ * touch target.
  */
 export const IconButton = React.forwardRef<HTMLButtonElement, Props>(
   ({ label, icon, size = "default", variant = "ghost", title, ...props }, ref) => (

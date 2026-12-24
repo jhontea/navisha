@@ -21,7 +21,7 @@ export function Progress({ value, max = 100, size = "default", label, tone = "de
       aria-valuenow={Math.round(value)}
       aria-valuemin={0}
       aria-valuemax={max}
-      className={cn("w-full overflow-hidden rounded-full bg-muted", size === "sm" ? "h-1.5" : "h-2.5", className)}
+      className={cn("w-full overflow-hidden rounded-full bg-primary-soft", size === "sm" ? "h-1.5" : "h-2", className)}
     >
       <div className={cn("h-full rounded-full transition-all duration-500 ease-out", tone === "danger" ? "bg-destructive" : "bg-primary")} style={{ width: `${pct}%` }} />
     </div>

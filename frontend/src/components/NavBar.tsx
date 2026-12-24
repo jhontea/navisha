@@ -48,9 +48,9 @@ export function NavBar() {
   const scrolled = typeof window !== "undefined" && window.scrollY > 0;
 
   const desktopLinks = [
-    { href: "/trips", label: "Trips", active: sections.trips || inTrip, onIntent: prefetchTrips },
-    { href: "/trips/generate", label: "Plan with AI", active: sections.ai },
-    { href: "/currency", label: "Currency", active: sections.currency },
+    { href: "/trips", label: "Trips", icon: Home, active: sections.trips || inTrip, onIntent: prefetchTrips },
+    { href: "/trips/generate", label: "Plan with AI", icon: Sparkles, active: sections.ai },
+    { href: "/currency", label: "Currency", icon: ArrowLeftRight, active: sections.currency },
   ];
 
   return (
@@ -68,19 +68,19 @@ export function NavBar() {
           inTrip ? "hidden md:flex" : "flex",
         )}
       >
-        <nav className="mx-auto flex w-full max-w-max-width items-center gap-6 px-4 md:px-6" aria-label="Main navigation">
+        <nav className="mx-auto flex w-full max-w-max-width items-center px-edge md:grid md:grid-cols-[1fr_auto_1fr]" aria-label="Main navigation">
           <Link
             href="/trips"
             onMouseEnter={prefetchTrips}
             onFocus={prefetchTrips}
-            className="flex h-11 shrink-0 items-center gap-2 rounded-full focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+            className="flex h-11 shrink-0 items-center gap-2 justify-self-start rounded-full"
           >
             <BrandMark className="text-foreground" />
             <span className="font-display text-xl font-black tracking-tight text-foreground">Navisha</span>
             <span className="sr-only">: Trips</span>
           </Link>
 
-          <ul className="isolate hidden items-center gap-1 md:flex">
+          <ul className="isolate hidden rounded-full bg-card p-1 md:flex">
             {desktopLinks.map((link) => (
               <li key={link.href}>
                 <Link
@@ -89,13 +89,12 @@ export function NavBar() {
                   onFocus={link.onIntent}
                   aria-current={link.active ? "page" : undefined}
                   className={cn(
-                    "relative inline-flex h-10 items-center rounded-full px-4 text-sm font-bold transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
-                    link.active
-                      ? "text-primary-soft-foreground"
-                      : "text-muted-foreground hover:bg-card hover:text-foreground",
+                    "relative inline-flex h-11 items-center gap-2 rounded-full px-4 text-sm font-extrabold transition-colors focus-visible:-outline-offset-3",
+                    link.active ? "text-primary" : "text-muted-foreground hover:text-primary",
                   )}
                 >
                   {link.active && <ActivePill layoutId="top-nav-pill" instant={scrolled} />}
+                  <link.icon className="size-5 shrink-0" aria-hidden="true" />
                   {link.label}
                 </Link>
               </li>
@@ -107,8 +106,7 @@ export function NavBar() {
             aria-current={sections.profile ? "page" : undefined}
             aria-label={isLoading ? "Loading profile" : `Profile: ${user?.name ?? "Account"}`}
             className={cn(
-              "ml-auto flex h-11 shrink-0 items-center gap-2 rounded-full p-1 text-sm font-bold transition-colors md:pr-4",
-              "focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+              "ml-auto flex h-11 shrink-0 items-center gap-2 justify-self-end rounded-full p-1 text-sm font-extrabold transition-colors md:pr-4",
               sections.profile ? "bg-primary-soft text-primary-soft-foreground" : "text-foreground hover:bg-card",
             )}
           >
