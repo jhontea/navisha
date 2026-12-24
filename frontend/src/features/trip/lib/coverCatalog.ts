@@ -14,7 +14,7 @@ export type TripCoverDefinition = {
 export const DEFAULT_TRIP_COVERS: TripCoverDefinition[] = [
   { aliases: ["tokyo", "tokyo japan"], filename: "navisha-tokyo.png", version: 2 },
   { aliases: ["osaka", "osaka japan"], filename: "navisha-osaka.png", version: 2 },
-  { aliases: ["kyoto", "kyoto japan"], filename: "navisha-kyoto.png" },
+  { aliases: ["kyoto", "kyoto japan"], filename: "navisha-kyoto.png", version: 2 },
   {
     aliases: ["jakarta", "dki jakarta", "jakarta indonesia"],
     filename: "navisha-jakarta.png",
@@ -29,6 +29,7 @@ export const DEFAULT_TRIP_COVERS: TripCoverDefinition[] = [
       "jogja indonesia",
     ],
     filename: "navisha-yogyakarta.png",
+    version: 2,
   },
   {
     aliases: ["singapore", "singapura", "singapore city", "republic of singapore"],
