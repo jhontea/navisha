@@ -83,9 +83,9 @@ test.describe("critical flows", () => {
     await expect(sheet).toBeHidden()
 
     await expect(page.getByText("Ramen dinner")).toBeVisible()
-    const budget = page.locator("section", { has: page.getByRole("heading", { name: "Budget left" }) })
-    await expect(budget).toContainText("Rp 850,000")
-    await expect(budget).toContainText("Rp 150,000 of Rp 1,000,000")
-    await expect(budget).toContainText("15% spent")
+    // The trip is a month away, so its costs count as planned, not paid.
+    const budget = page.locator("section", { has: page.getByRole("heading", { name: "Paid so far" }) })
+    await expect(budget).toContainText("Rp 150,000 not paid yet")
+    await expect(budget).toContainText("Rp 850,000 of the budget not planned")
   })
 })
