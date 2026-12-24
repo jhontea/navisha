@@ -1,3 +1,6 @@
+// next-env.d.ts is generated, so a clean checkout (CI) needs this for .svg imports.
+/// <reference types="next/image-types/global" />
+
 // Tell TypeScript that CSS files are valid side-effect imports
 declare module '*.css' {
   const content: Record<string, string>
