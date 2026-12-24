@@ -180,7 +180,7 @@ Pakai komponen ini; jangan membuat versi sendiri di halaman. Semuanya ada di `/d
 | **MapMarker** / **MapLayer** | Penanda peta (Map, Itinerary, Share) untuk Google dan MapLibre: stiker, label (nomor + jam, nama, atau hari), titik di koordinat. Saat rapat, stiker lalu label dilepas (`pickLevels`); yang terpilih selalu lengkap. Hotel = "Stay", satu penanda. Semua penanda tombol 44px biasa. Rute = garis lurus satu warna. Jangan memakai `AdvancedMarkerElement`: tombol di dalamnya tidak terjangkau keyboard. |
 | **FeaturedTrip** | Trip yang berjalan, atau yang berikutnya, di atas daftar Trips: cover, kegiatan sekarang/berikutnya, sisa hari ini, catatan, budget, hotel. |
 | **Notice** | `warning` = catatan biru untuk hal yang masih bisa dipakai (offline, batas AI). `error` = merah untuk isi yang gagal dimuat. `icon` mengganti ikon bawaan. |
-| **toast()** | Kartu putih dengan ikon. Berhasil hijau, gagal merah; `action` untuk Undo. |
+| **toast()** | Kartu putih dengan ikon. Berhasil hijau, gagal merah; `action` untuk Undo atau View. |
 | **Dialog / ResponsiveSheet / ConfirmDialog** | Dialog 32px di desktop, sheet dari bawah di HP. Latar `--shade`. |
 | **PageHeader** | Judul dua nada, keterangan, tombol kembali. |
 | **EmptyState** | Stiker (`illustration`) atau ikon, judul, satu kalimat, satu tombol utama. |

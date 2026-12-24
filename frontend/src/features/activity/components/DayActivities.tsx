@@ -19,10 +19,14 @@ import { Collapse } from "@/components/Collapse"
 import { ConfirmDialog } from "@/components/ConfirmDialog"
 import { Notice } from "@/components/Notice"
 import { ResponsiveSheet } from "@/components/ResponsiveSheet"
+import { useSaveError } from "@/components/forms/useSaveError"
+import { ApiError } from "@/lib/api"
 import { sheetCloseAction } from "@/lib/discardGuard"
 import { Sticker } from "@/components/Sticker"
 import { cn } from "@/lib/utils"
-import { scheduleDelete, usePendingDeletes } from "@/lib/pendingDeletes"
+import { scheduleDelete, UNDO_WINDOW_MS, usePendingDeletes } from "@/lib/pendingDeletes"
+import { flashRow } from "@/lib/rowFlash"
+import { toast } from "@/lib/toast"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { AddStaySheet } from "@/features/accommodation/components/AddStaySheet"
@@ -33,6 +37,7 @@ import { useNow } from "@/lib/useNow"
 import {
   useCreateActivity,
   useDeleteActivity,
+  useMoveActivities,
   useReorderActivities,
   useToggleTodoItem,
   useUpdateActivity,
@@ -49,6 +54,7 @@ import { legBetween, legsByPair } from "../lib/travel"
 import type { Activity, ActivityListResponse, CreateActivityInput } from "../types"
 import { ActivityForm } from "./ActivityForm"
 import { DayAIPlanner } from "./DayAIPlanner"
+import { DayPickerSheet } from "./DayPickerSheet"
 import { ActivitySelectToolbar } from "./timeline/ActivitySelectToolbar"
 import { ActivityRow, dragHandleId } from "./timeline/ActivityRow"
 import { BookingRow } from "./timeline/BookingRow"
@@ -62,7 +68,7 @@ interface Props {
   destination?: string
   tripBaseCurrency: string
   days: Day[]
-  /** Select & copy mode, turned on from the day header menu. */
+  /** Select mode, turned on from the day header menu. */
   selectMode: boolean
   onSelectModeChange: (on: boolean) => void
   /** Opened from the day header menu, which offers transport and stays too. */
@@ -70,10 +76,11 @@ interface Props {
   onSheetChange: (sheet: DaySheet | null) => void
 }
 
-/** The sheet open on a day: a form, or the AI suggestions. */
+/** The sheet open on a day: a form, the AI suggestions, or the day picker for Move to / Copy to. */
 export type DaySheet =
   | { mode: "add"; start?: string; end?: string }
   | { mode: "edit"; activity: Activity }
+  | { mode: "move" | "copy"; ids: string[] }
   | { mode: "ai" | "transport" | "stay" }
 
 /**
@@ -98,8 +105,8 @@ export function DayActivities({
   const { isLoading, staticItems, overlapByActivity } = timeline
   const pendingDeletes = usePendingDeletes()
   const activities = timeline.activities.filter((a) => !pendingDeletes.has(a.id))
-  const selection = useActivitySelection(dayId, days, activities, selectMode, onSelectModeChange)
-  const { selectedActivityId, selectActivity } = useItineraryFocus()
+  const selection = useActivitySelection(activities, selectMode, onSelectModeChange)
+  const { selectedActivityId, selectActivity, setActiveDayId } = useItineraryFocus()
   const { data: travel } = useTripTravel(tripId)
   const now = useNow()
   const legs = legsByPair(travel?.days.find((d) => d.day_id === dayId)?.legs)
@@ -131,6 +138,20 @@ export function DayActivities({
   const updateMut = useUpdateActivity(sheet?.mode === "edit" ? sheet.activity.id : "", dayId, tripId)
   const deleteMut = useDeleteActivity(dayId, tripId)
   const reorderMut = useReorderActivities(dayId, tripId)
+  const moveMut = useMoveActivities(dayId, tripId)
+
+  // Day picker (Move to / Copy to). One save at a time: every row ignores taps while busyDayId is set.
+  const { saveError: pickError, guardSave, clearSaveError } = useSaveError()
+  const [busyDayId, setBusyDayId] = useState<string | null>(null)
+  // The rows that opened the picker leave after a save, so focus goes to this element id instead.
+  // Base UI reads it after the close animation, so it is reset when the picker opens, not when it closes.
+  const focusAfterRef = useRef<string | null>(null)
+  const dismissViewToast = useRef<(() => void) | null>(null)
+  const openPicker = (mode: "move" | "copy", ids: string[]) => {
+    clearSaveError()
+    focusAfterRef.current = null
+    setSheet({ mode, ids })
+  }
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
@@ -151,6 +172,9 @@ export function DayActivities({
     refocusIdRef.current = null
     document.getElementById(dragHandleId(id))?.focus({ preventScroll: true })
   }, [reorderKey])
+
+  // "View" would open a day this screen no longer shows; the toast goes with it.
+  useEffect(() => () => dismissViewToast.current?.(), [])
 
   if (isLoading) {
     return <DayActivitiesSkeleton />
@@ -198,6 +222,69 @@ export function DayActivities({
     })
   }
 
+  const picking = sheet?.mode === "move" || sheet?.mode === "copy" ? sheet : null
+  const dayActionsId = `day-actions-${dayId}`
+
+  const pickDay = async (target: Day) => {
+    if (!picking || busyDayId) return
+    const { mode, ids } = picking
+    const index = activities.findIndex((a) => a.id === ids[0])
+    setBusyDayId(target.id)
+    await guardSave(async () => {
+      try {
+        if (mode === "copy") {
+          await selection.copyToDay(target) // toasts and leaves select mode
+          focusAfterRef.current = dayActionsId
+        } else {
+          const { items } = await moveMut.mutateAsync({ targetDayId: target.id, ids })
+          if (selectedActivityId && ids.includes(selectedActivityId)) selectActivity(null)
+          if (selectMode) {
+            selection.exitSelectMode()
+            focusAfterRef.current = dayActionsId
+          } else {
+            const neighbour = activities[index + 1] ?? activities[index - 1]
+            focusAfterRef.current = neighbour ? dragHandleId(neighbour.id) : dayActionsId
+          }
+          showMovedToast(target, ids, items)
+        }
+        setSheet(null)
+      } catch (error) {
+        if (!(error instanceof ApiError && error.status === 404)) throw error
+        // An activity or the day was deleted on another device: nothing was saved, so reload the trip.
+        focusAfterRef.current = dayActionsId
+        setSheet(null)
+        toast(`Couldn't ${mode}. This trip was changed somewhere else, so check the day and try again.`, "error")
+        qc.invalidateQueries({ queryKey: ["trips", "detail", tripId] })
+        qc.invalidateQueries({ queryKey: ["trips", "overview", tripId] })
+        qc.invalidateQueries({ queryKey: ["activities", "list", dayId] })
+        qc.invalidateQueries({ queryKey: ["activities", "trip", tripId] })
+      }
+    })
+    setBusyDayId(null)
+  }
+
+  const showMovedToast = (target: Day, ids: string[], targetItems: Activity[]) => {
+    const order = new Map(targetItems.map((a, i) => [a.id, i]))
+    dismissViewToast.current?.()
+    dismissViewToast.current = toast(
+      ids.length === 1 ? `Moved to Day ${target.day_number}.` : `Moved ${ids.length} activities to Day ${target.day_number}.`,
+      "info",
+      UNDO_WINDOW_MS,
+      {
+        label: "View",
+        onClick: () => {
+          selectActivity(null)
+          setActiveDayId(target.id)
+          // flashRow also scrolls and the last call wins, so end on the topmost row.
+          ;[...ids].sort((a, b) => (order.get(b) ?? 0) - (order.get(a) ?? 0)).forEach(flashRow)
+        },
+      },
+    ).dismiss
+  }
+
+  const pickedOne = picking?.ids.length === 1 ? activities.find((a) => a.id === picking.ids[0]) : undefined
+  const verb = picking?.mode === "copy" ? "Copy" : "Move"
+
   const entries = interleaveTimeline(activities, staticItems)
   const rows = entries.map(dayRow)
   const isToday = date === toLocalISODate(now)
@@ -224,6 +311,7 @@ export function DayActivities({
         onMove={(step) => moveActivity(index, index + step)}
         canMoveUp={index > 0}
         canMoveDown={index < activities.length - 1}
+        onMoveToDay={days.length > 1 ? () => openPicker("move", [a.id]) : undefined}
         onToggleTodo={(itemId) => toggleTodo.mutate({ activityId: a.id, itemId })}
         overlapTitles={overlapByActivity.get(a.id) ?? []}
         selectMode={selectMode}
@@ -241,7 +329,12 @@ export function DayActivities({
         {dropStatus}
       </p>
       {selectMode && activities.length > 0 && (
-        <ActivitySelectToolbar selection={selection} activityCount={activities.length} dayId={dayId} days={days} />
+        <ActivitySelectToolbar
+          selection={selection}
+          activityCount={activities.length}
+          onMove={() => openPicker("move", selection.selected.map((a) => a.id))}
+          onCopy={() => openPicker("copy", selection.selected.map((a) => a.id))}
+        />
       )}
 
       {overlapByActivity.size > 0 && (
@@ -391,6 +484,19 @@ export function DayActivities({
         days={days}
         checkIn={date}
         destination={destination}
+      />
+
+      <DayPickerSheet
+        open={picking !== null}
+        // Stays open while saving: closing would hide the outcome.
+        onOpenChange={(open) => !open && !busyDayId && setSheet(null)}
+        title={picking?.ids.length === 1 ? `${verb} to another day` : `${verb} ${picking?.ids.length ?? 0} activities`}
+        description={pickedOne?.title}
+        days={days.filter((d) => d.id !== dayId)}
+        busyDayId={busyDayId}
+        error={pickError}
+        onPick={(day) => void pickDay(day)}
+        finalFocus={() => (focusAfterRef.current && document.getElementById(focusAfterRef.current)) || true}
       />
 
       <ResponsiveSheet

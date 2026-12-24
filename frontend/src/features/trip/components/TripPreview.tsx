@@ -52,7 +52,7 @@ export function TripPreview({
         start={startDate}
         end={endDate}
         max={5}
-        className="relative shrink-0 *:bg-cover-button *:text-cover-button-foreground max-md:*:nth-[n+4]:hidden"
+        className="relative shrink-0 *:*:bg-cover-button *:*:text-cover-button-foreground max-md:*:nth-[n+4]:hidden"
       />
     </section>
   )

@@ -81,6 +81,30 @@ export function useCreateActivitiesBatch(dayId: string, tripId: string) {
   })
 }
 
+/** Moves activities of `dayId` to another day of the trip. */
+export function useMoveActivities(dayId: string, tripId: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    meta: { handlesError: true }, // DayPickerSheet shows the error inline
+    mutationFn: ({ targetDayId, ids }: { targetDayId: string; ids: string[] }) => activityApi.move(targetDayId, ids),
+    onSuccess: (list, { targetDayId, ids }) => {
+      // The response is the target day's full list in final order, so no extra GET there;
+      // a GET still running would overwrite it with the list from before the move.
+      void qc.cancelQueries({ queryKey: listKey(targetDayId) })
+      qc.setQueryData<ActivityListResponse>(listKey(targetDayId), list)
+      const moved = new Set(ids)
+      qc.setQueryData<ActivityListResponse>(listKey(dayId), (current) =>
+        current ? { items: current.items.filter((item) => !moved.has(item.id)) } : current,
+      )
+      // A GET that started before the move would bring the rows back; refetch after it.
+      qc.invalidateQueries({ queryKey: listKey(dayId), refetchType: "active" })
+      updateOverviewActivityCount(qc, tripId, targetDayId, ids.length)
+      updateOverviewActivityCount(qc, tripId, dayId, -ids.length)
+      invalidateActivityViews(qc, dayId, tripId)
+    },
+  })
+}
+
 export function useUpdateActivity(id: string, dayId: string, tripId: string) {
   const qc = useQueryClient()
   return useMutation({
