@@ -18,8 +18,9 @@ import type { TripListResponse } from "@/features/trip/types";
 /**
  * Global navigation (docs/DESIGN.md §4.3). Desktop: top bar with the logo,
  * section pills and the avatar. Phones: a slim top bar plus a floating nav at
- * the bottom. Inside a trip on phones both are hidden: the trip cover has its
- * own back button and the trip sections take the floating nav.
+ * the bottom. On Trips the phone top bar is hidden, so the trip cover starts at
+ * the top. Inside a trip on phones both are hidden: the trip cover has its own
+ * back button and the trip sections take the floating nav.
  */
 export function NavBar() {
   const pathname = usePathname();
@@ -65,7 +66,7 @@ export function NavBar() {
       <header
         className={cn(
           "sticky top-[env(safe-area-inset-top)] z-50 h-16 items-center bg-background/90 backdrop-blur-sm [view-transition-name:site-header]",
-          inTrip ? "hidden md:flex" : "flex",
+          inTrip || pathname === "/trips" ? "hidden md:flex" : "flex",
         )}
       >
         <nav className="mx-auto flex w-full max-w-max-width items-center px-edge md:grid md:grid-cols-[1fr_auto_1fr]" aria-label="Main navigation">

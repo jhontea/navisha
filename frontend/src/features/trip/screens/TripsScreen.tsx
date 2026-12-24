@@ -3,108 +3,79 @@
 import { useMemo } from "react"
 import { ChevronDown } from "lucide-react"
 
+import { Notice } from "@/components/Notice"
 import { Button } from "@/components/ui/button"
-import { useAuth } from "@/features/auth/hooks"
-import { NextUpCard } from "@/features/trip/components/NextUpCard"
+import { FeaturedTrip } from "@/features/trip/components/FeaturedTrip"
 import { OnboardingCard } from "@/features/trip/components/OnboardingCard"
 import { TripCard } from "@/features/trip/components/TripCard"
 import { TripCTAs } from "@/features/trip/components/TripCTAs"
+import { TripsSkeleton } from "@/features/trip/components/TripsSkeleton"
 import { useDashboardTrips, useTrips } from "@/features/trip/hooks/useTrips"
-import { groupTrips, pickNextUp, tripStats } from "@/features/trip/lib/home"
-import type { Trip } from "@/features/trip/types"
-
-const GRID = "grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4"
-
-function TripGrid({ id, title, trips }: { id: string; title: string; trips: Trip[] }) {
-  if (trips.length === 0) return null
-  return (
-    <section aria-labelledby={id}>
-      <h2 id={id} className="mb-3 font-display text-xl font-extrabold text-foreground">
-        {title}
-      </h2>
-      <div className={GRID}>
-        {trips.map((t) => (
-          <TripCard key={t.id} trip={t} />
-        ))}
-      </div>
-    </section>
-  )
-}
+import { groupTrips, pickNextUp } from "@/features/trip/lib/home"
 
 /**
- * Trips home: the trip in progress or next up, then every trip grouped into
- * Upcoming and Past. /dashboard redirects here.
+ * Trips home: the trip in progress or next up with its day, then every other trip, the
+ * coming ones first. /dashboard redirects here.
  */
 export function TripsScreen() {
-  const { user } = useAuth()
   const dashboard = useDashboardTrips()
-  const { data, isLoading, isError, refetch, fetchNextPage, hasNextPage, isFetchingNextPage } = useTrips()
+  const { data, isLoading, isError, isFetching, refetch, fetchNextPage, hasNextPage, isFetchingNextPage } = useTrips()
 
   const allTrips = useMemo(() => data?.pages.flatMap((p) => p.items) ?? [], [data])
-  const { upcoming, past } = useMemo(() => groupTrips(allTrips), [allTrips])
   // The upcoming endpoint is ordered by start date, so it finds the next trip
   // even when it is not on the first page of the list.
-  const nextUp = useMemo(
+  const featured = useMemo(
     () => pickNextUp(dashboard.data?.upcoming.items ?? []) ?? pickNextUp(allTrips),
     [dashboard.data, allTrips],
   )
-  const upcomingRest = upcoming.filter((t) => t.id !== nextUp?.id)
-  const stats = tripStats(allTrips)
-  const firstName = user?.name?.split(" ")[0]
+  const others = useMemo(() => {
+    const { upcoming, past } = groupTrips(allTrips)
+    return [...upcoming, ...past].filter((t) => t.id !== featured?.id)
+  }, [allTrips, featured])
 
+  if (isLoading) return <TripsSkeleton />
+
+  if (isError || allTrips.length === 0) {
+    return (
+      <main className="mx-auto w-full max-w-max-width px-edge pt-6">
+        {isError ? (
+          <Notice tone="error" title="Couldn't load your trips">
+            Check your connection and try again.
+            <Button variant="white" className="mt-3 flex" disabled={isFetching} onClick={() => void refetch()}>
+              {isFetching ? "Trying again…" : "Try again"}
+            </Button>
+          </Notice>
+        ) : (
+          <OnboardingCard />
+        )}
+      </main>
+    )
+  }
+
+  const Heading = featured ? "h2" : "h1"
   return (
-    <main className="mx-auto w-full max-w-max-width px-margin-mobile pb-28 pt-6 md:px-margin-desktop">
-      <header className="mb-6 flex items-end justify-between gap-4">
-        <div>
-          <h1 className="font-display text-2xl font-extrabold leading-tight text-foreground sm:text-3xl md:text-4xl">
-            {firstName ? `Hi, ${firstName}` : "Trips"}
-            <span className="block text-muted-foreground">where to next?</span>
-          </h1>
-          {allTrips.length > 0 && (
-            <p className="mt-2 text-sm font-semibold text-muted-foreground tabular-nums">
-              {stats.trips} {stats.trips === 1 ? "trip" : "trips"} · {stats.days} days ·{" "}
-              {stats.currencies} {stats.currencies === 1 ? "currency" : "currencies"}
-            </p>
-          )}
-        </div>
-        {allTrips.length > 0 && <TripCTAs />}
-      </header>
+    <main className="mx-auto w-full max-w-max-width px-edge">
+      {featured && <FeaturedTrip key={featured.id} trip={featured} />}
 
-      {isLoading ? (
-        <div className="space-y-6" aria-label="Loading trips" aria-busy="true">
-          <div className="h-72 animate-pulse rounded-3xl bg-skeleton md:h-80" />
-          <div className={GRID}>
-            {[1, 2, 3].map((i) => (
-              <div key={i} className="h-64 animate-pulse rounded-2xl bg-skeleton" />
-            ))}
-          </div>
+      <section aria-labelledby="trips-heading" className={featured ? "mt-8" : "pt-6"}>
+        <div className="mb-4 flex items-center justify-between gap-3">
+          <Heading id="trips-heading" className="font-display text-xl font-extrabold text-foreground">
+            {featured ? "Other trips" : "Your trips"}
+          </Heading>
+          <TripCTAs />
         </div>
-      ) : isError ? (
-        <div role="alert" className="rounded-2xl bg-destructive-bg p-6 text-center">
-          <p className="text-sm font-medium text-destructive">Couldn&apos;t load your trips.</p>
-          <p className="mt-1 text-sm text-muted-foreground">Check your connection and try again.</p>
-          <Button variant="outline" size="sm" className="mt-3" onClick={() => refetch()}>
-            Try again
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-2">
+          {others.map((t) => (
+            <TripCard key={t.id} trip={t} titleAs={featured ? "h3" : "h2"} />
+          ))}
+        </div>
+        {hasNextPage && (
+          <Button variant="white" className="mx-auto mt-6 flex" onClick={() => fetchNextPage()} disabled={isFetchingNextPage}>
+            <ChevronDown aria-hidden="true" />
+            {isFetchingNextPage ? "Loading…" : "Load more trips"}
           </Button>
-        </div>
-      ) : allTrips.length === 0 ? (
-        <OnboardingCard userName={firstName} />
-      ) : (
-        <div className="space-y-8">
-          {nextUp && <NextUpCard trip={nextUp} />}
-          <TripGrid id="upcoming-heading" title={nextUp ? "Also coming up" : "Upcoming"} trips={upcomingRest} />
-          <TripGrid id="past-heading" title="Past" trips={past} />
-
-          {hasNextPage && (
-            <div className="flex justify-center">
-              <Button variant="outline" onClick={() => fetchNextPage()} disabled={isFetchingNextPage}>
-                <ChevronDown aria-hidden="true" />
-                {isFetchingNextPage ? "Loading…" : "Load more trips"}
-              </Button>
-            </div>
-          )}
-        </div>
-      )}
+        )}
+      </section>
     </main>
   )
 }

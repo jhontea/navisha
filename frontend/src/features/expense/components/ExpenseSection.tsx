@@ -2,6 +2,7 @@
 
 import { NativeSelect } from "@/components/NativeSelect"
 import { Chip } from "@/components/Chip"
+import { useSearchParams } from "next/navigation"
 import { useState } from "react"
 import { AnimatePresence } from "motion/react"
 import { lazyPreload } from "@/lib/lazyPreload"
@@ -74,7 +75,9 @@ interface Props {
 export function ExpenseSection({ tripId, tripBaseCurrency, tripStartDate, tripEndDate }: Props) {
   usePrefetchOnIdle(ExpenseForm.preload)
   const { data, isLoading, isError } = useExpenses(tripId)
-  const [sheet, setSheet] = useState<{ mode: "add" } | { mode: "edit"; expense: Expense } | null>(null)
+  // `?add` opens the form at once: the "Add expense" link on the Trips page.
+  const openForm = useSearchParams().has("add")
+  const [sheet, setSheet] = useState<{ mode: "add" } | { mode: "edit"; expense: Expense } | null>(openForm ? { mode: "add" } : null)
   const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(new Set())
   const [sortMode, setSortMode] = useState<SortMode>("date-desc")
   const [categoryFilter, setCategoryFilter] = useState<string | null>(null)
