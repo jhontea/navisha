@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useRef } from "react"
+import { useEffect, useRef, type CSSProperties } from "react"
 
 import { MoneyText } from "@/components/MoneyText"
 import { Card } from "@/components/ui/card"
@@ -60,12 +60,14 @@ export function DailySpending({
                 pressed ? "bg-primary-soft text-primary" : "text-muted-foreground hover:bg-primary-soft",
               )}
             >
-              <span className="tabular-nums">{compactAmount(d.total)}</span>
-              <span className="flex h-21 items-end md:h-30">
+              <span className="flex h-27 flex-col items-center justify-end gap-2 md:h-37">
+                <span className="tabular-nums">{compactAmount(d.total)}</span>
                 <span
-                  className={cn("min-h-1 w-6 rounded-t-full transition-colors", pressed ? "bg-primary" : "bg-primary-soft-pressed")}
-                  // Height is data, not style: no Tailwind class can express it.
-                  style={{ height: `${daily.max > 0 ? (d.total / daily.max) * 100 : 0}%` }}
+                  className={cn(
+                    "h-[calc(var(--share)*5.25rem)] min-h-1 w-6 shrink-0 rounded-t-full transition-colors md:h-[calc(var(--share)*7.5rem)]",
+                    pressed ? "bg-primary" : "bg-primary-soft-pressed",
+                  )}
+                  style={{ "--share": daily.max > 0 ? d.total / daily.max : 0 } as CSSProperties}
                 />
               </span>
               <span className="font-extrabold whitespace-nowrap">{isToday ? "Today" : date}</span>

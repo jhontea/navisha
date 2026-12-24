@@ -54,12 +54,13 @@ export function ComingUpCard({ overview, today }: { overview: TripOverviewRespon
       {next.rows.length > 0 ? (
         <ul>
           {next.rows.map(({ date, entry, row }) => (
-            <li key={row.key} className="grid grid-cols-[2.5rem_2rem_minmax(0,1fr)] items-center gap-x-2 py-2 md:grid-cols-[3rem_2.5rem_minmax(0,1fr)] md:gap-x-4 md:py-3">
-              <span className="text-sm font-extrabold text-foreground tabular-nums">{row.start}</span>
+            <li key={row.key} className="grid grid-cols-[2rem_minmax(0,1fr)] items-center gap-x-2 py-2 md:grid-cols-[3rem_2.5rem_minmax(0,1fr)] md:gap-x-4 md:py-3">
+              <span className="hidden text-sm font-extrabold text-foreground tabular-nums md:block">{row.start}</span>
               <EntryArt entry={entry} row={row} />
               <div className="wrap-anywhere">
                 <h3 className="line-clamp-2 text-sm tracking-tight text-foreground md:text-base">{row.title}</h3>
                 <p className="line-clamp-2 text-xs text-muted-foreground tabular-nums md:text-sm">
+                  {row.start && <span className="mr-2 font-extrabold text-primary md:hidden">{row.start} </span>}
                   {[formatShortRange(date, null), row.meta].filter(Boolean).join(" · ")}
                 </p>
               </div>

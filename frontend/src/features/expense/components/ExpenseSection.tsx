@@ -231,7 +231,7 @@ export function ExpenseSection({
               value={sortMode}
               onChange={(e) => setPickedSort(e.target.value as SortMode)}
               aria-label="Sort expenses"
-              className="ml-auto min-h-11 w-auto rounded-full border-transparent bg-primary-soft py-0 text-sm font-extrabold text-primary-soft-foreground md:text-sm"
+              className="ml-auto min-h-11 w-auto rounded-full border-transparent bg-primary-soft py-0 pr-10 pl-3.5 text-sm font-extrabold text-primary-soft-foreground md:text-sm"
             >
               {sortOptions.map((opt) => (
                 <option key={opt.value} value={opt.value}>

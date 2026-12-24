@@ -58,7 +58,7 @@ export function BudgetSummary({ trip, onAddExpense, onEditBudget }: { trip: Trip
 
   return (
     <Card render={<section aria-labelledby="budget-heading" />} className="bg-primary-soft">
-      <h2 id="budget-heading" className="text-sm tracking-normal text-foreground">
+      <h2 id="budget-heading" className="text-sm font-bold tracking-normal text-muted-foreground">
         {remaining === null ? "Spent" : over ? "Over budget by" : "Budget left"}
       </h2>
       <MoneyText
