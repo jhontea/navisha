@@ -1,7 +1,7 @@
 "use client"
 
 import { useMemo, useState, type ReactNode } from "react"
-import { AlertCircle, Loader2, StickyNote } from "lucide-react"
+import { AlertCircle, Loader2 } from "lucide-react"
 
 import { SelectableRow } from "@/components/SelectableRow"
 import { Sticker } from "@/components/Sticker"
@@ -291,9 +291,5 @@ function Item({
 
 function ActivityArt({ activity }: { activity: ActivityDraft }) {
   if (activity.type === "location") return <Sticker name={aiPlaceKind(activity.category, placeNames(activity))} />
-  return (
-    <span className="grid size-8 place-items-center rounded-lg bg-primary-soft text-primary md:size-10">
-      <StickyNote className="size-5" aria-hidden="true" />
-    </span>
-  )
+  return <Sticker name="note" />
 }

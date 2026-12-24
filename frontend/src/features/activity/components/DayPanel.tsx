@@ -6,6 +6,7 @@ import dynamic from "next/dynamic"
 import { ArrowDownUp, Check, CheckSquare, Hotel, LoaderCircle, MoreHorizontal, Pencil, Plane, StickyNote, X } from "lucide-react"
 
 import { IconButton } from "@/components/IconButton"
+import { Sticker } from "@/components/Sticker"
 import { Button, buttonVariants } from "@/components/ui/button"
 import {
   DropdownMenu,
@@ -230,7 +231,7 @@ export function DayPanel({
           onClick={() => setEditingNote(true)}
           className="h-auto w-full justify-start gap-3 rounded-xl py-3 text-left text-sm font-bold whitespace-normal"
         >
-          <StickyNote className="text-primary" aria-hidden="true" />
+          <Sticker name="note" />
           <span className="sr-only">Edit note: </span>
           <span className="line-clamp-4 min-w-0 whitespace-pre-wrap wrap-anywhere">{notes}</span>
         </Button>

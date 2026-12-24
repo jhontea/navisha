@@ -1,5 +1,6 @@
-import { ExternalLink, StickyNote } from "lucide-react"
+import { ExternalLink } from "lucide-react"
 
+import { Sticker } from "@/components/Sticker"
 import { Card } from "@/components/ui/card"
 import { PlanRow } from "@/features/activity/components/PlanRow"
 import { dayRow } from "@/features/activity/lib/dayRow"
@@ -51,7 +52,7 @@ export function SharedDay({
           if (type === "note") {
             return (
               <div key={row.key} className="flex items-start gap-3 rounded-xl bg-primary-soft px-4 py-3 text-sm text-primary-soft-foreground">
-                <StickyNote className="size-5 shrink-0 text-primary" aria-hidden="true" />
+                <Sticker name="note" />
                 <div className="min-w-0 wrap-anywhere">
                   <h3 className="tracking-normal">
                     {row.start && <span className="tabular-nums">{row.start} </span>}

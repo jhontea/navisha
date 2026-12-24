@@ -6,6 +6,7 @@ import { Card } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
 import type { Accommodation } from "@/features/accommodation/types"
 import { TransportArt } from "@/features/transportation/components/TransportArt"
+import { transportSticker } from "@/features/transportation/lib/transportType"
 import type { Transportation } from "@/features/transportation/types"
 import { formatWeekdayDate } from "@/lib/calendar"
 import { cn } from "@/lib/utils"
@@ -96,7 +97,7 @@ export function NightsCard({
             </ul>
             {rides.map(({ i, ride }) => (
               <span key={ride.id} aria-hidden="true" className="absolute top-0 -translate-x-1/2" style={{ left: at(i) }}>
-                <TransportArt type={ride.type} className={ride.type === "flight" || ride.type === "train" ? undefined : "rounded-full bg-card"} />
+                <TransportArt type={ride.type} className={transportSticker(ride.type) ? undefined : "rounded-full bg-card"} />
               </span>
             ))}
           </div>

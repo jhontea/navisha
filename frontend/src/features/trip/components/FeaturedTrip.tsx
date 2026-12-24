@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { ViewTransition, type ReactNode } from "react"
-import { ChevronRight, MapPin, Navigation, StickyNote } from "lucide-react"
+import { ChevronRight, MapPin, Navigation } from "lucide-react"
 
 import { MoneyText } from "@/components/MoneyText"
 import { Sticker } from "@/components/Sticker"
@@ -215,7 +215,7 @@ function TripDay({ trip, overview, day }: { trip: Trip; overview: TripOverviewRe
             render={<Link href={`/trips/${trip.id}`} />}
             className="flex items-center gap-3 bg-primary-soft px-4 py-3 text-primary-soft-foreground shadow-none [a,button]:hover:bg-primary-soft-hover"
           >
-            <StickyNote className="size-5 shrink-0 text-primary" aria-hidden="true" />
+            <Sticker name="note" />
             <span className="min-w-0">
               <span className="block text-xs text-muted-foreground md:text-sm">Day note</span>
               <span className="line-clamp-3 text-sm wrap-anywhere">{day.notes}</span>

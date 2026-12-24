@@ -24,7 +24,8 @@ describe("dayRow", () => {
     expect(row).toMatchObject({ meta: "Cafe", directionsUrl: null })
   })
 
-  it("shows notes and to-dos with a line icon", () => {
+  it("shows notes with their sticker and to-dos with a line icon", () => {
+    expect(dayRow({ kind: "activity", activity: place({ content: "x" }, { type: "note" }) }).sticker).toBe("note")
     const todo = place({ items: [{ id: "1", text: "x", completed: true }, { id: "2", text: "y", completed: false }] }, { type: "todo", start_time: "", end_time: "" })
     expect(dayRow({ kind: "activity", activity: todo })).toMatchObject({ sticker: null, start: null, meta: "1 of 2 done" })
   })
@@ -33,7 +34,7 @@ describe("dayRow", () => {
     const same = dayRow({ kind: "transport", data: transport({ departure_datetime: "2026-12-21T07:00:00Z", arrival_datetime: "2026-12-21T14:30:00Z" }) })
     expect(same).toMatchObject({ end: "14:30", meta: "CGK – HND · QX7P2L", sticker: "flight" })
     const overnight = dayRow({ kind: "transport", data: transport({ type: "bus", departure_datetime: "2026-12-21T22:00:00Z", arrival_datetime: "2026-12-22T06:10:00Z" }) })
-    expect(overnight).toMatchObject({ end: null, endsLater: true, sticker: null })
+    expect(overnight).toMatchObject({ end: null, endsLater: true, sticker: "bus" })
     expect(overnight.meta).toContain("Arrives 06:10 on a later day")
   })
 })
