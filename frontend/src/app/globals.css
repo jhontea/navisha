@@ -88,6 +88,11 @@
     letter-spacing: -0.015em;
   }
 
+  /* 20px and up is Gabarito, smaller text stays Figtree (DESIGN.md §3). */
+  h1, h2:not(.text-xs, .text-sm), .text-lg, .text-xl, .text-2xl, .text-3xl, .text-4xl, .text-6xl {
+    font-family: var(--font-display), system-ui, sans-serif;
+  }
+
   /* One focus ring for everything; components only override it where it would be clipped. */
   :focus-visible {
     outline: 3px solid hsl(var(--ring));

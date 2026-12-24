@@ -5,12 +5,18 @@ import { WebVitalsReporter } from "@/components/WebVitalsReporter"
 import { THEME_COLOR, THEME_INIT_SCRIPT } from "@/lib/theme"
 import "./globals.css"
 
-// docs/DESIGN.md §3: National Park for everything. Self-hosted from @fontsource-variable (OFL)
+// docs/DESIGN.md §3: Figtree for text, Gabarito for large titles and amounts. Self-hosted from @fontsource-variable (OFL)
 // so builds never depend on fetching Google Fonts at build time (that fetch broke the CI build).
 const sans = localFont({
-  src: "../../node_modules/@fontsource-variable/national-park/files/national-park-latin-wght-normal.woff2",
-  weight: "200 800",
+  src: "../../node_modules/@fontsource-variable/figtree/files/figtree-latin-wght-normal.woff2",
+  weight: "300 900",
   variable: "--font-sans",
+  display: "swap",
+})
+const display = localFont({
+  src: "../../node_modules/@fontsource-variable/gabarito/files/gabarito-latin-wght-normal.woff2",
+  weight: "400 900",
+  variable: "--font-display",
   display: "swap",
 })
 
@@ -45,7 +51,7 @@ export default function RootLayout({
 }) {
   return (
     // The theme script may add `dark` before React hydrates.
-    <html lang="en" className={sans.variable} data-scroll-behavior="smooth" suppressHydrationWarning>
+    <html lang="en" className={`${sans.variable} ${display.variable}`} data-scroll-behavior="smooth" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
