@@ -84,10 +84,10 @@ export function TransportDetailsFields({
                 Transport label
               </FormFieldLabel>
               <div className="relative">
-                <Ticket className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+                <Ticket className="absolute left-4 top-1/2 size-5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
                 <Input
                   id="transport-label"
-                  className="pl-10"
+                  className="pl-12"
                   placeholder="e.g. GA 420 or Airport shuttle"
                   aria-invalid={Boolean(errors.label)}
                   aria-describedby={errors.label ? "transport-label-error" : undefined}
@@ -116,10 +116,10 @@ export function TransportDetailsFields({
                 Booking reference
               </FormFieldLabel>
               <div className="relative">
-                <Hash className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+                <Hash className="absolute left-4 top-1/2 size-5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
                 <Input
                   id="transport-reference"
-                  className="pl-10"
+                  className="pl-12"
                   placeholder="e.g. ABC123 or e-ticket number"
                   aria-invalid={Boolean(errors.reference_number)}
                   aria-describedby={errors.reference_number ? "transport-reference-error" : undefined}
@@ -140,7 +140,7 @@ export function TransportDetailsFields({
                   ? "Kept as an expense in the trip budget. Clear the amount to remove it."
                   : "Adds an expense to the trip budget when an amount is entered."}
               </FormFieldDescription>
-              <div className="mt-3 grid grid-cols-[1fr_6rem] gap-3">
+              <div className="mt-3 grid grid-cols-[1fr_7rem] gap-3">
                 <Input type="number" inputMode="decimal" placeholder="0" aria-label="Cost amount" {...register("amount")} />
                 <Controller
                   control={control}

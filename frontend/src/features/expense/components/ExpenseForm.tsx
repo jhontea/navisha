@@ -138,7 +138,6 @@ export function ExpenseForm({
                 return (
                   <Chip
                     key={cat}
-                    variant="option"
                     pressed={isSelected}
                     icon={opt.Icon}
                     iconClassName={opt.text}
@@ -163,7 +162,7 @@ export function ExpenseForm({
             if (!catOpt) return null
             return (
               <catOpt.Icon
-                className={cn("absolute left-3.5 h-4 w-4 pointer-events-none", catOpt.text)}
+                className={cn("pointer-events-none absolute left-4 size-5", catOpt.text)}
                 aria-hidden="true"
               />
             )
@@ -175,13 +174,7 @@ export function ExpenseForm({
             aria-invalid={Boolean(errors.title)}
             aria-describedby={errors.title ? "expense-title-error" : undefined}
             placeholder={CATEGORY_OPTIONS.find((o) => o.value === selectedCategory)?.placeholder ?? "e.g., Entry fee"}
-            className={cn("h-auto", 
-              "w-full py-2.5 rounded-xl border bg-card text-foreground",
-              "focus:border-primary focus:ring-1 focus:ring-primary outline-hidden transition-all",
-              "placeholder:text-muted-foreground/60",
-              selectedCategory ? "pl-10 pr-4" : "px-4",
-              errors.title ? "border-destructive" : "border-border",
-            )}
+            className={selectedCategory ? "pl-12" : undefined}
           />
         </div>
         <FormFieldError id="expense-title-error">{errors.title?.message}</FormFieldError>
@@ -209,16 +202,10 @@ export function ExpenseForm({
                   setDisplayAmount(formatted)
                   setValue("amount", unformatAmountInput(formatted), { shouldValidate: true })
                 }}
-                className={cn("h-auto", 
-                  "w-full px-4 py-2.5 rounded-xl border bg-card text-foreground",
-                  "focus:border-primary focus:ring-1 focus:ring-primary outline-hidden transition-all",
-                  "placeholder:text-muted-foreground/60",
-                  errors.amount ? "border-destructive" : "border-border",
-                )}
               />
               <FormFieldError id="expense-amount-error">{errors.amount?.message}</FormFieldError>
             </div>
-            <div className="w-24 flex flex-col gap-1.5">
+            <div className="w-28 flex flex-col gap-1.5">
               <FormFieldLabel htmlFor="expense-currency" required>Currency</FormFieldLabel>
               <Controller
                 control={control}
@@ -237,10 +224,6 @@ export function ExpenseForm({
                     }}
                     aria-invalid={Boolean(errors.currency)}
                     aria-describedby={errors.currency ? "expense-currency-error" : undefined}
-                    className={cn(
-                      "w-full px-4 py-2.5 rounded-xl border bg-card text-foreground",
-                      "focus:border-primary focus:ring-1 focus:ring-primary outline-hidden appearance-none",
-                                          )}
                   >
                     {SUPPORTED_CURRENCIES.map((c) => (
                       <option key={c} value={c}>{c}</option>
@@ -269,11 +252,6 @@ export function ExpenseForm({
             id="expense-date"
             {...register("expense_date")}
             type="date"
-            className={cn("h-auto", 
-              "w-full px-4 py-2.5 rounded-xl border bg-card text-foreground",
-              "focus:border-primary focus:ring-1 focus:ring-primary outline-hidden transition-all",
-                            "border-border",
-            )}
             onClick={(e) => { try { (e.currentTarget as HTMLInputElement).showPicker?.() } catch {} }}
           />
         </div>
@@ -289,12 +267,7 @@ export function ExpenseForm({
           {...register("note")}
           rows={2}
           placeholder="e.g., Split with 3 friends, or referral code used"
-          className={cn(
-            "w-full px-4 py-2.5 rounded-xl border bg-card text-foreground resize-none",
-            "focus:border-primary focus:ring-1 focus:ring-primary outline-hidden transition-all",
-            "placeholder:text-muted-foreground/60 text-sm",
-            "border-border",
-          )}
+          className="resize-none"
         />
         <FormFieldError id="expense-note-error">{errors.note?.message}</FormFieldError>
       </div>

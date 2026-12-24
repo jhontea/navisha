@@ -119,7 +119,6 @@ export function TransportationForm({
                 {TRANSPORTATION_TYPES.filter((t) => (lockType ? t === field.value : true)).map((t) => (
                   <Chip
                     key={t}
-                    variant="option"
                     pressed={field.value === t}
                     icon={TYPE_META[t].Icon}
                     onClick={() => !lockType && field.onChange(t)}

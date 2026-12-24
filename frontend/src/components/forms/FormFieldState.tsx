@@ -11,6 +11,23 @@ interface FormFieldLabelProps {
   className?: string
 }
 
+/** "*" (required) or "Optional" after a label. The star is not red: red means an error. */
+export function FieldMark({ required, optional }: { required?: boolean; optional?: boolean }) {
+  return (
+    <>
+      {required && (
+        <>
+          <span className="ml-1 text-xs font-bold text-muted-foreground" aria-hidden="true">
+            *
+          </span>
+          <span className="sr-only"> required</span>
+        </>
+      )}
+      {optional && <span className="ml-1.5 text-xs font-bold text-muted-foreground">Optional</span>}
+    </>
+  )
+}
+
 export function FormFieldLabel({
   children,
   id,
@@ -23,22 +40,10 @@ export function FormFieldLabel({
     <label
       htmlFor={htmlFor}
       id={id}
-      className={cn("text-sm font-bold text-foreground", className)}
+      className={cn("text-sm font-extrabold text-foreground", className)}
     >
       {children}
-      {required && (
-        <>
-          <span className="ml-1 text-destructive" aria-hidden="true">
-            *
-          </span>
-          <span className="sr-only"> required</span>
-        </>
-      )}
-      {optional && (
-        <span className="ml-1 font-normal normal-case tracking-normal text-xs text-muted-foreground">
-          (optional)
-        </span>
-      )}
+      <FieldMark required={required} optional={optional} />
     </label>
   )
 }
@@ -53,7 +58,7 @@ export function FormFieldDescription({
   className?: string
 }) {
   return (
-    <p id={id} className={cn("text-xs leading-relaxed text-muted-foreground", className)}>
+    <p id={id} className={cn("text-xs text-muted-foreground md:text-sm", className)}>
       {children}
     </p>
   )
@@ -74,9 +79,9 @@ export function FormFieldError({
     <p
       id={id}
       role="alert"
-      className={cn("flex items-start gap-1.5 text-xs leading-relaxed text-destructive", className)}
+      className={cn("flex items-start gap-2 text-sm font-extrabold text-destructive", className)}
     >
-      <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+      <AlertCircle className="size-5 shrink-0" aria-hidden="true" />
       <span>{children}</span>
     </p>
   )

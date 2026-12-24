@@ -1,6 +1,6 @@
 "use client"
 
-import { Input } from "@/components/ui/input"
+import { fieldGroupClass, Input } from "@/components/ui/input"
 import { NativeSelect } from "@/components/NativeSelect"
 import { Controller, useForm, useWatch } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
@@ -8,7 +8,7 @@ import { z } from "zod"
 import { useRouter } from "next/navigation"
 import { lazyPreload } from "@/lib/lazyPreload"
 import { useState, type ReactNode } from "react"
-import { ChevronDown, MapPin, Sparkles } from "lucide-react"
+import { MapPin, Sparkles } from "lucide-react"
 import { useSupportedCurrencies } from "@/features/currency/hooks/useCurrency"
 import { getCurrencyLabel, getCurrencySymbol } from "@/lib/currency"
 import { currencyDecimals, formatAmountInput, formatAmountValue, unformatAmountInput } from "@/lib/money"
@@ -22,7 +22,6 @@ import { FormActions } from "@/components/forms/FormActions"
 import { useSaveError } from "@/components/forms/useSaveError"
 import { Button } from "@/components/ui/button"
 import { getInclusiveDayCount } from "../lib/dates"
-import { cn } from "@/lib/utils"
 import type { CreateTripInput, Trip } from "../types"
 import { canRenderTripCover, getDefaultTripCover } from "../lib/cover"
 
@@ -76,19 +75,10 @@ interface Props {
   submitLabel?: string
 }
 
-// Form field shape shared with Input (44px, rounded-xl, card fill; 16px text).
-const inputBase =
-  "h-11 w-full rounded-xl border bg-card px-4 text-base text-foreground transition-colors placeholder:text-muted-foreground focus:border-primary focus:outline-hidden focus:ring-1 focus:ring-primary disabled:cursor-not-allowed disabled:opacity-60 aria-invalid:border-destructive"
-
 // Icon/prefix + divider + bare input sharing one bordered, focus-ringed shell.
-function InputGroup({ prefix, invalid, children }: { prefix: ReactNode; invalid: boolean; children: ReactNode }) {
+function InputGroup({ prefix, children }: { prefix: ReactNode; children: ReactNode }) {
   return (
-    <div
-      className={cn(
-        "flex items-center rounded-xl border bg-card transition-all focus-within:border-primary focus-within:ring-1 focus-within:ring-primary",
-        invalid && "border-destructive",
-      )}
-    >
+    <div className={fieldGroupClass}>
       <div className="flex shrink-0 items-center justify-center px-4">{prefix}</div>
       <span className="h-6 w-px shrink-0 bg-border" />
       {children}
@@ -164,12 +154,10 @@ export function TripForm({ initial, onSubmit, onCancel, isSubmitting, submitLabe
         <div className="space-y-1.5">
           <FormFieldLabel htmlFor="trip-title" required>Title</FormFieldLabel>
           <Input
-            variant="bare"
             id="trip-title"
             aria-required="true"
             aria-invalid={Boolean(errors.title)}
             aria-describedby={errors.title ? "trip-title-error" : undefined}
-            className={`${inputBase} ${errors.title ? "border-destructive focus:ring-destructive/30" : ""}`}
             placeholder="e.g., Summer in Tokyo"
             {...register("title")}
           />
@@ -180,7 +168,6 @@ export function TripForm({ initial, onSubmit, onCancel, isSubmitting, submitLabe
         <div className="space-y-1.5">
           <FormFieldLabel htmlFor="destination" optional>Destination</FormFieldLabel>
           <InputGroup
-            invalid={Boolean(errors.destination)}
             prefix={<MapPin className="pointer-events-none h-5 w-5 text-muted-foreground" aria-hidden="true" />}
           >
             {/* Google Places autocomplete (city/province/country only) */}
@@ -191,7 +178,7 @@ export function TripForm({ initial, onSubmit, onCancel, isSubmitting, submitLabe
                 <DestinationAutocomplete
                   id="destination"
                   // The wrapper draws the field border; the inner input stays bare.
-                  className="h-11 flex-1 rounded-none border-0 bg-transparent px-4 text-base text-foreground outline-hidden placeholder:text-muted-foreground focus-visible:ring-0"
+                  className="flex-1 px-4"
                   placeholder="Search city, province, or country"
                   value={field.value ?? ""}
                   onChange={field.onChange}
@@ -292,9 +279,6 @@ export function TripForm({ initial, onSubmit, onCancel, isSubmitting, submitLabe
                   aria-required="true"
                   aria-invalid={Boolean(errors.base_currency)}
                   aria-describedby={errors.base_currency ? "trip-currency-error" : undefined}
-                  className={`${inputBase} appearance-none pr-10 ${
-                    errors.base_currency ? "border-destructive" : "border-border"
-                  } disabled:opacity-60`}
                 >
                   {currenciesLoading ? (
                     <option value="">Loading currencies…</option>
@@ -308,10 +292,6 @@ export function TripForm({ initial, onSubmit, onCancel, isSubmitting, submitLabe
                 </NativeSelect>
               )}
             />
-            <ChevronDown
-              className="pointer-events-none absolute right-3 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground"
-              aria-hidden="true"
-            />
           </div>
           <FormFieldError id="trip-currency-error">{errors.base_currency?.message}</FormFieldError>
         </div>
@@ -320,7 +300,6 @@ export function TripForm({ initial, onSubmit, onCancel, isSubmitting, submitLabe
         <div className="space-y-1.5">
           <FormFieldLabel htmlFor="budget" optional>Budget</FormFieldLabel>
           <InputGroup
-            invalid={Boolean(errors.budget)}
             prefix={<span className="min-w-8 text-center text-sm font-semibold text-muted-foreground">{getCurrencySymbol(baseCurrency)}</span>}
           >
             <Input
@@ -329,7 +308,8 @@ export function TripForm({ initial, onSubmit, onCancel, isSubmitting, submitLabe
               inputMode="decimal"
               aria-invalid={Boolean(errors.budget)}
               aria-describedby={errors.budget ? "trip-budget-error" : "trip-budget-description"}
-              className="h-11 flex-1 rounded-none border-0 bg-transparent px-4 text-base text-foreground outline-hidden placeholder:text-muted-foreground focus-visible:ring-0"
+              variant="bare"
+              className="flex-1 px-4"
               placeholder="e.g., 10,000,000"
               {...register("budget", {
                 onChange: (e) => {

@@ -11,13 +11,22 @@ type InputProps = React.ComponentProps<"input"> & {
   variant?: "default" | "bare"
 }
 
+/**
+ * The one field look (docs/DESIGN.md §5): 48px, 16px radius, 16px text (smaller text makes iOS
+ * zoom in), 1px line, 2px when invalid. Shared by Input, Textarea, NativeSelect and SelectTrigger.
+ */
+export const fieldClass =
+  "min-h-12 w-full min-w-0 rounded-lg border border-input bg-card px-4 py-2 text-base text-foreground transition-colors placeholder:text-muted-foreground hover:border-primary focus-visible:border-primary focus-visible:-outline-offset-1 focus-visible:outline-primary disabled:border-border disabled:bg-border disabled:text-muted-foreground aria-invalid:border-destructive aria-invalid:shadow-[inset_0_0_0_1px_hsl(var(--destructive))]"
+
+/** The same field drawn by a wrapper around `variant="bare"` inputs (icon or unit + input). */
+export const fieldGroupClass =
+  "flex min-h-12 w-full min-w-0 items-center rounded-lg border border-input bg-card transition-colors hover:border-primary focus-within:border-primary focus-within:outline-3 focus-within:-outline-offset-1 focus-within:outline-primary has-aria-invalid:border-destructive has-aria-invalid:shadow-[inset_0_0_0_1px_hsl(var(--destructive))]"
+
 const VARIANT: Record<NonNullable<InputProps["variant"]>, string> = {
-  default:
-    "h-11 rounded-xl border border-input bg-card px-4 py-1 focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20 dark:bg-input/30 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40",
-  bare: "h-auto border-0 bg-transparent p-0 focus-visible:ring-0",
+  default: cn("flex", fieldClass),
+  bare: "flex h-auto w-full min-w-0 border-0 bg-transparent p-0 text-base placeholder:text-muted-foreground focus-visible:outline-hidden disabled:text-muted-foreground",
 }
 
-// Field style shared by every form (docs/DESIGN.md §5): 44px, rounded-xl, card fill.
 // Native <input> wrapped in forwardRef so React Hook Form's register() ref attaches.
 const Input = React.forwardRef<HTMLInputElement, InputProps>(
   ({ className, type, variant = "default", ...props }, ref) => (
@@ -25,11 +34,7 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
       ref={ref}
       type={type}
       data-slot="input"
-      className={cn(
-        "flex w-full min-w-0 text-base transition-colors outline-hidden file:inline-flex file:h-6 file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground placeholder:text-muted-foreground disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50",
-        VARIANT[variant],
-        className,
-      )}
+      className={cn(VARIANT[variant], className)}
       {...props}
     />
   ),
