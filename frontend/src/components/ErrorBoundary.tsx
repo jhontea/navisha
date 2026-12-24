@@ -1,8 +1,7 @@
 "use client";
 
 import { Component, type ReactNode } from "react";
-import { Button } from "@/components/ui/button";
-import { CircleAlert } from "lucide-react";
+import { ErrorPage } from "@/components/ErrorPage";
 import { reportError } from "@/lib/errorReporting";
 
 interface Props {
@@ -34,30 +33,7 @@ export class ErrorBoundary extends Component<Props, State> {
 
   render() {
     if (this.state.hasError) {
-      return (
-        this.props.fallback ?? (
-          <div className="flex min-h-screen flex-col items-center justify-center px-4 text-center">
-            <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-destructive/10">
-              <CircleAlert className="h-8 w-8 text-destructive" aria-hidden="true" />
-            </div>
-            <h1 className="text-xl font-display font-extrabold text-foreground">
-              This page couldn&apos;t load
-            </h1>
-            <p className="mt-2 max-w-sm text-sm text-muted-foreground">
-              An unexpected error stopped this page. Reload to try again; your saved trips are not affected.
-            </p>
-            <Button
-              className="mt-6"
-              onClick={() => {
-                this.setState({ hasError: false, error: null });
-                window.location.reload();
-              }}
-            >
-              Reload page
-            </Button>
-          </div>
-        )
-      );
+      return this.props.fallback ?? <ErrorPage />;
     }
 
     return this.props.children;
