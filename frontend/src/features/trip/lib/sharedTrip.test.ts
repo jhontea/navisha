@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { dayContentSummary, defaultOpenDayId, sharedTripPreview, sharedTripUrl } from "./sharedTrip"
-import type { PublicTripActivity } from "../types"
+import { defaultOpenDayId, sharedTripPreview, sharedTripUrl } from "./sharedTrip"
 
 describe("sharedTripPreview", () => {
   it("summarises dates, length and destination", () => {
@@ -50,15 +49,5 @@ describe("defaultOpenDayId", () => {
 
   it("has nothing to open without days", () => {
     expect(defaultOpenDayId([])).toBeNull()
-  })
-})
-
-describe("dayContentSummary", () => {
-  const a = (type: "location" | "note") => ({ type }) as PublicTripActivity
-
-  it("counts places and notes", () => {
-    expect(dayContentSummary({ activities: [a("location"), a("location"), a("note")] })).toBe("2 places · 1 note")
-    expect(dayContentSummary({ activities: [a("location")] })).toBe("1 place")
-    expect(dayContentSummary({ activities: [] })).toBe("")
   })
 })
