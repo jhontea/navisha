@@ -97,8 +97,9 @@ func main() {
 		WithMaxConcurrent(cfg.LLM.MaxConcurrent)
 	temp := summary.Temperature
 	content, err := client.ChatCompletion(ctx, llm.ChatRequest{
-		Model:       cfg.ActiveModel(),
-		Temperature: &temp,
+		Model:           cfg.ActiveModel(),
+		Temperature:     &temp,
+		ReasoningEffort: summary.ReasoningEffort,
 		Messages: []llm.Message{
 			{Role: "system", Content: system},
 			{Role: "user", Content: user},

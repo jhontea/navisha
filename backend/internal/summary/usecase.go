@@ -63,11 +63,12 @@ func (u *Usecase) Generate(ctx context.Context, userID, tripID string, lang Lang
 	tripCtx.Language = lang
 	system, user := BuildPrompt(*tripCtx)
 	temp := Temperature
-	maxTokens := 2048 // ~300 words of markdown with headroom; caps cost
+	maxTokens := 16384 // ~2k for the text, the rest for a reasoning model's thinking: a cut-off reply is sent again from scratch
 	content, err := u.llm.ChatCompletion(ctx, llm.ChatRequest{
-		Model:       u.model,
-		Temperature: &temp,
-		MaxTokens:   &maxTokens,
+		Model:           u.model,
+		Temperature:     &temp,
+		MaxTokens:       &maxTokens,
+		ReasoningEffort: ReasoningEffort,
 		Messages: []llm.Message{
 			{Role: "system", Content: system},
 			{Role: "user", Content: user},
