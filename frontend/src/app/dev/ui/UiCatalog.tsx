@@ -494,7 +494,7 @@ export function UiCatalog() {
               <MoneyText amount={-3340303.69} currency="IDR" className="text-destructive" />
             </div>
             <div className="flex flex-wrap gap-2">
-              {["IDR", "USD", "JPY", "EUR"].map((c) => <CurrencyBadge key={c} code={c} className="bg-muted" />)}
+              {["IDR", "USD", "JPY", "EUR"].map((c) => <CurrencyBadge key={c} code={c} />)}
               <UserAvatar name="Navisha" className="h-10 w-10" textClassName="text-base" />
             </div>
           </Card>
