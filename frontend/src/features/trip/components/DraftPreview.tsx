@@ -13,10 +13,9 @@ import { formatShortRange, formatWeekdayDate } from "@/lib/calendar"
 import { formatMoney } from "@/lib/money"
 import { REVEAL_CLASS, revealDelay } from "@/lib/reveal"
 import { cn } from "@/lib/utils"
-import { budgetRows, draftKeys, legKey, nights, stayKey } from "../lib/draftBookings"
+import { activityKey, budgetRows, draftKeys, legKey, nights, stayKey } from "../lib/draftBookings"
 import { formatTripRange } from "../lib/home"
 import { placeNames } from "../lib/resolveDraftLocations"
-import { suggestionKey } from "../lib/suggestionKey"
 import type { ActivityDraft, TripDraft } from "../types"
 
 const range = (start: string, end = start) => formatShortRange(start, end) ?? start
@@ -160,12 +159,12 @@ export function DraftPreview({
             title={`Day ${d.day_number}`}
             date={formatWeekdayDate(d.date) ?? d.date}
             index={i + 1}
-            {...group(d.activities.map(suggestionKey))}
+            {...group(d.activities.map((_, j) => activityKey(d.day_number, j)))}
           >
             {d.activities.map((activity, j) => (
               <Item
                 key={j}
-                {...row(suggestionKey(activity))}
+                {...row(activityKey(d.day_number, j))}
                 art={<ActivityArt activity={activity} />}
                 when={[activity.start_time, activity.end_time].filter(Boolean).join("–")}
                 name={activity.title}
