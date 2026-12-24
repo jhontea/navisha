@@ -62,10 +62,12 @@ import { TabPills } from "@/components/TabPills"
 import { ThemeToggle } from "@/components/ThemeToggle"
 import { TimePills, type TimePill } from "@/components/TimePills"
 import { UserAvatar } from "@/components/UserAvatar"
+import { PlaceKindPicker } from "@/features/activity/components/form/PlaceKindPicker"
 import { addMinutesToTime, getDurationMinutes } from "@/features/activity/lib/time"
 import { CurrencyBadge } from "@/features/currency/components/CurrencyBadge"
 import { CATEGORY_COLORS, CATEGORY_ORDER } from "@/features/expense/categoryColors"
 import { BudgetMeter } from "@/features/expense/components/BudgetMeter"
+import type { PlaceKind } from "@/features/location/placeKind"
 import { BoardingPass } from "@/features/transportation/components/BoardingPass"
 import type { Transportation } from "@/features/transportation/types"
 import { toast } from "@/lib/toast"
@@ -216,6 +218,7 @@ export function UiCatalog() {
   const [time, setTime] = useState("t1")
   const [view, setView] = useState<"list" | "map">("list")
   const [chip, setChip] = useState("All")
+  const [placeKind, setPlaceKind] = useState<PlaceKind>("temple")
   const [ticked, setTicked] = useState(true)
 
   return (
@@ -395,6 +398,12 @@ export function UiCatalog() {
             start={{ label: "Starts", disabled: true }}
             end={{ label: "Ends", disabled: true }}
           />
+        </Card>
+      </Section>
+
+      <Section title="Kind of place">
+        <Card className="max-w-lg">
+          <PlaceKindPicker value={placeKind} onChange={setPlaceKind} />
         </Card>
       </Section>
 
