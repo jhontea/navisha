@@ -238,7 +238,7 @@ Aturan teknis:
 ## 8. Brand
 
 - Wordmark "Navisha" memakai Nunito 900, tracking −0.02em.
-- Logomark: kompas sederhana di kotak bulat (radius 12) berwarna `primary`. Ini kelanjutan logo sekarang, hanya dibuat lebih bulat.
+- Logomark (`BrandMark`): huruf "n" yang juga pintu terbuka, dengan matahari pagi di ambangnya. Biru `#1957C7` (dark `#A9C8F2`), coral `#FF8974`. Ikon aplikasi: "n" putih di kotak biru (`app/icon.svg`, `app/apple-icon.png`, `public/icons/`). Jangan digambar ulang atau diwarnai ulang.
 
 ## 9. Aksesibilitas
 

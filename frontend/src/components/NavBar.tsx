@@ -76,7 +76,7 @@ export function NavBar() {
             onFocus={prefetchTrips}
             className="flex h-11 shrink-0 items-center gap-2 justify-self-start rounded-full"
           >
-            <BrandMark className="text-foreground" />
+            <BrandMark />
             <span className="font-display text-xl font-black tracking-tight text-foreground">Navisha</span>
             <span className="sr-only">: Trips</span>
           </Link>
