@@ -233,6 +233,13 @@ export function TripShell({ children }: { children: ReactNode }) {
     )
   }
 
+  // A promise settles once, so a later answer (close after confirm) changes nothing.
+  const answerDropDays = (confirmed: boolean) => {
+    if (!dropDays) return
+    dropDays.answer(confirmed)
+    setDropDays({ ...dropDays, open: false })
+  }
+
   return (
     <>
       <TripHeader
@@ -325,11 +332,7 @@ export function TripShell({ children }: { children: ReactNode }) {
 
       <ConfirmDialog
         open={dropDays?.open ?? false}
-        onOpenChange={(open) => {
-          if (open || !dropDays) return
-          dropDays.answer(false)
-          setDropDays({ ...dropDays, open: false })
-        }}
+        onOpenChange={(open) => !open && answerDropDays(false)}
         title={`Delete ${dropDays?.names ?? ""}?`}
         description={
           dropDays?.count === 1
@@ -339,7 +342,8 @@ export function TripShell({ children }: { children: ReactNode }) {
         confirmLabel="Delete and save"
         cancelLabel="Keep editing"
         destructive
-        onConfirm={() => dropDays?.answer(true)}
+        // The confirm button does not close the dialog by itself.
+        onConfirm={() => answerDropDays(true)}
         // The locked Save button lost focus; without this, focus can land behind the sheet.
         finalFocus={() => document.getElementById("travel-dates")}
       />
