@@ -204,7 +204,7 @@
     --cover-fallback: linear-gradient(hsl(var(--shade)), #123f8f);
 
     /* ── Maps: the land around and behind a map, and the route drawn on it ── */
-    --map-land: #e0ebfd;
+    --map-land: #f6f5f5; /* the land of today's Google style; #e0ebfd with the V3 map ID */
     --map-route: #3a78d0;
     --map-hole: #fff;
 
@@ -278,7 +278,7 @@
     --cat-shopping: 188.4 69% 53.1%; /* #35c3da */
     --cat-other: 215.3 9.2% 63.7%; /* #9aa1ab */
 
-    --map-land: #22375c;
+    --map-land: #1c2a40; /* #22375c with the V3 map ID */
     --map-route: #86b1f5;
     --map-hole: #3b5684;
 

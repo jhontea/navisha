@@ -10,9 +10,9 @@ import { MD_MEDIA_QUERY, useMediaQuery } from "@/lib/useMediaQuery"
 import { useTheme } from "@/lib/useTheme"
 import { centerOn, fitCamera, type Camera, type LatLng, type Padding } from "../lib/camera"
 import { framePoints } from "../lib/mapViewport"
-import { mapMarkers, pickLevels } from "../lib/markers"
+import { halfLabel, mapMarkers, pickLevels } from "../lib/markers"
 import type { MapRendererProps } from "./MapCanvas"
-import { MapMarker } from "./MapMarker"
+import { MapMarker, MARKER_ANCHOR } from "./MapMarker"
 
 /**
  * What a map provider has to offer. Everything drawn on the map lives in <MapLayer>, so
@@ -61,8 +61,13 @@ export function MapLayer({
 }: MapRendererProps & { adapter: MapAdapter }) {
   const wide = useMediaQuery(MD_MEDIA_QUERY)
   const theme = useTheme()
-  const pad = PADDING[layout][wide ? "wide" : "narrow"]
   const markers = useMemo(() => mapMarkers(visibleByDay, labels, selectedActivityId), [visibleByDay, labels, selectedActivityId])
+  // Room at the sides for the widest label, so a long name is not cut off at the edge.
+  const side = Math.max(0, ...markers.map(halfLabel)) + 8
+  const pad = useMemo(() => {
+    const base = PADDING[layout][wide ? "wide" : "narrow"]
+    return { ...base, left: Math.max(base.left, side), right: Math.max(base.right, side) }
+  }, [layout, wide, side])
   // Set by the first fit; nothing is drawn before it, so no marker jumps into place.
   const [zoom, setZoom] = useState<number | null>(null)
 
@@ -114,6 +119,18 @@ export function MapLayer({
     if (focusActivityId) focus(focusActivityId)
   }, [adapter, focusActivityId])
 
+  // Tabbing to a marker outside the free part of the map brings it into view.
+  const reveal = (button: HTMLElement, at: LatLng) => {
+    if (!button.matches(":focus-visible")) return
+    const map = adapter.element.getBoundingClientRect()
+    const box = button.getBoundingClientRect()
+    const x = box.left + box.width / 2 - map.left
+    const y = box.bottom - MARKER_ANCHOR - map.top
+    if (x > pad.left - 2 && x < map.width - pad.right + 2 && y > pad.top - 2 && y < map.height - pad.bottom + 2) return
+    const { zoom: current } = adapter.camera()
+    move({ zoom: current, center: centerOn(at, current, pad) }, true)
+  }
+
   const lines = visibleByDay.map((day) => day.points.map(({ lat, lng }) => ({ lat, lng }))).filter((path) => path.length > 1)
   const linesKey = JSON.stringify(lines)
   useEffect(() => {
@@ -141,7 +158,7 @@ export function MapLayer({
               lng={marker.lng}
               zIndex={marker.selected ? 1000 : level === "dot" ? 1 : 10 + index}
             >
-              <MapMarker marker={marker} level={level} large={large} onSelect={pick} />
+              <MapMarker marker={marker} level={level} large={large} onSelect={pick} onFocus={(button) => reveal(button, marker)} />
             </Placed>
           )
         })}

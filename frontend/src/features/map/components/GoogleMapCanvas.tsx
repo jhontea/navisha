@@ -7,7 +7,6 @@ import {
   Map as GoogleMap,
   useApiLoadingStatus,
   useMap,
-  useMapsLibrary,
 } from "@vis.gl/react-google-maps"
 import { LoaderCircle } from "lucide-react"
 
@@ -82,9 +81,8 @@ function FailedLoad() {
 
 function useGoogleAdapter(): MapAdapter | null {
   const map = useMap()
-  const markerLibrary = useMapsLibrary("marker")
   return useMemo(() => {
-    if (!map || !markerLibrary) return null
+    if (!map) return null
     return {
       element: map.getDiv(),
       camera: () => ({ zoom: map.getZoom() ?? 0, center: map.getCenter()?.toJSON() ?? FALLBACK_CENTER }),
@@ -97,22 +95,24 @@ function useGoogleAdapter(): MapAdapter | null {
         return () => listener.remove()
       },
       addMarker: (element, position) => {
-        // Not Google's own button: the marker inside is one, with a name and a pressed state.
-        element.style.pointerEvents = "auto"
-        const marker = new markerLibrary.AdvancedMarkerElement({
-          map,
-          position,
-          content: element,
-          anchorLeft: "-50%",
-          anchorTop: `calc(-100% + ${MARKER_ANCHOR}px)`,
-        })
+        // Not an AdvancedMarkerElement: that moves the keyboard focus itself and skips every
+        // button inside but one.
+        const overlay = new google.maps.OverlayView()
+        Object.assign(element.style, { position: "absolute", width: "max-content" })
+        // A tap on a marker is not a tap on the map; dragging and pinching from it still move the map.
+        google.maps.OverlayView.preventMapHitsFrom(element)
+        overlay.onAdd = () => overlay.getPanes()?.overlayMouseTarget.append(element)
+        overlay.draw = () => {
+          const at = overlay.getProjection().fromLatLngToDivPixel(new google.maps.LatLng(position))
+          if (at) element.style.transform = `translate(${at.x}px, ${at.y}px) translate(-50%, calc(-100% + ${MARKER_ANCHOR}px))`
+        }
+        overlay.onRemove = () => element.remove()
+        overlay.setMap(map)
         return {
           setZIndex: (zIndex) => {
-            marker.zIndex = zIndex
+            element.style.zIndex = String(zIndex)
           },
-          remove: () => {
-            marker.map = null
-          },
+          remove: () => overlay.setMap(null),
         }
       },
       addLine: (path, strokeColor) => {
@@ -120,7 +120,7 @@ function useGoogleAdapter(): MapAdapter | null {
         return () => line.setMap(null)
       },
     }
-  }, [map, markerLibrary])
+  }, [map])
 }
 
 function GeocodingLayer(props: MapRendererProps) {

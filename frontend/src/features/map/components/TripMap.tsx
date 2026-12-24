@@ -94,7 +94,11 @@ export function TripMap({ tripId, days }: { tripId: string; days: Day[] }) {
           setPickedDay(id)
         }}
         today={today}
-        className="absolute inset-x-1.5 top-0 z-10 mx-0 gap-1 px-0 pt-1 md:right-20 md:left-107 md:max-w-122 md:gap-2 md:px-1.5 md:pt-4"
+        className={cn(
+          "absolute inset-x-1.5 top-0 z-10 mx-0 gap-1 px-0 pt-1 md:right-20 md:left-107 md:gap-2 md:px-1.5 md:pt-4",
+          // A short trip keeps its pills together; a long one uses the width up to the zoom buttons.
+          days.length < 7 && "md:max-w-122",
+        )}
       />
       {/* 16px corners at the bottom: Google's own links there may not be clipped. */}
       <div className={cn("overflow-hidden bg-map-land md:rounded-t-3xl md:rounded-b-lg", MAP_HEIGHT)}>
@@ -110,25 +114,28 @@ export function TripMap({ tripId, days }: { tripId: string; days: Day[] }) {
       </div>
       {/* The land goes on behind the panel's round corners. */}
       <div className="bg-linear-to-b from-map-land from-50% to-card to-50% md:contents">
-        <div
-          ref={listRef}
-          className="flex flex-col gap-6 rounded-t-3xl bg-card px-edge pt-4 pb-6 md:absolute md:top-6 md:left-6 md:z-10 md:max-h-[calc(100%-3rem)] md:w-96.5 md:overflow-y-auto md:rounded-xl md:p-4 md:shadow-overlay"
-        >
-          {day ? (
-            <DaySection tripId={tripId} day={day} shown={shown[0]} selected={selected} onPick={setPicked} single />
-          ) : (
-            shown.map((d) => (
-              <DaySection
-                key={d.dayId}
-                tripId={tripId}
-                day={days.find((x) => x.id === d.dayId)!}
-                shown={d}
-                selected={selected}
-                onPick={setPicked}
-              />
-            ))
-          )}
-          <UnpinnedPlaces tripId={tripId} places={day ? unpinned.filter((p) => p.dayId === day.id) : unpinned} />
+        {/* The card clips: a scrollbar on the card itself squares its corners. */}
+        <div className="flex flex-col overflow-hidden rounded-t-3xl bg-card md:absolute md:top-6 md:left-6 md:z-10 md:max-h-[calc(100%-3rem)] md:w-96.5 md:rounded-xl md:shadow-overlay">
+          <div
+            ref={listRef}
+            className="flex flex-col gap-6 px-edge pt-4 pb-6 md:overflow-y-auto md:p-4 md:[scrollbar-width:thin]"
+          >
+            {day ? (
+              <DaySection tripId={tripId} day={day} shown={shown[0]} selected={selected} onPick={setPicked} single />
+            ) : (
+              shown.map((d) => (
+                <DaySection
+                  key={d.dayId}
+                  tripId={tripId}
+                  day={days.find((x) => x.id === d.dayId)!}
+                  shown={d}
+                  selected={selected}
+                  onPick={setPicked}
+                />
+              ))
+            )}
+            <UnpinnedPlaces tripId={tripId} places={day ? unpinned.filter((p) => p.dayId === day.id) : unpinned} />
+          </div>
         </div>
       </div>
     </div>

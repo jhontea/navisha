@@ -15,12 +15,14 @@ export function MapMarker({
   level,
   large,
   onSelect,
+  onFocus,
 }: {
   marker: MapMarkerData
   level: MarkerLevel
   /** 48px stickers instead of 40px. */
   large: boolean
   onSelect?: () => void
+  onFocus?: (button: HTMLElement) => void
 }) {
   const badge = "grid h-5 min-w-5 place-items-center rounded-full text-xs font-extrabold leading-none"
   const content = (
@@ -69,7 +71,14 @@ export function MapMarker({
   }
   return (
     // eslint-disable-next-line no-restricted-syntax -- a marker, not a Button: the picture itself is the target
-    <button type="button" aria-label={ariaLabel} aria-pressed={selected} onClick={onSelect} className={cn(box, "cursor-pointer rounded-lg")}>
+    <button
+      type="button"
+      aria-label={ariaLabel}
+      aria-pressed={selected}
+      onClick={onSelect}
+      onFocus={(event) => onFocus?.(event.currentTarget)}
+      className={cn(box, "cursor-pointer rounded-lg")}
+    >
       {content}
     </button>
   )

@@ -67,7 +67,7 @@ const LABEL_TOP = 42
 const LABEL_BOTTOM = 14
 const DOT = 10
 /** Half the label's width: the text at 14px bold, its padding, and the number. */
-const halfLabel = (m: MapMarkerData) => (m.label.length * 8.5 + (m.label ? 24 : 8) + (m.number === null ? 0 : 20)) / 2
+export const halfLabel = (m: Pick<MapMarkerData, "label" | "number">) => (m.label.length * 8.5 + (m.label ? 24 : 8) + (m.number === null ? 0 : 20)) / 2
 
 /**
  * How much of each marker to draw so that none covers another. The selected one is always
