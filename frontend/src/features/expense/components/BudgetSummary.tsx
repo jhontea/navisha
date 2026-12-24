@@ -9,24 +9,27 @@ import { Sticker } from "@/components/Sticker"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
+import { toLocalISODate } from "@/features/trip/lib/status"
 import type { Trip } from "@/features/trip/types"
 import { formatMoney } from "@/lib/money"
 import { useNow } from "@/lib/useNow"
 import { cn } from "@/lib/utils"
 import { getCategoryColor } from "../categoryColors"
-import { useExpenseSummary } from "../hooks/useExpenses"
-import { budgetStatus, buildCategoryRows, dailyAllowance, type CategoryRow } from "../lib/budget"
+import { useExpenses, useExpenseSummary } from "../hooks/useExpenses"
+import { budgetStatus, buildCategoryRows, dailyAllowance, splitPaid, type CategoryRow } from "../lib/budget"
 import { BudgetMeter } from "./BudgetMeter"
+import { UnplannedBudget } from "./UnplannedBudget"
 
-/** What is left of the budget, what that is per day, and what went where. */
+/** What is left of the budget (or paid, while some costs are still ahead), what that is per day, and what went where. */
 export function BudgetSummary({ trip, onAddExpense, onEditBudget }: { trip: Trip; onAddExpense: () => void; onEditBudget: () => void }) {
   const summary = useExpenseSummary(trip.id)
+  const expenses = useExpenses(trip.id)
   const now = useNow()
   // While the persisted cache restores, the query waits with no data and isLoading false:
   // without this the error below flashes, then the card pushes the page down.
   const isRestoring = useIsRestoring()
 
-  if (summary.isLoading || (isRestoring && summary.isPending)) return <BudgetSummarySkeleton />
+  if (summary.isLoading || expenses.isLoading || (isRestoring && (summary.isPending || expenses.isPending))) return <BudgetSummarySkeleton />
 
   const actions = (
     <div className="mt-4 flex gap-3 *:flex-auto">
@@ -51,6 +54,12 @@ export function BudgetSummary({ trip, onAddExpense, onEditBudget }: { trip: Trip
 
   const { total_base: spent, base_currency: currency, by_category } = summary.data
   const { budget, remaining, ratio, over } = budgetStatus(spent, trip.budget)
+  // Without the list everything counts as spent, as in the total.
+  const items = expenses.data?.items ?? []
+  const today = toLocalISODate(now)
+  const { paid, planned } = splitPaid(items, today)
+  const split = planned > 0
+  const byCategory = by_category.map((c) => ({ ...c, ...splitPaid(items.filter((e) => e.category === c.category), today) }))
   const rows = buildCategoryRows(by_category, trip.budget_categories)
   // "Rp 139,800,000" does not fit half a phone.
   const hasLongAmount = rows.some((r) => formatMoney(r.spent, currency).length > 13)
@@ -59,12 +68,12 @@ export function BudgetSummary({ trip, onAddExpense, onEditBudget }: { trip: Trip
   return (
     <Card render={<section aria-labelledby="budget-heading" />} className="bg-primary-soft">
       <h2 id="budget-heading" className="text-sm font-bold tracking-normal text-muted-foreground">
-        {remaining === null ? "Spent" : over ? "Over budget by" : "Budget left"}
+        {split ? "Paid so far" : remaining === null ? "Spent" : over ? "Over budget by" : "Budget left"}
       </h2>
       <MoneyText
-        amount={remaining === null ? spent : Math.abs(remaining)}
+        amount={split ? paid : remaining === null ? spent : Math.abs(remaining)}
         currency={currency}
-        className={cn("mt-1 block font-display text-2xl font-extrabold md:text-4xl", over ? "text-destructive" : "text-foreground")}
+        className={cn("mt-1 block font-display text-2xl font-extrabold md:text-4xl", over && !split ? "text-destructive" : "text-foreground")}
       />
       {(allowance || budget === null) && (
         <p className="mt-3 flex items-center gap-3 rounded-xl bg-card px-4 py-3 text-sm text-primary-soft-foreground">
@@ -80,13 +89,21 @@ export function BudgetSummary({ trip, onAddExpense, onEditBudget }: { trip: Trip
       )}
       {(budget !== null || spent > 0) && (
         <BudgetMeter
-          byCategory={Object.fromEntries(by_category.map((c) => [c.category, c.total]))}
+          byCategory={Object.fromEntries(byCategory.map((c) => [c.category, split ? c.paid : c.total]))}
           budget={budget}
-          label={budget === null ? "Spending by category" : "Budget used"}
+          label={budget === null ? "Spending by category" : split ? "Budget paid" : "Budget used"}
           className="mt-4 h-4 bg-card"
         />
       )}
-      {budget !== null && ratio !== null && (
+      {split && (
+        <p className="mt-2 text-xs text-muted-foreground md:text-sm">
+          <span className="block">
+            <MoneyText amount={planned} currency={currency} /> not paid yet
+          </span>
+          {remaining !== null && <UnplannedBudget remaining={remaining} currency={currency} />}
+        </p>
+      )}
+      {!split && budget !== null && ratio !== null && (
         <p className="mt-2 flex items-baseline justify-between gap-3">
           <span className="text-xs text-muted-foreground md:text-sm">
             <MoneyText amount={spent} currency={currency} /> of <MoneyText amount={budget} currency={currency} />
@@ -97,9 +114,14 @@ export function BudgetSummary({ trip, onAddExpense, onEditBudget }: { trip: Trip
         </p>
       )}
       {rows.length > 0 && (
-        <ul aria-label="Spent by category" className={cn("mt-4 grid grid-cols-2 gap-2 md:gap-3", hasLongAmount && "max-sm:grid-cols-1")}>
+        <ul aria-label={split ? "Costs by category" : "Spent by category"} className={cn("mt-4 grid grid-cols-2 gap-2 md:gap-3", hasLongAmount && "max-sm:grid-cols-1")}>
           {rows.map((row) => (
-            <CategoryTile key={row.category} row={row} currency={currency} />
+            <CategoryTile
+              key={row.category}
+              row={row}
+              unpaid={byCategory.find((c) => c.category === row.category)?.planned ?? 0}
+              currency={currency}
+            />
           ))}
         </ul>
       )}
@@ -108,7 +130,7 @@ export function BudgetSummary({ trip, onAddExpense, onEditBudget }: { trip: Trip
   )
 }
 
-function CategoryTile({ row, currency }: { row: CategoryRow; currency: string }) {
+function CategoryTile({ row, unpaid, currency }: { row: CategoryRow; unpaid: number; currency: string }) {
   const { bar, sticker, label } = getCategoryColor(row.category)
   return (
     <li className="flex items-center gap-2 rounded-lg bg-card p-2 md:gap-3 md:p-3">
@@ -123,6 +145,17 @@ function CategoryTile({ row, currency }: { row: CategoryRow; currency: string })
           <p>
             of <MoneyText amount={row.planned} currency={currency} className="whitespace-normal" /> planned
             {row.over && <span className="block font-extrabold text-destructive">Over plan</span>}
+          </p>
+        )}
+        {unpaid > 0 && (
+          <p>
+            {unpaid === row.spent ? (
+              "Not paid yet"
+            ) : (
+              <>
+                <MoneyText amount={unpaid} currency={currency} className="whitespace-normal" /> not paid yet
+              </>
+            )}
           </p>
         )}
       </div>
