@@ -18,11 +18,11 @@ import { MapLayer, type MapAdapter } from "./MapLayer"
 import { MARKER_ANCHOR } from "./MapMarker"
 
 const API_KEY = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY ?? ""
-// "Navisha Web Vector" map ID in the navisha Cloud project; the only place it is set. Its base
-// look is the "Navisha Soft" style linked to it in the Cloud console; with a map ID, JSON
-// `styles` set here would be ignored. A new ID needs a light and a dark style linked to it, and
-// `--map-land` in globals.css set to its land colours.
-const MAP_ID = "cc475d9a8bf16e267491d389"
+// "Navisha V3" map ID in the navisha Cloud project; the only place it is set. Its base look is
+// the "Navisha V3 Light" and "Navisha V3 Dark" styles linked to it in the Cloud console; with a
+// map ID, JSON `styles` set here would be ignored. A new ID needs a light and a dark style linked
+// to it, and `--map-land` in globals.css set to its land colours.
+const MAP_ID = "cc475d9a8bf16e26346df4bc"
 
 /** Indonesia, for a map that mounts before it has any place to show. */
 const FALLBACK_CENTER = { lat: -2.5, lng: 118 }
