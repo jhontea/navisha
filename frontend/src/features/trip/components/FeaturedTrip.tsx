@@ -79,7 +79,7 @@ function TripArticle({ trip, children }: { trip: Trip; children: ReactNode }) {
             className="absolute inset-0 h-full w-full [&_img]:object-[78%_50%]"
           />
         </ViewTransition>
-        <div className="absolute inset-0 bg-linear-to-b from-shade/80 via-shade/55 via-35% to-shade/0 to-70%" aria-hidden="true" />
+        <div className="absolute inset-0 bg-linear-to-b from-shade/80 via-shade/55 to-shade/0" aria-hidden="true" />
         <div className="relative flex items-start justify-between gap-3">
           <div className="min-w-0">
             <h1 className="line-clamp-4 font-display text-2xl font-extrabold text-balance wrap-anywhere md:text-4xl">
