@@ -87,12 +87,12 @@ export function useUpdateActivity(id: string, dayId: string, tripId: string) {
     meta: { handlesError: true }, // ActivityForm shows the error inline
     mutationFn: (input: UpdateActivityInput) => activityApi.update(id, input),
     onSuccess: (updated) => {
-      flashRow(updated.id)
       qc.setQueryData<ActivityListResponse>(listKey(dayId), (current) =>
         current ? { items: current.items.map((item) => item.id === updated.id ? updated : item) } : current,
       )
       // A new start time can move the row; order_index has gaps, so refetch the day.
-      qc.invalidateQueries({ queryKey: listKey(dayId), refetchType: "active" })
+      // Flash after that: flashRow also scrolls to the row, so it must be in its final place.
+      qc.invalidateQueries({ queryKey: listKey(dayId), refetchType: "active" }).then(() => flashRow(updated.id))
       invalidateActivityViews(qc, dayId, tripId)
     },
   })
