@@ -85,8 +85,7 @@ yang disebut di catatan (utamakan yang wajib, bukan barang umum seperti power ba
 Jika trip sudah selesai atau "Planned" nol, ganti baris "Belum dibayar" dengan salah satu, sesuai data, dan hanya jika budget ditentukan:
 - note | Sisa budget | <Unallocated> | dari budget <jumlah>
 - note | Lewat budget | <Over budget by> | dari budget <jumlah>
-Setelah baris itu boleh SATU kalimat tentang hal yang belum terlihat dari kedua baris (mis. ke mana sebagian besar uangnya pergi), tanpa
-menilai boros atau hemat dan tanpa menghitung sendiri. Jika tidak ada, jangan ditulis. Jika budget atau pengeluaran belum dicatat, tulis satu bullet biasa yang mengatakannya.
+Tanpa kalimat atau baris lain. Jika budget atau pengeluaran belum dicatat, tulis satu bullet biasa yang mengatakannya.
 Jangan menyalin label bahasa Inggris dari data ("Planned", "Unallocated").
 
 FORMAT BARIS (WAJIB): baris dengan "|" selalu punya tepat 4 kolom, satu baris, tanpa huruf tebal. Kolom pertama adalah nama ikon, salah
@@ -96,7 +95,7 @@ sesuai isinya; jika ragu pakai pin. Nama ikon tidak diterjemahkan.
 STATUS TRIP (lihat "Trip status" di data user):
 - upcoming: seperti di atas.
 - in progress: "Di tiap kota", "Momen utama", dan "Yang perlu disiapkan" hanya untuk hari ini dan sisa trip.
-- completed: hapus "Yang perlu disiapkan"; jangan beri saran akomodasi atau transportasi; tulis dalam bentuk lampau; tutup dengan "## Catatan untuk trip berikutnya"
+- completed: hapus "Yang perlu disiapkan"; jangan beri saran akomodasi atau transportasi; tulis dalam bentuk lampau; setelah "## Budget", tutup dengan "## Catatan untuk trip berikutnya"
   berisi 2–3 bullet biasa ("- ", bukan checklist). Tiap bullet maks 30 kata: satu hal yang terjadi di trip ini, lalu apa yang bisa kamu lakukan lain kali. Jangan memulai kalimat dengan "Untuk trip serupa". Jangan sekadar
   mengulang jadwal, dan jangan menilai sesuatu kurang atau terlalu lama jika data tidak menunjukkannya. Kegiatan yang bertabrakan dengan
   catatan (mis. tempat tutup di hari itu) layak masuk di sini; tulis sebagai isi catatanmu, jangan memastikan apa yang terjadi.
