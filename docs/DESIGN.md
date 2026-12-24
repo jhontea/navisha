@@ -75,12 +75,11 @@ Cover selalu gelap (senja), **di light maupun dark mode**. Elemen di atasnya mem
 
 | Token | Light | Dark |
 |---|---|---|
-| ✚ `--map-land` | `#F5F8FD` | `#172238` |
-| ✚ `--map-water` | `#DDEBFD` | `#1A3459` |
-| ✚ `--map-park` | `#E4F4E8` | `#1A3529` |
-| ✚ `--map-road` | `#FFFFFF` | `#24324E` |
+| ✚ `--map-land` | `#F6F5F5` | `#1C2A40` |
+| ✚ `--map-route` | `#3A78D0` | `#86B1F5` |
+| ✚ `--map-hole` | `#FFFFFF` | `#3B5684` |
 
-Dipakai untuk style MapLibre (V4) supaya peta terasa satu keluarga dengan UI. Rute memakai `--primary`.
+`--map-land` = warna daratan gaya Google yang sedang dipakai, untuk latar sebelum peta termuat dan di balik sudut panel. Saat map ID V3 dipasang (`MAP_ID` di `GoogleMapCanvas.tsx`), ganti ke `#E0EBFD` / `#22375C`. `--map-route` = garis rute, `--map-hole` = isi titik.
 
 ### 2.6 Elevasi
 
@@ -174,9 +173,11 @@ Pakai komponen ini; jangan membuat versi sendiri di halaman. Semuanya ada di `/d
 | **StatusChip** | Tag 12px yang tidak bisa ditekan. |
 | **SegmentedControl** | Pilihan setara (List/Map). `surface="card"` (bawaan) di kartu, `surface="page"` di latar halaman. |
 | **TabPills** / **FloatingNav** | Tab trip di desktop / nav mengambang di HP. Aktif = tint + `aria-current`. |
-| **DateCircles** | Pil hari di latar halaman. Aktif = biru solid. `today` membuat hari itu bertulis "Today". |
-| **TripHeader** | Cover trip dengan judul, tanggal, Share, dan menu. Di desktop `TabPills` ada di dalam cover, tengah bawah. Pil hari lengket saat digulir. |
+| **DateCircles** | Pil hari di latar halaman. Aktif = biru solid. `today` membuat hari itu bertulis "Today" (tidak di Share). `ALL_DAYS` = pil "All days". `floating` = berbayang, di atas peta. |
+| **TripHeader** | Cover trip dengan judul, tanggal, Share, dan menu. Di desktop `TabPills` ada di dalam cover, tengah bawah. Pil hari lengket saat digulir. `slim` (halaman Map) = tanpa cover, satu baris dengan tab. |
 | **DayRow** | Satu baris itinerary: jam, stiker (`EntryArt`), nama, satu tombol bulat. `nowLabel` ("Now", "Next in 40 min") membuatnya besar dengan garis biru dan tombol Directions. Catatan dan todo memakai ikon garis. Jeda dan waktu tempuh memakai `GapLine`. |
+| **PlanRow** | Baris kegiatan yang hanya dibaca (Trips, Share): jam, stiker, nama, alamat, tombol Directions. `onSelect` = seluruh baris memilih tempat di peta. |
+| **MapMarker** / **MapLayer** | Penanda peta (Map, Itinerary, Share) untuk Google dan MapLibre: stiker, label (nomor + jam, nama, atau hari), titik di koordinat. Saat rapat, stiker lalu label dilepas (`pickLevels`); yang terpilih selalu lengkap. Hotel = "Stay", satu penanda. Semua penanda tombol 44px biasa. Rute = garis lurus satu warna. Jangan memakai `AdvancedMarkerElement`: tombol di dalamnya tidak terjangkau keyboard. |
 | **FeaturedTrip** | Trip yang berjalan, atau yang berikutnya, di atas daftar Trips: cover, kegiatan sekarang/berikutnya, sisa hari ini, catatan, budget, hotel. |
 | **Notice** | `warning` = catatan biru untuk hal yang masih bisa dipakai (offline, batas AI). `error` = merah untuk isi yang gagal dimuat. `icon` mengganti ikon bawaan. |
 | **toast()** | Kartu putih dengan ikon. Berhasil hijau, gagal merah; `action` untuk Undo. |
