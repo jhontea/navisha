@@ -1,6 +1,7 @@
 import { useEffect, useRef, type ReactNode } from "react"
 import { AlertCircle, Loader2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { panelActionsClass } from "@/components/ui/dialog"
 import { cn } from "@/lib/utils"
 
 type FormActionsProps = {
@@ -54,25 +55,25 @@ export function FormActions({
   }, [errorKey, isSubmitting])
 
   return (
-    <div className={cn("border-t border-border/40 pt-4", className)}>
+    <div className={cn(className)}>
       {error && (
         <p
           key={errorKey}
           ref={scrollActionsIntoView}
           role="alert"
-          className="animate-save-error mb-4 flex items-start gap-2 rounded-2xl bg-destructive-bg px-3 py-2.5 text-sm font-semibold text-destructive">
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          className="animate-save-error mb-4 flex items-start gap-3 rounded-xl bg-destructive-bg px-4 py-3 text-sm font-extrabold text-destructive">
+          <AlertCircle className="size-5 shrink-0" aria-hidden="true" />
           {error}
         </p>
       )}
-      <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+      <div className={panelActionsClass}>
         {onCancel && (
-          <Button type="button" variant="outline" size="lg" onClick={onCancel} disabled={isSubmitting} className="w-full rounded-xl sm:w-auto">
+          <Button type="button" variant="soft" onClick={onCancel} disabled={isSubmitting}>
             {cancelLabel}
           </Button>
         )}
-        <Button ref={submitRef} type={submitType} size="lg" onClick={onSubmit} disabled={isSubmitting || submitDisabled} aria-describedby={submitAriaDescribedBy} className="w-full min-w-32 rounded-xl sm:w-auto">
-          {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : submitIcon}
+        <Button ref={submitRef} type={submitType} onClick={onSubmit} disabled={isSubmitting || submitDisabled} aria-describedby={submitAriaDescribedBy} className="md:min-w-32">
+          {isSubmitting ? <Loader2 className="animate-spin" aria-hidden="true" /> : submitIcon}
           {isSubmitting ? submittingLabel : submitLabel}
         </Button>
       </div>

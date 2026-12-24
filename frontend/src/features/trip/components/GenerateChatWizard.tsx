@@ -6,7 +6,7 @@ import { NativeSelect } from "@/components/NativeSelect"
 import { Chip } from "@/components/Chip"
 import { useEffect, useRef, useState } from "react"
 import { formatMoney } from "@/lib/money"
-import { Sparkles, Send, ChevronDown, RefreshCw, AlertCircle, X } from "lucide-react"
+import { Sparkles, Send, RefreshCw, AlertCircle, X } from "lucide-react"
 import { useSupportedCurrencies } from "@/features/currency/hooks/useCurrency"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
@@ -113,10 +113,6 @@ function daySpan(start: string, end: string): number {
   const diff = Math.round((e.getTime() - s.getTime()) / 86400000) + 1
   return diff > 0 ? diff : 0
 }
-
-// Form field shape shared with Input (44px, rounded-xl, card fill; 16px text).
-const inputBase =
-  "h-11 w-full rounded-xl border bg-card px-4 text-base text-foreground transition-colors placeholder:text-muted-foreground focus:border-primary focus:outline-hidden focus:ring-1 focus:ring-primary disabled:cursor-not-allowed disabled:opacity-60 aria-invalid:border-destructive"
 
 // GenerateChatWizard collects the auto-generate inputs through a guided,
 // chat-style flow. Each answer becomes a bubble; the final step shows a recap
@@ -412,7 +408,6 @@ export function GenerateChatWizard({ onSubmit, disabled, initialValues }: Props)
             <div className="space-y-2">
               <Input
                 autoFocus
-                className={inputBase}
                 placeholder="e.g. Tokyo, Japan"
                 maxLength={MAX_DESTINATION}
                 value={draftText}
@@ -564,7 +559,6 @@ variant="ghost" size="icon-xs" className="absolute right-2 top-2 text-muted-fore
                 <NativeSelect
                   value={currency}
                   onChange={(e) => setCurrency(e.target.value)}
-                  className={`${inputBase} appearance-none pr-10`}
                 >
                   {currencies.length === 0 ? (
                     <option value="IDR">IDR</option>
@@ -576,10 +570,8 @@ variant="ghost" size="icon-xs" className="absolute right-2 top-2 text-muted-fore
                     ))
                   )}
                 </NativeSelect>
-                <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none h-4 w-4 text-muted-foreground" aria-hidden="true" />
               </div>
               <Input
-                className={inputBase}
                 inputMode="numeric"
                 aria-label="Total budget (optional)"
                 placeholder={`Total budget in ${currency} (optional)`}

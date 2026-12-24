@@ -135,6 +135,7 @@ function Body({ trip }: { trip: PublicItinerary }) {
       {hasPlaces && (
         <SegmentedControl
           aria-label="View"
+          surface="page"
           className="mb-4 lg:hidden"
           value={mobileView}
           onChange={setMobileView}

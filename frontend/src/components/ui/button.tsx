@@ -4,47 +4,55 @@ import { cva, type VariantProps } from "class-variance-authority"
 
 import { cn } from "@/lib/utils"
 
-// Navisha customization of the coss ui button (docs/DESIGN.md §5): pill
-// shape, solid primary, a `soft` tint for secondary actions, a solid
-// `danger`, and sizes that meet the 44px touch target on mobile.
-const primary = "bg-primary text-primary-foreground hover:bg-primary/90"
-const outline =
-  "border-border bg-card text-foreground hover:bg-muted aria-expanded:bg-muted"
+// Navisha customization of the coss ui button (docs/DESIGN.md §5): pill shape, one
+// solid `default` per section, soft tint on white cards, `white` on the page background.
+const soft =
+  "bg-primary-soft text-primary-soft-foreground hover:bg-primary-soft-hover active:bg-primary-soft-pressed aria-expanded:bg-primary-soft-hover"
+const TEXT_SIZES = ["default", "lg", "sm", "xs"] as const
+const ICON_SIZES = ["icon", "icon-lg", "icon-sm", "icon-xs"] as const
 
 const buttonVariants = cva(
-  "group/button inline-flex shrink-0 items-center justify-center rounded-full border border-transparent bg-clip-padding text-sm font-bold whitespace-nowrap transition-[color,background-color,border-color,scale] duration-150 ease-out outline-hidden motion-safe:active:scale-[.96] select-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  "group/button inline-flex shrink-0 items-center justify-center rounded-full text-sm leading-tight font-extrabold whitespace-nowrap transition-[color,background-color,scale] duration-150 ease-out select-none motion-safe:active:scale-[.97] disabled:cursor-not-allowed disabled:scale-100 disabled:bg-border disabled:text-muted-foreground disabled:shadow-none aria-disabled:cursor-not-allowed aria-disabled:scale-100 aria-disabled:bg-border aria-disabled:text-muted-foreground aria-disabled:shadow-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-5",
   {
     variants: {
       variant: {
-        default: primary,
-        outline,
-        secondary: "bg-muted text-foreground hover:bg-muted/70 aria-expanded:bg-muted/70",
-        soft: "bg-primary-soft text-primary-soft-foreground hover:bg-primary-soft/70 aria-expanded:bg-primary-soft/70",
-        /** Round button floating on a trip cover (always light, both themes). */
+        /** The one main action of a section. */
+        default:
+          "bg-primary text-primary-foreground shadow-active hover:bg-primary-hover active:bg-primary-pressed",
+        soft,
+        /** On the page background or a note, where soft would not stand out. */
+        white:
+          "bg-card text-primary-soft-foreground hover:bg-primary-soft active:bg-primary-soft-hover aria-expanded:bg-primary-soft",
+        /** Older names that now look like `soft`; use `soft` in new code. */
+        outline: soft,
+        secondary: soft,
+        /** Button floating on a trip cover (always light, both themes). */
         cover:
-          "bg-cover-button/90 text-cover-button-foreground shadow-card hover:bg-cover-button",
-        ghost: "text-foreground hover:bg-muted aria-expanded:bg-muted",
-        destructive:
-          "bg-destructive/10 text-destructive hover:bg-destructive/15 focus-visible:ring-destructive/40",
+          "bg-cover-button text-cover-button-foreground hover:bg-cover-button/90 focus-visible:shadow-[0_0_0_3px_hsl(var(--shade))] focus-visible:outline-on-cover",
+        ghost: "hover:bg-primary-soft active:bg-primary-soft-hover aria-expanded:bg-primary-soft",
+        destructive: "bg-destructive-bg text-destructive hover:bg-destructive/15 active:bg-destructive/25",
+        /** Permanent deletion only. */
         danger:
-          "bg-destructive text-destructive-foreground hover:bg-destructive/90 focus-visible:ring-destructive/40",
-        // primary-soft-foreground: plain primary is 4.2:1 on the page background.
+          "bg-destructive text-destructive-foreground hover:bg-[color-mix(in_srgb,hsl(var(--destructive)),black_12%)] active:bg-[color-mix(in_srgb,hsl(var(--destructive)),black_24%)]",
         // Inline text links do not shrink on press (cn/tailwind-merge drops the base scale).
-        link: "h-auto px-0 text-primary-soft-foreground underline-offset-4 hover:underline motion-safe:active:scale-100",
+        link: "h-auto px-0 text-primary underline-offset-3 hover:underline disabled:bg-transparent motion-safe:active:scale-100",
       },
       size: {
-        // 44px on touch layouts, 40px from md up.
-        default: "h-11 gap-2 px-4 md:h-10",
-        lg: "h-12 gap-2 px-5 text-base",
-        sm: "h-9 gap-1.5 px-3",
-        /** Dense desktop-only controls; prefer `sm` or `default`. */
+        default: "h-11 gap-2 px-4",
+        lg: "h-13 gap-2 px-6 text-base",
+        /** Older dense spots only; new code uses `default` (44px) or `lg` (52px). */
+        sm: "h-9 gap-1.5 px-3 [&_svg:not([class*='size-'])]:size-4",
         xs: "h-8 gap-1 px-2.5 text-xs [&_svg:not([class*='size-'])]:size-3.5",
-        icon: "size-11 md:size-10",
-        "icon-lg": "size-12",
+        icon: "size-11",
+        "icon-lg": "size-13",
         "icon-sm": "size-9",
         "icon-xs": "size-8 [&_svg:not([class*='size-'])]:size-3.5",
       },
     },
+    compoundVariants: [
+      { variant: "ghost", size: [...TEXT_SIZES], class: "text-primary" },
+      { variant: "ghost", size: [...ICON_SIZES], class: "text-foreground" },
+    ],
     defaultVariants: {
       variant: "default",
       size: "default",

@@ -23,6 +23,7 @@ export function SegmentedControl<T extends string>({
   onChange,
   className,
   stackOnMobile = false,
+  surface = "card",
   ...aria
 }: {
   options: SegmentedOption<T>[]
@@ -31,6 +32,8 @@ export function SegmentedControl<T extends string>({
   className?: string
   /** Stack the options vertically below sm (long labels on narrow screens). */
   stackOnMobile?: boolean
+  /** What it sits on: a white card or sheet (soft track), or the page (white track). */
+  surface?: "card" | "page"
 } & ({ "aria-label": string } | { "aria-labelledby": string })) {
   const refs = useRef<(HTMLButtonElement | null)[]>([])
 
@@ -48,7 +51,8 @@ export function SegmentedControl<T extends string>({
       role="radiogroup"
       {...aria}
       className={cn(
-        "gap-1 rounded-full bg-muted p-1",
+        "gap-1 rounded-full p-1",
+        surface === "page" ? "bg-card shadow-card" : "bg-primary-soft",
         stackOnMobile ? cn("flex flex-col sm:grid", SM_COLS[options.length]) : cn("grid", COLS[options.length]),
         className,
       )}
@@ -69,11 +73,13 @@ export function SegmentedControl<T extends string>({
             onClick={() => onChange(option.value)}
             onKeyDown={(event) => onKeyDown(event, index)}
             className={cn(
-              "flex min-h-10 min-w-0 items-center justify-center gap-2 rounded-full px-3 text-sm font-semibold transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
-              selected ? "bg-card text-foreground shadow-card" : "text-muted-foreground hover:text-foreground",
+              "flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-full px-2 text-sm font-extrabold transition-colors focus-visible:-outline-offset-3",
+              selected
+                ? cn("text-primary", surface === "page" ? "bg-primary-soft" : "bg-card shadow-card")
+                : "text-muted-foreground hover:text-primary",
             )}
           >
-            {Icon && <Icon className={cn("h-4 w-4 shrink-0", selected && "text-primary")} />}
+            {Icon && <Icon className="size-5 shrink-0" />}
             <span className="truncate">{option.label}</span>
           </button>
         )

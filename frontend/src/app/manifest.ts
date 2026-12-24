@@ -1,6 +1,6 @@
 import type { MetadataRoute } from "next"
 
-// Colors are the light-theme --background token (#F3F7FD): the Android status bar blends into the app.
+// Colors are the light-theme --background token (#F2F7FC): the Android status bar blends into the app.
 // Light is the app default and the dark theme is a cookie choice, so the splash stays light.
 export default function manifest(): MetadataRoute.Manifest {
   return {
@@ -11,8 +11,8 @@ export default function manifest(): MetadataRoute.Manifest {
     start_url: "/trips",
     scope: "/",
     display: "standalone",
-    theme_color: "#F3F7FD",
-    background_color: "#F3F7FD",
+    theme_color: "#F2F7FC",
+    background_color: "#F2F7FC",
     icons: [
       { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
       { src: "/icons/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },

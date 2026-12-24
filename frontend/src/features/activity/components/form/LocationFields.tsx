@@ -1,17 +1,17 @@
 "use client"
 
-import { useEffect, useState, type MouseEvent, type ReactNode } from "react"
-import { ChevronDown, Clock3, Info } from "lucide-react"
+import { useEffect, useState, type ReactNode } from "react"
+import { ChevronDown, Info } from "lucide-react"
 import { Controller, type UseFormReturn } from "react-hook-form"
 
-import { Chip } from "@/components/Chip"
 import { FormField } from "@/components/forms/FormField"
 import { FormFieldDescription, fieldDescriptionIds } from "@/components/forms/FormFieldState"
+import { TimeField } from "@/components/forms/TimeField"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 
 import type { ActivityFormValues } from "../../lib/activityFormValues"
-import { addMinutesToTime, formatDuration, getDurationMinutes } from "../../lib/time"
+import { addMinutesToTime, getDurationMinutes } from "../../lib/time"
 import { LocationAutocomplete } from "../LocationAutocomplete"
 
 const QUICK_DURATIONS = [
@@ -21,15 +21,6 @@ const QUICK_DURATIONS = [
 ] as const
 
 const validate = { shouldDirty: true, shouldValidate: true } as const
-
-/** Open the native time picker on click (where the browser supports it). */
-function openPicker(e: MouseEvent<HTMLInputElement>) {
-  try {
-    e.currentTarget.showPicker?.()
-  } catch {
-    // Not supported or not allowed here; typing still works.
-  }
-}
 
 /** Times, place search and optional details of a location activity. */
 export function LocationFields({
@@ -136,88 +127,60 @@ export function LocationFields({
 
       {title}
 
-      <div className="grid grid-cols-1 gap-3 min-[380px]:grid-cols-2">
-        <FormField label="Start time" htmlFor="activity-start-time" optional error={errors.start_time?.message} errorId="activity-start-time-error">
-          <Controller
-            control={control}
-            name="start_time"
-            render={({ field }) => (
-              <Input
-                ref={field.ref}
-                id="activity-start-time"
-                name={field.name}
-                type="time"
-                value={field.value ?? ""}
-                aria-invalid={Boolean(errors.start_time)}
-                aria-describedby={errors.start_time ? "activity-start-time-error" : undefined}
-                onBlur={field.onBlur}
-                onChange={(event) => updateStartTime(event.target.value)}
-                onClick={openPicker}
-              />
-            )}
-          />
-        </FormField>
-        <FormField label="End time" htmlFor="activity-end-time" optional error={errors.end_time?.message} errorId="activity-end-time-error">
+      <Controller
+        control={control}
+        name="start_time"
+        render={({ field: startField }) => (
           <Controller
             control={control}
             name="end_time"
-            render={({ field }) => (
-              <Input
-                ref={field.ref}
-                id="activity-end-time"
-                name={field.name}
-                type="time"
-                value={field.value ?? ""}
-                aria-invalid={Boolean(errors.end_time)}
-                aria-describedby={errors.end_time ? "activity-end-time-error" : undefined}
-                onBlur={field.onBlur}
-                onChange={(event) => setValue("end_time", event.target.value, validate)}
-                onClick={openPicker}
+            render={({ field: endField }) => (
+              <TimeField
+                label="Time"
+                optional
+                start={{
+                  label: "Starts",
+                  id: "activity-start-time",
+                  ...startField,
+                  value: startField.value ?? "",
+                  "aria-invalid": Boolean(errors.start_time),
+                  "aria-describedby": errors.start_time ? "activity-start-time-error" : undefined,
+                  onChange: (event) => updateStartTime(event.target.value),
+                }}
+                end={{
+                  label: "Ends",
+                  id: "activity-end-time",
+                  ...endField,
+                  value: endField.value ?? "",
+                  "aria-invalid": Boolean(errors.end_time),
+                  "aria-describedby": errors.end_time ? "activity-end-time-error" : undefined,
+                  onChange: (event) => setValue("end_time", event.target.value, validate),
+                }}
+                durationsLabel="Activity duration"
+                durations={[
+                  ...QUICK_DURATIONS.map((d) => ({
+                    label: d.label,
+                    pressed: durationMinutes === d.minutes,
+                    disabled: !addMinutesToTime(startTime, d.minutes),
+                    onSelect: () => applyDuration(d.minutes),
+                  })),
+                  {
+                    label: "Custom",
+                    pressed: durationMinutes !== null && !QUICK_DURATIONS.some((d) => d.minutes === durationMinutes),
+                    disabled: !startTime,
+                    onSelect: () => setFocus("end_time"),
+                  },
+                ]}
+                description={!startTime && <FormFieldDescription>Set a start time first.</FormFieldDescription>}
+                errors={[
+                  { id: "activity-start-time-error", message: errors.start_time?.message },
+                  { id: "activity-end-time-error", message: errors.end_time?.message },
+                ]}
               />
             )}
           />
-        </FormField>
-      </div>
-
-      <div className="rounded-xl border border-border/30 bg-muted/20 p-3">
-        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Activity duration" aria-describedby={startTime ? undefined : "activity-duration-hint"}>
-          <span className="mr-1 text-xs font-medium text-muted-foreground">Duration</span>
-          {QUICK_DURATIONS.map((duration) => (
-            <Chip
-              key={duration.minutes}
-              variant="option"
-              disabled={!addMinutesToTime(startTime, duration.minutes)}
-              pressed={durationMinutes === duration.minutes}
-              onClick={() => applyDuration(duration.minutes)}
-            >
-              {duration.label}
-            </Chip>
-          ))}
-          <Chip
-            variant="option"
-            disabled={!startTime}
-            pressed={durationMinutes !== null && !QUICK_DURATIONS.some((d) => d.minutes === durationMinutes)}
-            onClick={() => setFocus("end_time")}
-          >
-            Custom
-          </Chip>
-        </div>
-        {/* Fixed height so the hint/summary appearing never shifts the fields below. */}
-        <p id="activity-duration-hint" className="mt-2 flex h-4 items-center gap-1.5 text-xs text-muted-foreground">
-          {!startTime ? (
-            "Set a start time first"
-          ) : (
-            durationMinutes !== null && (
-              <>
-                <Clock3 className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
-                <span>
-                  {startTime}–{endTime} · {formatDuration(durationMinutes)}
-                </span>
-              </>
-            )
-          )}
-        </p>
-      </div>
+        )}
+      />
 
       <details
         className="group rounded-xl border border-border/30 bg-muted/15"

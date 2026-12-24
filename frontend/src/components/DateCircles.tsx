@@ -26,7 +26,7 @@ function parts(date: string) {
 }
 
 /**
- * Day picker: one circle per trip day with the weekday and the date
+ * Day picker: one pill per trip day with the weekday and the date
  * (docs/DESIGN.md §5). The selected day is solid blue.
  * A radiogroup: Tab enters the selected day, arrow keys move and select.
  */
@@ -34,12 +34,15 @@ export function DateCircles({
   days,
   value,
   onChange,
+  today,
   className,
   "aria-label": ariaLabel = "Day",
 }: {
   days: DateCircleDay[]
   value: string | null
   onChange: (id: string) => void
+  /** "YYYY-MM-DD": that day reads "Today" instead of its weekday. */
+  today?: string
   className?: string
   "aria-label"?: string
 }) {
@@ -89,11 +92,12 @@ export function DateCircles({
       ref={groupRef}
       role="radiogroup"
       aria-label={ariaLabel}
-      className={cn("-mx-1 flex gap-1.5 overflow-x-auto px-1 py-1 scrollbar-none", className)}
+      className={cn("-mx-1.5 flex gap-2 overflow-x-auto px-1.5 pt-1.5 pb-4 scrollbar-none", className)}
     >
       {days.map((day, index) => {
         const p = parts(day.date)
         const selected = index === selectedIndex
+        const isToday = day.date === today
         return (
           <button
             key={day.id}
@@ -103,24 +107,17 @@ export function DateCircles({
             type="button"
             role="radio"
             aria-checked={selected}
-            aria-label={p ? `Day ${index + 1}, ${p.weekday} ${p.d} ${p.month}${day.hasItems ? ", has plans" : ""}` : `Day ${index + 1}`}
+            aria-label={p ? `Day ${index + 1}, ${isToday ? "today, " : ""}${p.weekday} ${p.d} ${p.month}${day.hasItems ? ", has plans" : ""}` : `Day ${index + 1}`}
             tabIndex={selected ? 0 : -1}
             className={cn(
-              "flex size-15 shrink-0 flex-col items-center justify-center rounded-full border transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+              "flex min-h-14 flex-[1_0_3.5rem] flex-col items-center justify-center rounded-xl py-1 text-xs transition-colors",
               selected
-                ? "border-primary bg-primary text-primary-foreground shadow-card"
-                : "bg-card text-foreground hover:border-primary/40 hover:bg-primary-soft/50",
+                ? "bg-primary text-primary-foreground shadow-active"
+                : "bg-card text-muted-foreground hover:bg-primary-soft",
             )}
           >
-            <span
-              className={cn(
-                "text-xs font-bold uppercase leading-none tracking-wide",
-                selected ? "text-primary-foreground" : "text-muted-foreground",
-              )}
-            >
-              {p?.short ?? ""}
-            </span>
-            <span className="mt-0.5 font-display text-xl font-extrabold leading-none tabular-nums">{p?.d ?? index + 1}</span>
+            <span>{isToday ? "Today" : (p?.short ?? "")}</span>
+            <span className="text-xl font-extrabold tabular-nums">{p?.d ?? index + 1}</span>
           </button>
         )
       })}

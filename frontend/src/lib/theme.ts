@@ -20,7 +20,7 @@ export function cookieWantsDark(cookie: string): boolean {
  * Browser/status bar colour (meta theme-color, e.g. the Android status bar of
  * the installed app): the page background, so the bar blends into the app.
  */
-export const THEME_COLOR = { light: "#F3F7FD", dark: "#121A2B" } as const // ds-allow-hardcode: meta tag needs literals; --background tokens
+export const THEME_COLOR = { light: "#F2F7FC", dark: "#121A2B" } as const // ds-allow-hardcode: meta tag needs literals; --background tokens
 
 /**
  * Runs in <head> before first paint; keep it tiny and dependency-free. Applies

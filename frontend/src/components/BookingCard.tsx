@@ -12,8 +12,6 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { cn } from "@/lib/utils"
 
-const MENU_ITEM = "min-h-10 px-3 text-sm"
-
 /** ⋯ menu with Edit / Delete for a booking (transport pass, stay card). */
 export function BookingActions({
   label,
@@ -35,11 +33,11 @@ export function BookingActions({
         <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-40">
-        <DropdownMenuItem className={MENU_ITEM} onClick={onEdit}>
+        <DropdownMenuItem onClick={onEdit}>
           <Pencil aria-hidden="true" />
           Edit
         </DropdownMenuItem>
-        <DropdownMenuItem className={MENU_ITEM} variant="destructive" onClick={onDelete}>
+        <DropdownMenuItem variant="destructive" onClick={onDelete}>
           <Trash2 aria-hidden="true" />
           Delete
         </DropdownMenuItem>
@@ -76,7 +74,7 @@ export function BookingCard({
   children?: ReactNode
 }) {
   return (
-    <article data-row-id={rowId} className="rounded-2xl border bg-card p-4 shadow-card">
+    <article data-row-id={rowId} className="rounded-xl bg-card p-pad shadow-card">
       <div className="flex items-start gap-3">
         <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary-soft text-primary-soft-foreground">
           <Icon className="h-5 w-5" aria-hidden="true" />

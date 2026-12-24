@@ -1,6 +1,8 @@
 "use client"
 
 import { Button } from "@/components/ui/button"
+import { fieldClass } from "@/components/ui/input"
+import { cn } from "@/lib/utils"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react"
 import { getInclusiveDayCount } from "../lib/dates"
@@ -130,9 +132,7 @@ export function TravelDateRangePicker({
         type="button"
         onClick={() => setIsOpen((current) => !current)}
         disabled={disabled}
-        className={`flex w-full items-center gap-3 rounded-xl border bg-card px-4 py-2.5 text-left transition-all hover:border-primary/60 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary ${
-          hasError ? "border-destructive" : "border-border"
-        } disabled:cursor-not-allowed disabled:opacity-60`}
+        className={cn(fieldClass, "flex items-center gap-3 text-left", hasError && "border-destructive shadow-[inset_0_0_0_1px_hsl(var(--destructive))]")}
         aria-haspopup="dialog"
         aria-expanded={isOpen}
         aria-describedby={errorId}
@@ -166,7 +166,7 @@ export function TravelDateRangePicker({
         <div
           role="dialog"
           aria-label={`Choose ${label.toLowerCase()}`}
-          className="absolute left-0 top-full z-50 mt-2 w-full min-w-[296px] max-w-sm rounded-xl border border-border bg-popover p-3 text-popover-foreground shadow-xl"
+          className="absolute left-0 top-full z-50 mt-2 w-full min-w-[296px] max-w-sm rounded-xl bg-popover p-3 text-popover-foreground shadow-overlay"
         >
           <div className="mb-3 flex items-center justify-between">
             <Button

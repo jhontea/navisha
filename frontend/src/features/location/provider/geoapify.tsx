@@ -22,7 +22,6 @@ function PlaceSearch(props: PlaceSearchProps) {
       ariaRequired={props.ariaRequired}
       searchContext={props.searchContext}
       kind="place"
-      className="rounded-xl border border-input bg-card px-4 py-2 text-base focus:border-primary focus:outline-hidden"
       onSelect={(suggestion) =>
         props.onPlaceSelect({
           location_name: suggestion.name,
@@ -40,6 +39,7 @@ function DestinationSearch(props: DestinationSearchProps) {
   return (
     <GeoapifyAutocomplete
       {...props}
+      variant="bare"
       kind="region"
       onSelect={(suggestion) =>
         props.onSelect({

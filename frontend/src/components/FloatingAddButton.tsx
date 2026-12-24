@@ -8,13 +8,12 @@ import { useOnline } from "@/lib/useOnline"
 
 type Action = { label: string; icon: ComponentType<{ className?: string; "aria-hidden"?: boolean | "true" }>; onSelect: () => void }
 
-// Phones only, bottom right, just above the floating tab bar (FloatingNav: h-16
+// Phones only, bottom right, just above the floating tab bar (FloatingNav: 58px
 // at bottom max(0.75rem, safe area)).
 const POSITION =
   "fixed right-4 bottom-[calc(max(0.75rem,env(safe-area-inset-bottom))+4.75rem)] z-40 [view-transition-name:fab] md:hidden"
 const BUTTON =
-  "flex size-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-overlay transition-[scale] duration-150 ease-out motion-safe:active:scale-[.92] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:opacity-50 motion-reduce:transition-none"
-const MENU_ITEM = "min-h-11 gap-3 px-3 text-sm font-semibold"
+  "flex size-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-overlay transition-[scale,background-color] duration-150 ease-out motion-safe:active:scale-[.92] hover:bg-primary-hover active:bg-primary-pressed disabled:bg-border disabled:text-muted-foreground motion-reduce:transition-none"
 
 /**
  * The page's main "add" action as a floating button on phones, so it is in reach
@@ -42,8 +41,8 @@ export function FloatingAddButton({ label, onClick, actions }: { label: string; 
         </DropdownMenuTrigger>
         <DropdownMenuContent side="top" align="end" sideOffset={10} className="w-56">
           {actions.map(({ label: itemLabel, icon: Icon, onSelect }) => (
-            <DropdownMenuItem key={itemLabel} className={MENU_ITEM} onClick={onSelect}>
-              <Icon className="size-4 text-muted-foreground" aria-hidden="true" />
+            <DropdownMenuItem key={itemLabel} onClick={onSelect}>
+              <Icon className="size-5 text-primary" aria-hidden="true" />
               {itemLabel}
             </DropdownMenuItem>
           ))}
