@@ -60,6 +60,7 @@ export function TravelDateRangePicker({
   const id = idProp ?? autoId
   const containerRef = useRef<HTMLDivElement>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
+  const popupRef = useRef<HTMLDivElement>(null)
   const [isOpen, setIsOpen] = useState(false)
   const [visibleMonth, setVisibleMonth] = useState(() =>
     startOfMonth(parseISODate(startDate) ?? parseISODate(defaultMonth ?? "") ?? new Date()),
@@ -81,6 +82,8 @@ export function TravelDateRangePicker({
       triggerRef.current?.focus()
     }
 
+    // It opens under the field, which may be low on a phone screen or in a sheet.
+    popupRef.current?.scrollIntoView({ block: "nearest" })
     document.addEventListener("pointerdown", closeOnOutsideClick)
     document.addEventListener("keydown", closeOnEscape, true)
     return () => {
@@ -162,9 +165,10 @@ export function TravelDateRangePicker({
 
       {isOpen && (
         <div
+          ref={popupRef}
           role="dialog"
           aria-label="Choose dates"
-          className="absolute -inset-x-pad top-full z-50 mt-2 rounded-xl bg-popover p-4 text-sm md:right-auto md:left-0 md:w-90 text-popover-foreground shadow-overlay"
+          className="absolute max-md:scroll-mb-24 -inset-x-pad top-full z-50 mt-2 rounded-xl bg-popover p-4 text-sm md:right-auto md:left-0 md:w-90 text-popover-foreground shadow-overlay"
         >
           <div className="mb-2 flex items-center justify-between">
             <Button
