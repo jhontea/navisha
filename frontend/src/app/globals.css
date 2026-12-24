@@ -665,17 +665,17 @@
   z-index: 100; /* above the fading tab content and day bar, below the anchors */
 }
 ::view-transition-image-pair(.trip-cover) {
-  --hero-radius: 0 0 1.5rem 1.5rem;
+  --hero-radius: 0 0 2rem 2rem;
   overflow: hidden;
   animation: trip-cover-radius 380ms cubic-bezier(.2, .8, .2, 1) both;
 }
 @media (min-width: 60rem) {
   ::view-transition-image-pair(.trip-cover) {
-    --hero-radius: 1.5rem;
+    --hero-radius: 2rem;
   }
 }
 @keyframes trip-cover-radius {
-  from { border-radius: 0.75rem; }
+  from { border-radius: 1rem; }
   to { border-radius: var(--hero-radius); }
 }
 ::view-transition-old(.trip-cover),

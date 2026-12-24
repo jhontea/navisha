@@ -1,6 +1,9 @@
 import { clsx, type ClassValue } from "clsx"
-import { twMerge } from "tailwind-merge"
+import { extendTailwindMerge } from "tailwind-merge"
 import { formatMoney } from "./money"
+
+// Our own scale names (tailwind.config.ts), so a later class can override them: `p-0` over `p-pad`.
+const twMerge = extendTailwindMerge({ extend: { theme: { spacing: ["pad", "edge"], shadow: ["card", "active", "overlay"] } } })
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))

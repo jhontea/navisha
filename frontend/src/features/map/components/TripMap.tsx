@@ -2,6 +2,7 @@
 
 import { Chip } from "@/components/Chip"
 import { useCallback, useEffect, useRef, useState } from "react"
+import { useSearchParams } from "next/navigation"
 import { AlertTriangle, ExternalLink, MapPin, Route, X } from "lucide-react"
 
 import { IconButton } from "@/components/IconButton"
@@ -21,7 +22,8 @@ import { MAP_ENABLED, MapCanvas } from "./MapCanvas"
  */
 export function TripMap({ tripId, days }: { tripId: string; days: Day[] }) {
   const { isLoading, isError, byDay, unpinned } = useTripLocations(tripId, days)
-  const [activeDay, setActiveDay] = useState<string | null>(null) // null = all days
+  // null = all days. `?day=` comes from the itinerary's "Day map" link.
+  const [pickedDay, setActiveDay] = useState<string | null>(useSearchParams().get("day"))
   const [selectedActivityId, setSelectedActivityId] = useState<string | null>(null)
   const rowRefs = useRef<Map<string, HTMLLIElement | null>>(new Map())
 
@@ -54,6 +56,7 @@ export function TripMap({ tripId, days }: { tripId: string; days: Day[] }) {
   }
 
   const daysWithPlaces = byDay.filter((d) => d.points.length > 0)
+  const activeDay = daysWithPlaces.some((d) => d.dayId === pickedDay) ? pickedDay : null
   const visibleByDay = activeDay === null ? daysWithPlaces : daysWithPlaces.filter((d) => d.dayId === activeDay)
   const visiblePoints = visibleByDay.flatMap((d) => d.points)
   const visiblePlaces = visiblePoints.filter((p) => p.kind === "place").length

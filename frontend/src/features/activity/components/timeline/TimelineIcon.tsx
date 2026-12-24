@@ -1,4 +1,4 @@
-import { createElement, type HTMLAttributes, type Ref } from "react"
+import { createElement } from "react"
 import { Hotel, ListChecks, MapPin, StickyNote, type LucideProps } from "lucide-react"
 
 import { cn } from "@/lib/utils"
@@ -28,45 +28,13 @@ function KindIcon({ kind, transportType, ...props }: { kind: Kind; transportType
   return createElement(KIND_ICON[kind], props)
 }
 
-/**
- * Round icon on the timeline rail. With `dragHandleProps` it becomes the
- * drag handle for reordering, with a 44px hit area.
- */
-export function TimelineIcon({
-  kind,
-  transportType,
-  dragHandleProps,
-  dragHandleRef,
-  dragHandleId,
-  dragLabel = "Drag to reorder",
-}: {
-  kind: Kind
-  transportType?: string
-  dragHandleProps?: HTMLAttributes<HTMLDivElement>
-  dragHandleRef?: Ref<HTMLDivElement>
-  /** Lets the timeline give focus back to the handle after a drop. */
-  dragHandleId?: string
-  dragLabel?: string
-}) {
-  const circle = (
-    <span className={cn("flex h-9 w-9 items-center justify-center rounded-full ring-4 ring-background", STYLE[kind])}>
-      <KindIcon kind={kind} transportType={transportType} className="h-4 w-4" aria-hidden="true" />
-    </span>
-  )
-
-  if (!dragHandleProps) return <div className="flex h-11 w-11 items-center justify-center">{circle}</div>
-
+/** Round icon on the timeline rail of a shared trip. */
+export function TimelineIcon({ kind, transportType }: { kind: Kind; transportType?: string }) {
   return (
-    <div
-      ref={dragHandleRef}
-      id={dragHandleId}
-      role="button"
-      tabIndex={0}
-      aria-label={dragLabel}
-      className="flex h-11 w-11 touch-none cursor-grab items-center justify-center rounded-full focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing"
-      {...dragHandleProps}
-    >
-      {circle}
+    <div className="flex h-11 w-11 items-center justify-center">
+      <span className={cn("flex h-9 w-9 items-center justify-center rounded-full ring-4 ring-background", STYLE[kind])}>
+        <KindIcon kind={kind} transportType={transportType} className="h-4 w-4" aria-hidden="true" />
+      </span>
     </div>
   )
 }

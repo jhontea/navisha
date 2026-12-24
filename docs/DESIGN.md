@@ -142,9 +142,9 @@ Desktop                                         Mobile (di dalam trip)
 │ ┌ hero: cover ilustrasi ──────────────┐ │     │ └────────────────────┘│
 │ │ 88 hari lagi                  (⇪)(…)│ │     │ Umrah 9 Hari          │
 │ │ Dream Tour Umrah 9 Hari             │ │     │ (10)(11)(12)(13)(14)  │
-│ │ [24 kegiatan][5 transport][2 stay]  │ │     │ [06:00–07:00][10:00]  │
-│ └──────[Itinerary|Peta|Bookings|…]────┘ │     │ kegiatan + tiket      │
-│ ┌ itinerary 600px ┐ ┌ peta ───────────┐ │     │                       │
+│ │ 10–18 Mar 2027                      │ │     │ baris kegiatan        │
+│ └──────[Itinerary|Peta|Bookings|…]────┘ │     │ + Add activity        │
+│ ┌ itinerary       ┐ ┌ peta ───────────┐ │     │                       │
 │ │ (10)(11)(12)…   │ │ [Hari 1][Hari 2]│ │     │ ╭ nav mengambang ───╮ │
 │ │ baris kegiatan  │ │  pin + label    │ │     │ │[▣ Itinerary] ◫ ▤ ▣│ │
 │ │                 │ │     ┌ kartu ┐   │ │     │ ╰───────────────────╯ │
@@ -152,8 +152,8 @@ Desktop                                         Mobile (di dalam trip)
 └─────────────────────────────────────────┘
 ```
 
-- **Desktop:** top bar (logo, nav pill global, avatar) → hero cover → tab pill yang menempel di tepi bawah hero → split itinerary (kiri, 600px) dan peta (kanan, mengisi sisa lebar). Lebar isi maksimal **1200px**.
-- **Mobile:** nav mengambang di bawah. Di luar trip isinya global (Trips · AI · Kurs · Profil). Di dalam trip isinya tab trip (Itinerary · Peta · Bookings · Budget · Ringkasan), dan keduanya tidak pernah tampil bersamaan. Tab Peta di mobile memakai peta penuh dengan detail di bottom sheet.
+- **Desktop:** top bar (logo, nav pill global, avatar) → hero cover → tab pill di dalam hero, tengah bawah → split itinerary (kiri) dan peta (kanan). Lebar isi maksimal **1200px**.
+- **Mobile:** nav mengambang di bawah. Di luar trip isinya global (Trips · AI · Kurs · Profil). Di dalam trip isinya tab trip (Itinerary · Peta · Bookings · Budget · Ringkasan), dan keduanya tidak pernah tampil bersamaan. Itinerary di HP tidak memuat peta, hanya tautan "Day map". Halaman Trips di HP tanpa top bar. Tab Peta di mobile memakai peta penuh dengan detail di bottom sheet.
 - Top bar global versi lama dan bottom nav berlapis dihapus.
 
 ---
@@ -175,15 +175,17 @@ Pakai komponen ini; jangan membuat versi sendiri di halaman. Semuanya ada di `/d
 | **SegmentedControl** | Pilihan setara (List/Map). `surface="card"` (bawaan) di kartu, `surface="page"` di latar halaman. |
 | **TabPills** / **FloatingNav** | Tab trip di desktop / nav mengambang di HP. Aktif = tint + `aria-current`. |
 | **DateCircles** | Pil hari di latar halaman. Aktif = biru solid. `today` membuat hari itu bertulis "Today". |
-| **TimePills** | Lompat ke jam, di dalam kartu hari. |
+| **TripHeader** | Cover trip dengan judul, tanggal, Share, dan menu. Di desktop `TabPills` ada di dalam cover, tengah bawah. Pil hari lengket saat digulir. |
+| **DayRow** | Satu baris itinerary: jam, stiker (`EntryArt`), nama, satu tombol bulat. `nowLabel` ("Now", "Next in 40 min") membuatnya besar dengan garis biru dan tombol Directions. Catatan dan todo memakai ikon garis. Jeda dan waktu tempuh memakai `GapLine`. |
+| **FeaturedTrip** | Trip yang berjalan, atau yang berikutnya, di atas daftar Trips: cover, kegiatan sekarang/berikutnya, sisa hari ini, catatan, budget, hotel. |
 | **Notice** | `warning` = catatan biru untuk hal yang masih bisa dipakai (offline, batas AI). `error` = merah untuk isi yang gagal dimuat. `icon` mengganti ikon bawaan. |
 | **toast()** | Kartu putih dengan ikon. Berhasil hijau, gagal merah; `action` untuk Undo. |
 | **Dialog / ResponsiveSheet / ConfirmDialog** | Dialog 32px di desktop, sheet dari bawah di HP. Latar `--shade`. |
 | **PageHeader** | Judul dua nada, keterangan, tombol kembali. |
 | **EmptyState** | Stiker (`illustration`) atau ikon, judul, satu kalimat, satu tombol utama. |
-| **Skeleton / Progress / SelectableRow / FactBox / StatTile** | Lihat `/dev/ui`. |
+| **Skeleton / Progress / SelectableRow / FactBox** | Lihat `/dev/ui`. |
 | **Sticker** | 14 gambar: `beach cafe flight food gift hotel mosque park pin shopping temple ticket tower train`. 32px di HP, 40px di desktop; `size="lg"` 48/64px. Hiasan (`aria-hidden`) kecuali diberi `alt`. **Jangan digambar ulang atau diwarnai ulang.** Stiker kegiatan: `activitySticker(activity)` dari `features/activity/lib/activitySticker.ts` (tanpa jenis = `pin`). |
-| **TripCover** | Gambar cover (§7), `rounded-3xl`. Tanpa cover: `--cover-fallback`. |
+| **TripCover** | Gambar cover (§7). `rounded-3xl` di FeaturedTrip dan TripHeader, `rounded-lg` di kartu daftar. Tanpa cover: `--cover-fallback`. |
 | **BoardingPass** | Kode asal/tujuan besar, garis putus-putus, lekukan kiri/kanan. **Tanpa durasi**: waktu disimpan sebagai jam lokal tanpa zona. Kode bandara dari teks lokasi, mis. "(CGK)". |
 | **BudgetMeter** | Bar 8px bulat dengan celah 2px antar segmen kategori. |
 
@@ -212,7 +214,7 @@ Aturan teknis:
 - Pembungkus yang berisi elemen `fixed`/`sticky` (FAB, tombol sticky) tidak boleh punya transform/filter, bahkan sesaat. `animate-in fade-in` (tw-animate) memasang `transform` + `filter`; pakai `.animate-fade-only` (opacity saja). Stagger `fill-mode-backwards` hanya di item yang bukan/tidak berisi `fixed`/`sticky`.
 - File coss di `components/ui/` tidak diubah (kecuali `button.tsx`, yang sudah dikustom Navisha). Durasi dialog/alert-dialog/sheet diatur dari blok `[data-slot="…dialog…"]` tak-berlayer di `globals.css` (`--tw-duration`/`--tw-ease`), jadi `duration-*` lewat className tidak bisa menimpa durasi **animasi** masuk/keluar coss; bila satu dialog perlu durasi animasi lain, pakai selector lebih spesifik di `globals.css`. Durasi **transisi** (`transition-*`) tetap dari className, mis. slide `ResponsiveSheet` memakai `duration-250 ease-soft`.
 - Animasi hanya `opacity`/`transform`/`translate`/`scale`/`background-color`; tinggi baris daftar lewat `motion`. Tidak ada perubahan layout baru (CLS).
-- Morph cover: `trip-cover-<id>` di kartu trip, kartu Next-up, dan hero, hanya untuk link ber-transition type `trip-open` (`useOpenTripLink`). Hero harus ada di commit navigasi, jadi `TripShell` memakai `useTripHero` (data awal dari cache daftar, tanpa `days`; halaman yang butuh `days` tetap `useTrip`). Tombol kembali di hero (`trip-leave`) memudarkan daftar 250ms tanpa morph; back browser instan (React tidak memakai View Transition untuk `popstate`).
+- Morph cover: `trip-cover-<id>` di kartu trip, FeaturedTrip, dan hero, hanya untuk link ber-transition type `trip-open` (`useOpenTripLink`). Hero harus ada di commit navigasi, jadi `TripShell` memakai `useTripHero` (data awal dari cache daftar, tanpa `days`; halaman yang butuh `days` tetap `useTrip`). Tombol kembali di hero (`trip-leave`) memudarkan daftar 250ms tanpa morph; back browser instan (React tidak memakai View Transition untuk `popstate`).
 - View Transition: konten tab (`trip-tab`, `TripShell`) dan panel hari (`trip-day`, `ItineraryScreen`; `setActiveDayId` lewat `startTransition`) crossfade 250ms ease-soft. `view-transition-name` harus unik per dokumen (nama ganda membatalkan transisi). Selama transisi, snapshot konten bernama digambar di atas seluruh halaman, jadi elemen yang harus tetap di atas dijangkar di `globals.css` (grup `animation: none; z-index: 100`, snapshot lama `display: none`): `site-header`, `trip-tabs`, `floating-nav`, `toast`, dan overlay coss (dialog, sheet, menu, select) lewat `match-element` + kelas `anchor`. Elemen `fixed`/`sticky` baru yang tampil di atas konten trip ikut dijangkar. Bar hari sticky (`trip-days`) dan FAB (`fab`) hanya diberi nama + `z-index: 99` (tetap di atas panel hari yang crossfade, tetap memudar bersama konten saat pindah tab); saat ganti hari (transition type `trip-day`) bar hari tampil langsung tanpa crossfade. React mengabaikan event DOM ±1 frame saat memulai View Transition, jadi kontrol yang bisa diklik beruntun selama transisi (pemilih hari `DateCircles`) memakai listener native. Elemen bernama tidak bisa diklik selama transisi (±250ms, cover kartu → hero 380ms). Browser tanpa View Transitions: `[data-vt-fallback]` memakai `fade-only`; reduced motion: `animation: none`.
 
 ## 7. Cover

@@ -1,7 +1,7 @@
 import { Copy, X } from "lucide-react"
 
+import { IconButton } from "@/components/IconButton"
 import { buttonVariants, Button } from "@/components/ui/button"
-
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -29,19 +29,20 @@ export function ActivitySelectToolbar({
   const { selectedIds, copying } = selection
 
   return (
-    <div className="flex flex-wrap items-center gap-2 rounded-xl border bg-muted/50 px-3 py-2">
-      <span className="text-sm font-medium text-foreground">{selectedIds.size} selected</span>
+    <div className="flex flex-wrap items-center gap-2 rounded-xl bg-card py-2 pr-2 pl-4 shadow-card">
+      <span className="text-sm font-extrabold text-foreground tabular-nums">{selectedIds.size} selected</span>
       <Button
         type="button"
+        variant="ghost"
         onClick={selectedIds.size === activityCount ? selection.clearSelection : selection.selectAll}
-variant="ghost" size="sm" className="text-muted-foreground">
+      >
         {selectedIds.size === activityCount ? "Clear" : "Select all"}
       </Button>
       <div className="ml-auto flex items-center gap-1">
         <DropdownMenu>
           <DropdownMenuTrigger
             disabled={selectedIds.size === 0 || copying}
-            className={buttonVariants({ size: "sm" })}
+            className={buttonVariants()}
           >
             <Copy aria-hidden="true" />
             {copying ? "Copying…" : "Copy to…"}
@@ -53,24 +54,17 @@ variant="ghost" size="sm" className="text-muted-foreground">
               {days
                 .filter((d) => d.id !== dayId)
                 .map((d) => (
-                  <DropdownMenuItem key={d.id} className="min-h-10" onClick={() => selection.copyToDay(d.id)}>
+                  <DropdownMenuItem key={d.id} onClick={() => selection.copyToDay(d.id)}>
                     Day {d.day_number}
                     <span className="ml-auto text-xs text-muted-foreground">
-                      {new Date(d.date + "T00:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" })}
+                      {new Date(d.date + "T00:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short" })}
                     </span>
                   </DropdownMenuItem>
                 ))}
             </DropdownMenuGroup>
           </DropdownMenuContent>
         </DropdownMenu>
-        <Button
-          type="button"
-          onClick={selection.exitSelectMode}
-          variant="ghost" size="icon-sm"
-          aria-label="Exit select mode"
-        >
-          <X className="h-4 w-4" aria-hidden="true" />
-        </Button>
+        <IconButton label="Exit select mode" icon={<X />} onClick={selection.exitSelectMode} />
       </div>
     </div>
   )

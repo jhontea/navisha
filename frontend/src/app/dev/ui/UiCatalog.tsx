@@ -14,7 +14,6 @@ import {
   MapPin,
   MoreHorizontal,
   Pencil,
-  Plane,
   Plus,
   Share,
   Sparkles,
@@ -55,12 +54,10 @@ import { PageHeader } from "@/components/PageHeader"
 import { ResponsiveSheet } from "@/components/ResponsiveSheet"
 import { SegmentedControl } from "@/components/SegmentedControl"
 import { SelectableRow } from "@/components/SelectableRow"
-import { StatTile } from "@/components/StatTile"
 import { StatusChip } from "@/components/StatusChip"
 import { Sticker, STICKER_NAMES } from "@/components/Sticker"
 import { TabPills } from "@/components/TabPills"
 import { ThemeToggle } from "@/components/ThemeToggle"
-import { TimePills, type TimePill } from "@/components/TimePills"
 import { UserAvatar } from "@/components/UserAvatar"
 import { PlaceKindPicker } from "@/features/activity/components/form/PlaceKindPicker"
 import { addMinutesToTime, getDurationMinutes } from "@/features/activity/lib/time"
@@ -129,11 +126,6 @@ const DEMO_DAYS: DateCircleDay[] = [10, 11, 12, 13, 14, 15, 16, 17, 18].map((d, 
   hasItems: [0, 1, 2, 4].includes(i),
 }))
 
-const DEMO_TIMES: TimePill[] = [
-  { id: "t1", label: "06:00 – 07:00", description: "Meet at Soekarno-Hatta" },
-  { id: "t2", label: "10:00 – 15:55", description: "Flight SV 817" },
-  { id: "t3", label: "17:30", description: "Transfer to the hotel" },
-]
 
 const DEMO_BASE = { trip_id: "demo", notes: "", created_at: "", updated_at: "" }
 const DEMO_FLIGHT: Transportation = {
@@ -215,7 +207,6 @@ export function UiCatalog() {
   const [sheetOpen, setSheetOpen] = useState(false)
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [day, setDay] = useState("d1")
-  const [time, setTime] = useState("t1")
   const [view, setView] = useState<"list" | "map">("list")
   const [chip, setChip] = useState("All")
   const [placeKind, setPlaceKind] = useState<PlaceKind>("temple")
@@ -410,7 +401,6 @@ export function UiCatalog() {
       <Section title="Navigation and pickers">
         <div><TabPills aria-label="Trip sections (demo)" items={NAV} /></div>
         <DateCircles days={DEMO_DAYS} value={day} onChange={setDay} today="2027-01-12" aria-label="Trip day (demo)" />
-        <TimePills items={DEMO_TIMES} value={time} onChange={setTime} aria-label="Times on Day 1 (demo)" />
         <SegmentedControl
           surface="page"
           aria-label="View on the page (demo)"
@@ -456,12 +446,6 @@ export function UiCatalog() {
             <FactBox label="Nights" value="4" />
             <FactBox label="To Haram" value="± 250 m" />
           </Card>
-        </div>
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-          <StatTile label="Spent" icon={Wallet} value={<MoneyText amount={68340304} currency="IDR" />} hint="of Rp 65,000,000" tone="danger" />
-          <StatTile label="Days" icon={CalendarDays} value="10" hint="9 nights" />
-          <StatTile label="Transport" icon={Plane} value="5" />
-          <StatTile label="Activities" value="61" />
         </div>
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           <BoardingPass transportation={DEMO_FLIGHT} dayNumber={1} />

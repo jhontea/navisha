@@ -1,29 +1,9 @@
-import { forwardRef, type CSSProperties, type ReactNode } from "react"
+import type { ReactNode } from "react"
 
-import { cn } from "@/lib/utils"
-
-/**
- * One timeline row: time column, icon on a vertical rail, and the card.
- * The rail is drawn per row so rows can be reordered freely.
- */
-export const TimelineRow = forwardRef<
-  HTMLDivElement,
-  {
-    id?: string
-    time?: string | null
-    icon: ReactNode
-    children: ReactNode
-    className?: string
-    style?: CSSProperties
-  }
->(function TimelineRow({ id, time, icon, children, className, style }, ref) {
+/** One timeline row of a shared trip: time column, icon on a vertical rail, and the card. */
+export function TimelineRow({ time, icon, children }: { time?: string | null; icon: ReactNode; children: ReactNode }) {
   return (
-    <div
-      ref={ref}
-      id={id}
-      style={style}
-      className={cn("relative grid grid-cols-[2.75rem_minmax(0,1fr)] gap-x-1.5 sm:grid-cols-[3.5rem_2.75rem_minmax(0,1fr)] sm:gap-x-2", className)}
-    >
+    <div className="relative grid grid-cols-[2.75rem_minmax(0,1fr)] gap-x-1.5 sm:grid-cols-[3.5rem_2.75rem_minmax(0,1fr)] sm:gap-x-2">
       {/* Phones skip the time column: each card already shows its time. */}
       <div className="hidden items-start justify-end pt-2.5 sm:flex">
         {time && (
@@ -36,4 +16,4 @@ export const TimelineRow = forwardRef<
       <div className="min-w-0 pb-3">{children}</div>
     </div>
   )
-})
+}

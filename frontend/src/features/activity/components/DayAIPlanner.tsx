@@ -3,8 +3,10 @@
 import { SelectableRow } from "@/components/SelectableRow"
 import { Chip } from "@/components/Chip"
 import { useState } from "react"
-import { Loader2, MapPin, Sparkles, X } from "lucide-react"
+import { Loader2, Sparkles } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { Sticker } from "@/components/Sticker"
+import { panelActionsClass } from "@/components/ui/dialog"
 import { Textarea } from "@/components/ui/textarea"
 import { GeneratingIndicator } from "@/components/GeneratingIndicator"
 import { tripApi } from "@/features/trip/api"
@@ -15,6 +17,7 @@ import { isOfflineError } from "@/lib/api"
 import { toast } from "@/lib/toast"
 import { REVEAL_CLASS, revealDelay } from "@/lib/reveal"
 import { useCreateActivitiesBatch } from "../hooks/useActivities"
+import { activitySticker } from "../lib/activitySticker"
 import type { CreateActivityInput } from "../types"
 
 interface Props {
@@ -24,10 +27,8 @@ interface Props {
   dayNumber: number
   destination?: string
   existingCount: number
-  /** Start expanded (e.g. when shown inside a sheet). */
-  defaultOpen?: boolean
-  /** Called whenever the planner closes itself (cancel or after applying). */
-  onClose?: () => void
+  /** Cancelled, or the suggestions were added. */
+  onClose: () => void
 }
 
 const DAY_GENERATION_MESSAGES = [
@@ -63,22 +64,15 @@ export function DayAIPlanner({
   dayNumber,
   destination = "",
   existingCount,
-  defaultOpen = false,
   onClose,
 }: Props) {
   const createBatch = useCreateActivitiesBatch(dayId, tripId)
-  const [open, setOpenState] = useState(defaultOpen)
-  const setOpen = (next: boolean) => {
-    setOpenState(next)
-    if (!next) onClose?.()
-  }
   const [instruction, setInstruction] = useState("")
   const [selectedIntents, setSelectedIntents] = useState<Set<string>>(new Set())
   const [preview, setPreview] = useState<DayPreview | null>(null)
   const [selectedKeys, setSelectedKeys] = useState<Set<string>>(new Set())
   const [isGenerating, setIsGenerating] = useState(false)
   const [isApplying, setIsApplying] = useState(false)
-  const hasAnchors = existingCount > 0
   const selectedActivities = preview?.activities.filter((activity) =>
     selectedKeys.has(suggestionKey(activity)),
   ) ?? []
@@ -91,14 +85,6 @@ export function DayAIPlanner({
     MAX_DAY_INSTRUCTION_LENGTH - selectedIntentInstruction.length - (selectedIntentInstruction ? 1 : 0),
   )
   const hasPlanningInput = selectedIntents.size > 0 || instruction.trim().length > 0
-
-  const closePlanner = () => {
-    setPreview(null)
-    setSelectedKeys(new Set())
-    setSelectedIntents(new Set())
-    setInstruction("")
-    setOpen(false)
-  }
 
   const generate = async () => {
     if (!hasPlanningInput) return
@@ -169,7 +155,7 @@ export function DayAIPlanner({
           ? `${added} suggestions added. ${needsReview} location${needsReview === 1 ? "" : "s"} need review.`
           : `${added} AI suggestion${added === 1 ? "" : "s"} added to Day ${dayNumber}.`,
       )
-      closePlanner()
+      onClose()
     } finally {
       setIsApplying(false)
     }
@@ -205,36 +191,13 @@ export function DayAIPlanner({
     setInstruction((value) => value.slice(0, nextCustomLimit))
   }
 
-  if (!open) {
-    return (
-      <Button
-        type="button"
-        onClick={() => setOpen(true)}
-variant="outline" className="w-full justify-start border-primary/30 text-primary">
-        <Sparkles className="h-4 w-4 transition-transform duration-200 group-hover:rotate-12" aria-hidden="true" />
-        {hasAnchors ? "Build around existing activities" : "Plan this day with AI"}
-      </Button>
-    )
-  }
-
   return (
-    <section className="rounded-2xl border border-primary/20 bg-primary/5 p-4 sm:p-5" aria-label="AI day planner">
-      <div className="mb-4 flex items-start justify-between gap-3">
-        <div>
-          <div className="flex items-center gap-2 font-semibold text-foreground">
-            <Sparkles className="h-4 w-4 text-primary" aria-hidden="true" />
-            {hasAnchors ? "Build around your plan" : "Plan Day " + dayNumber}
-          </div>
-          <p className="mt-1 text-xs text-muted-foreground">
-            {hasAnchors
-              ? `Your ${existingCount} existing ${existingCount === 1 ? "activity stays" : "activities stay"} unchanged.`
-              : "AI will suggest a balanced day. Nothing is saved yet."}
-          </p>
-        </div>
-        <Button type="button" onClick={closePlanner} disabled={isGenerating || isApplying} aria-label="Close AI planner" variant="ghost" size="icon-sm" className="text-muted-foreground">
-          <X className="h-4 w-4" />
-        </Button>
-      </div>
+    <section className="flex flex-col gap-4" aria-label="AI day planner">
+      {existingCount > 0 && (
+        <p className="rounded-xl bg-primary-soft px-4 py-3 text-sm text-primary-soft-foreground">
+          Your {existingCount} existing {existingCount === 1 ? "activity stays" : "activities stay"} unchanged.
+        </p>
+      )}
 
       {!preview ? (
         isGenerating ? (
@@ -244,9 +207,9 @@ variant="outline" className="w-full justify-start border-primary/30 text-primary
             helperText="Existing activities will stay unchanged."
           />
         ) : (
-          <div className="space-y-3">
+          <div className="flex flex-col gap-4">
             <div className="space-y-2">
-              <p className="text-xs font-medium text-foreground">What should AI focus on?</p>
+              <p className="text-sm font-extrabold text-foreground">What should AI focus on?</p>
               <div className="flex flex-wrap gap-2" aria-label="AI planning preferences">
                 {DAY_INTENTS.map((intent) => {
                   const selected = selectedIntents.has(intent.id)
@@ -264,17 +227,16 @@ variant="outline" className="w-full justify-start border-primary/30 text-primary
               maxLength={customInstructionLimit}
               placeholder="Add details, e.g. prioritize the Shibuya area…"
               aria-label="Additional AI planning details"
-              className="bg-background"
               rows={2}
             />
-            <div className="flex items-center justify-between gap-3">
-              <span className="text-xs text-muted-foreground">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <span className="text-sm text-muted-foreground tabular-nums">
                 {hasPlanningInput
                   ? `${instruction.length}/${customInstructionLimit}`
                   : "Choose a focus or add your own instruction"}
               </span>
-              <Button type="button" size="sm" onClick={generate} disabled={!hasPlanningInput} className="rounded-full px-5">
-                <Sparkles className="h-4 w-4" />
+              <Button type="button" onClick={generate} disabled={!hasPlanningInput}>
+                <Sparkles aria-hidden="true" />
                 Generate plan
               </Button>
             </div>
@@ -284,11 +246,11 @@ variant="outline" className="w-full justify-start border-primary/30 text-primary
         <div className="space-y-4">
           <div className="flex items-center justify-between gap-3">
             {preview.theme ? (
-              <p className="text-sm font-medium text-foreground">{preview.theme}</p>
+              <p className="font-extrabold text-foreground">{preview.theme}</p>
             ) : (
               <span />
             )}
-            <Button variant="ghost" size="sm" onClick={toggleAllSuggestions} disabled={isApplying} className="shrink-0 text-primary">
+            <Button variant="ghost" onClick={toggleAllSuggestions} disabled={isApplying}>
               {allSelected ? "Clear all" : "Select all"}
             </Button>
           </div>
@@ -300,9 +262,9 @@ variant="outline" className="w-full justify-start border-primary/30 text-primary
                   onToggle={() => toggleSuggestion(activity)}
                   disabled={isApplying}
                 >
-                  <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+                  <Sticker name={activitySticker({ payload: activity })} className="md:size-8" />
                   <span className="min-w-0">
-                    <span className="block text-sm font-medium text-foreground">{activity.title}</span>
+                    <span className="block text-sm font-extrabold text-foreground">{activity.title}</span>
                     <span className="block text-xs text-muted-foreground">{activity.start_time}–{activity.end_time} · {activity.location_name}</span>
                     {activity.notes && <span className="mt-1 block text-xs text-muted-foreground">{activity.notes}</span>}
                   </span>
@@ -310,13 +272,15 @@ variant="outline" className="w-full justify-start border-primary/30 text-primary
               </li>
             ))}
           </ul>
-          <p className="text-xs text-muted-foreground">
+          <p className="text-sm text-muted-foreground">
             {selectedActivities.length} of {preview.activities.length} selected. Existing activities will not be changed.
           </p>
-          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-            <Button type="button" size="sm" variant="outline" onClick={closePlanner} disabled={isApplying}>Cancel</Button>
-            <Button type="button" size="sm" onClick={apply} disabled={isApplying || selectedActivities.length === 0} className="rounded-full px-5">
-              {isApplying && <Loader2 className="h-4 w-4 animate-spin" />}
+          <div className={panelActionsClass}>
+            <Button type="button" variant="soft" onClick={onClose} disabled={isApplying}>
+              Cancel
+            </Button>
+            <Button type="button" onClick={apply} disabled={isApplying || selectedActivities.length === 0}>
+              {isApplying && <Loader2 className="animate-spin" aria-hidden="true" />}
               {isApplying
                 ? "Adding…"
                 : selectedActivities.length === 0
