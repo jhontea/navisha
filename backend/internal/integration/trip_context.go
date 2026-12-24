@@ -54,9 +54,9 @@ func (p *TripContextProvider) GetTripContext(ctx context.Context, userID, tripID
 	totalDays := len(days)
 
 	out := &summary.TripContext{
-		TripID:        tripID,
 		Title:         t.Title,
 		Destination:   t.Description,
+		Notes:         t.Notes,
 		StartDate:     t.StartDate,
 		EndDate:       t.EndDate,
 		TotalDays:     totalDays,
@@ -76,6 +76,8 @@ func (p *TripContextProvider) GetTripContext(ctx context.Context, userID, tripID
 		dc := summary.DayContext{
 			DayNumber: d.DayNumber,
 			Date:      d.Date,
+			Title:     d.Title,
+			Notes:     d.Notes,
 		}
 		for _, a := range actsByDay[d.ID] {
 			ac := summary.ActivityContext{
@@ -114,6 +116,9 @@ func (p *TripContextProvider) GetTripContext(ctx context.Context, userID, tripID
 			LocationName: a.LocationName,
 			CheckIn:      a.CheckIn,
 			CheckOut:     a.CheckOut,
+			CheckInTime:  a.CheckInTime,
+			CheckOutTime: a.CheckOutTime,
+			Notes:        a.Notes,
 		})
 	}
 
@@ -125,26 +130,27 @@ func (p *TripContextProvider) GetTripContext(ctx context.Context, userID, tripID
 	for _, tr := range trans {
 		out.Transportations = append(out.Transportations, summary.TransportationContext{
 			Type:              string(tr.Type),
+			Label:             tr.Label,
+			Operator:          tr.Operator,
 			FromLocation:      tr.FromLocation,
 			ToLocation:        tr.ToLocation,
 			DepartureDatetime: tr.DepartureDatetime,
 			ArrivalDatetime:   tr.ArrivalDatetime,
+			Notes:             tr.Notes,
 		})
 	}
 
-	// Expense summary
-	exp, err := p.expenses.Summary(ctx, userID, tripID)
+	exps, err := p.expenses.List(ctx, userID, tripID)
 	if err != nil {
 		return nil, err
 	}
-	if exp != nil {
-		out.TotalSpent = exp.TotalBase
-		for _, ct := range exp.ByCategory {
-			out.ExpenseByCategory = append(out.ExpenseByCategory, summary.CategoryTotal{
-				Category: string(ct.Category),
-				Total:    ct.Total,
-			})
-		}
+	for _, e := range exps {
+		out.Expenses = append(out.Expenses, summary.ExpenseContext{
+			Title:  e.Title,
+			Amount: e.ConvertedAmount,
+			Date:   e.ExpenseDate,
+			Note:   e.Note,
+		})
 	}
 
 	return out, nil

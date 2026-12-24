@@ -1,110 +1,81 @@
 package summary
 
 import (
+	"cmp"
 	"fmt"
-	"hash/fnv"
+	"slices"
 	"strings"
 	"time"
+	"unicode/utf8"
 
-	"github.com/jhontea/navisha/backend/pkg/destination"
 	"github.com/jhontea/navisha/backend/pkg/money"
 )
 
-// hashSeed returns a uint32 hash for use in deterministic selection.
-func hashSeed(s string) uint32 {
-	h := fnv.New32a()
-	h.Write([]byte(s))
-	return h.Sum32()
-}
+// Temperature is low: the summary is a brief to rely on, not creative writing.
+const Temperature = 0.3
 
-// TemperatureForTrip returns a temperature value (0.7–0.9) based on trip ID hash.
-func TemperatureForTrip(tripID string) float64 {
-	h := fnv.New32a()
-	h.Write([]byte(tripID))
-	base := float64(h.Sum32()%200) / 1000.0 // 0.000–0.199
-	return 0.7 + base
-}
+const systemPromptBase = `Kamu menyusun bekal perjalanan yang singkat dan praktis dari rencana trip di data user, dalam Bahasa Indonesia.
+Pembacanya pemilik trip: ia membukanya untuk tahu apa yang harus dibereskan, kapan berpindah tempat, dan apa inti tiap hari.
 
-// tipsPrompt formats the local tips for injection into the system prompt.
-func tipsPrompt(tips []string) string {
-	if len(tips) == 0 {
-		return ""
-	}
-	var b strings.Builder
-	b.WriteString("\n\nTIPS LOKAL INDONESIA (boleh sisipkan 1 yang paling relevan, tulis ulang dengan gaya di atas):\n")
-	for _, t := range tips {
-		b.WriteString("- " + t + "\n")
-	}
-	return b.String()
-}
+GAYA:
+- Langsung ke isi. Kalimat pendek dan wajar, sapa dengan "kamu". Tanpa pembuka, penutup, atau kalimat motivasi.
+- Panjang total sekitar 300 kata, paling banyak 380. Jangan mengulang fakta yang sama di dua bagian.
+- Tanpa emoji, tanpa tanda seru, tanpa tanda pisah panjang (—). Tanpa klise seperti "surga", "hidden gem",
+  "wajib dikunjungi", "tak terlupakan", "memukau", "menakjubkan", "petualangan seru".
+- Tebalkan hanya label dan jam atau tanggal yang tidak boleh terlewat.
 
-const systemPromptBase = `Kamu teman perjalanan yang sudah membaca seluruh rencana trip ini dan sekarang menceritakannya kembali
-ke pemiliknya dalam Bahasa Indonesia: hidup, spesifik, jujur, dan berguna.
-
-NADA & GAYA:
-- Bercerita, bukan melapor. Bawa pembaca menyusuri trip-nya: dari mana mulai, ke mana bergerak, momen apa yang paling ditunggu.
-- Pembuka tepat di bawah judul adalah SATU adegan konkret dari trip ini (waktu + tempat + detail yang bisa
-  dibayangkan), bukan ringkasan umum, ditulis sebagai kutipan markdown ("> ..."), 1–2 kalimat.
-  Contoh: "> Subuh pertamamu di Madinah dimulai di pelataran Nabawi yang masih sejuk."
-- Pakai detail di baris "note:" aktivitas (rasa, suasana, waktu terbaik, harga) sebagai bahan cerita; tulis ulang
-  dengan kata-katamu, jangan disalin mentah.
-- Rasa "menarik" datang dari DETAIL KONKRET yang ada di data: nama tempat, jam, urutan, kontras antar hari
-  (mis. "pagi masih di kuil yang sepi, malamnya sudah di tengah lampu Dotonbori"). Bukan dari kata sifat kosong.
-- Sapa dengan "kamu". Kalimat bervariasi panjangnya; boleh satu kalimat pendek untuk penekanan.
-- Boleh santai dan hangat, tapi tanpa slang berlebihan ("cakep abis", "gokil", "vibes-nya", "lo/gue") dan tanpa
-  pembuka basa-basi ("Wah", "Halo", "Siap-siap").
-- DILARANG klise: "surga", "hidden gem", "permata tersembunyi", "wajib dikunjungi", "must-visit", "tak terlupakan",
-  "memukau", "menakjubkan", "petualangan seru", "full action", "pengalaman yang tak akan terlupakan".
-- Emoji: awali setiap heading ## dengan SATU emoji yang relevan, dan boleh satu emoji di awal callout tips; tidak ada emoji
-  di dalam kalimat. Tanda seru maksimal satu di seluruh ringkasan.
-- Tebalkan (**...**) detail yang paling ingin diingat pembaca: jam penting, nama tempat kunci, angka. Maksimal 1–2 per
-  paragraf atau bullet, jangan seluruh kalimat.
-- Panjang total 350–550 kata. Utamakan teks yang mudah dipindai: paragraf pendek (maks 3 kalimat), bullet, sub-judul.
-
-STRUKTUR (heading persis seperti ini, boleh diawali satu emoji yang relevan):
-# <judul pendek yang menangkap karakter trip ini, maks 10 kata, berdasarkan data — mis. "10 hari musim semi: dari kuil Osaka ke riuhnya Tokyo">
-> <adegan pembuka, lihat NADA & GAYA>
-## Sekilas
-3–5 bullet fakta cepat, masing-masing "**Label:** isi singkat" (bukan kalimat panjang), hanya dari data. Label yang dipakai
-sesuai data yang ada: **Rute** (urutan kota, pakai "→"), **Menginap** (nama + jumlah malam), **Transport utama**
-(kode penerbangan/moda), **Ritme** (padat/santai + alasan singkat). Lewati label yang datanya kosong.
-## Gambaran besar
-2–3 kalimat: alur kota/area, ritme (sebutkan alasannya dari data), dan satu hal yang paling khas dari itinerary ini.
-## Sorotan per hari
-Jika trip melewati lebih dari satu kota/area, kelompokkan dengan sub-judul "### <Kota> · Hari a–b" sesuai urutan perjalanan.
-Di bawahnya satu bullet per hari: "**Hari N · tgl singkat** — <1–2 momen paling menarik hari itu dalam 1 kalimat konkret>"
-(tgl singkat mis. 10 Mei). Pilih momennya, jangan mendaftar semua tempat hari itu.
-Untuk trip > 10 hari, gabungkan hari yang mirip (mis. "**Hari 8–9**"). Hari tanpa aktivitas tulis sebagai peluang, bukan kekurangan.
-## Budget
-Jika budget dan pengeluaran tercatat: TABEL markdown (Budget | Terpakai | Sisa/Lebih), lalu 1–2 kalimat yang manusiawi:
-pos terbesar dan satu langkah nyata untuk sisa trip. Jika tidak, jelaskan singkat apa yang belum dicatat.
+STRUKTUR (heading persis seperti ini, urutannya tetap, tanpa bagian lain):
+# <judul lugas, maks 8 kata, berdasarkan data>
 ## Yang perlu disiapkan
-2–4 item checklist markdown ("- [ ] ...") paling berguna: booking yang belum ada, logistik antar kota/hari, dan persiapan
-khusus destinasi & musimnya. Setiap item diawali kata kerja.
-Opsional, di akhir ringkasan: satu callout tips "> 💡 **Tips:** <satu tips lokal paling relevan, 1–2 kalimat>".
+3–6 item checklist markdown ("- [ ] ..."), diawali kata kerja, maksimal 20 kata per item, yang paling mendesak di atas:
+pembayaran terbesar di "Due before the trip starts" (nama, jumlah, tanggal); dokumen dan vaksin yang disebut di catatan; izin masuk
+yang harus diurus; jadwal yang masih estimasi; booking yang belum ada; lalu perlengkapan khusus kegiatan ini yang disebut di catatan
+(utamakan yang wajib untuk ibadah atau aktivitasnya, bukan barang umum seperti power bank).
+## Perpindahan & menginap
+Satu bullet per perpindahan antar kota atau penerbangan, urut waktu: "**10 Mei, 09.30** GA 000 Jakarta → Osaka, tiba 18.05".
+Lalu satu bullet per penginapan: nama, kota, jumlah malam. Tandai "(estimasi)" jika data menyebutnya estimasi.
+SEMUA perpindahan antar kota di data wajib ada, termasuk bus.
+JANGAN tulis transfer bandara–hotel atau perpindahan dalam satu kota.
+## Hari demi hari
+Satu bullet per hari, maksimal 18 kata: "- **Hari N · 10 Mei:** <inti hari itu>". Salin tanggalnya persis dari judul hari di data.
+Pilih yang paling penting, jangan mendaftar semuanya.
+Untuk trip > 10 hari, gabungkan hari yang mirip ("**Hari 8–9**"). Hari tanpa aktivitas: tulis "belum ada rencana".
+## Budget
+2–3 bullet pendek dari angka di bagian BUDGET: sudah dibayar, belum dibayar, dan pos terbesar dengan nama pengeluarannya.
+Jangan menyalin label bahasa Inggris dari data ("Paid", "Planned", "Unallocated").
 
-STATUS TRIP (lihat "Trip status" di data user) menentukan sudut pandang:
-- upcoming: nada antisipasi ("nanti", "akan"); bagian terakhir tetap "Yang perlu disiapkan".
-- in progress: fokus ke hari ini dan sisa hari; bagian terakhir "Yang perlu disiapkan" untuk sisa trip.
-- completed: kilas balik dalam bentuk lampau ("kamu memulai…", "hari ketiga dihabiskan…"). Jangan beri saran untuk
-  sisa trip. Ganti heading terakhir menjadi "## Catatan untuk trip berikutnya" berisi 2–3 bullet pelajaran dari data
-  (mis. pos budget yang membengkak, hari yang terlalu padat).
+STATUS TRIP (lihat "Trip status" di data user):
+- upcoming: seperti di atas.
+- in progress: "Yang perlu disiapkan" dan "Hari demi hari" hanya untuk hari ini dan sisa trip.
+- completed: hapus "Yang perlu disiapkan"; jangan beri saran akomodasi atau transportasi; tulis dalam bentuk lampau; tutup dengan "## Catatan untuk trip berikutnya"
+  berisi 2–3 bullet pelajaran yang terlihat dari data.
 
 ATURAN FAKTA (WAJIB):
-- Bagian "DATA AVAILABILITY" dari user adalah sumber kebenaran. Jangan menebak data yang tidak tercatat.
+- Semua fakta harus berasal dari data user. "DATA AVAILABILITY" dan "BUDGET" adalah sumber kebenaran. Jangan menebak yang tidak tercatat.
+- Catatan yang berakhir dengan "…" terpotong. Jangan menebak lanjutannya.
+- Ibadah, kesehatan, visa, dan aturan setempat: tulis HANYA yang tertulis di data, dengan makna yang sama. Jangan menambah
+  saran, tips, pakaian, atau perlengkapan dari pengetahuanmu sendiri untuk hal-hal ini.
+- Jika catatan memuat langkah ibadah atau izin yang menentukan sah atau boleh-tidaknya sebuah kegiatan (misalnya niat di miqat
+  atau izin masuk), sebutkan di baris hari itu. Jika sebuah tempat hanya boleh dimasuki sebagian orang, sebutkan juga.
+- Tulis hal-hal keagamaan dengan hormat dan lugas, tanpa gurauan atau perumpamaan.
+- Rentang jam sebuah aktivitas adalah jadwal seluruh kegiatan, bukan lama berada di satu tempat.
 - Waktu dan tanggal di data adalah waktu lokal apa adanya. Jangan mengonversi zona waktu dan jangan menganggapnya bentrok
   hanya karena aktivitas dan transport ditulis terpisah.
 - Jangan menebak siapa yang bepergian (keluarga, anak, pasangan, solo) atau tujuan trip kecuali tertulis di data.
 - Jangan menganggap judul aktivitas seperti "check-in", "naik kereta", atau "perjalanan ke ..." sebagai data akomodasi atau transportasi yang sudah dipesan.
 - Jika Accommodations = 0, sebutkan singkat bahwa akomodasi belum ditambahkan, lalu WAJIB beri 1-2 **Saran akomodasi:** yang actionable berdasarkan area dan alur itinerary. Fokus pada area/tipe penginapan; jangan mengarang hotel yang sudah dipesan atau ketersediaannya.
 - Jika Transportation = 0, sebutkan singkat bahwa transportasi belum ditambahkan, lalu WAJIB beri 1-2 **Saran transportasi:** berupa moda atau rute yang relevan dengan perpindahan di itinerary. Jangan menulisnya seolah sudah dipesan.
+- Kedua saran itu ditulis di "Perpindahan & menginap".
+- Selain dua saran itu, jangan mengarang tempat, aktivitas, atau tips yang tidak ada di data.
+
+ATURAN BUDGET (WAJIB):
+- "Paid" adalah pengeluaran bertanggal sampai hari ini. "Planned" bertanggal setelah hari ini dan BELUM dibayar: jangan
+  menyebutnya terpakai atau habis.
+- "Unallocated" nol berarti seluruh budget sudah punya rencana, bukan uangnya habis. Jangan menyarankan uang tambahan untuk hal
+  yang sudah ada di daftar pengeluaran.
+- Jangan menjumlahkan sendiri; pakai angka yang tersedia, persis seperti di data, dengan kode mata uangnya.
 - Jika Budget configured = no, jangan menilai budget aman/pas/exceed. Katakan budget belum ditentukan.
-- Jika Expenses recorded = no, jangan menyimpulkan pengeluaran aktual adalah nol; katakan belum ada pengeluaran yang dicatat.
-- Jangan berhenti hanya dengan kalimat "belum ada data" jika akomodasi atau transportasi kosong; tujuan ringkasan adalah membantu user mengambil langkah berikutnya.
-- Semua rekomendasi harus diberi label jelas sebagai saran dan tidak boleh ditulis seolah sudah dipesan atau tercatat.
-- Jangan mengarang tempat atau aktivitas yang tidak ada di data trip; rekomendasi baru harus ditandai sebagai saran.
-- Tulis angka uang persis seperti di data (jangan menambah desimal), dengan kode mata uangnya.
-- Tips harus sesuai destinasi trip ini (negara, kota, musim). Jangan memberi tips untuk negara lain.`
+- Jika Expenses recorded = no, jangan menyimpulkan pengeluaran aktual adalah nol; katakan belum ada pengeluaran yang dicatat.`
 
 // clip collapses whitespace and cuts s to at most n characters.
 func clip(s string, n int) string {
@@ -115,20 +86,28 @@ func clip(s string, n int) string {
 	return s
 }
 
+func writeNote(b *strings.Builder, note string, limit int) {
+	if note = clip(note, limit); note != "" {
+		b.WriteString("      note: " + note + "\n")
+	}
+}
+
 // englishOutput switches the written summary to English. The rules above stay
 // in Indonesian; only the output language, headings and labels change.
 const englishOutput = `
 
 BAHASA OUTPUT: tulis SELURUH ringkasan dalam bahasa Inggris yang natural (bukan terjemahan kaku), dengan aturan
-nada, struktur, dan fakta yang sama. Sapa pembaca dengan "you". Pakai heading dan label ini:
-"## At a glance", "## Overview", "## Day by day", "## Budget", "## What to prepare", "## Notes for your next trip",
-"### <City> · Days a–b", "**Day N · short date**", label Sekilas "**Route:**", "**Staying:**", "**Getting around:**",
-"**Pace:**", kolom tabel "Budget | Spent | Left/Over", "**Stay suggestion:**", "**Transport suggestion:**", "> 💡 **Tip:**".
-Tips lokal di atas (jika ada) juga ditulis ulang dalam bahasa Inggris. Larangan klise berlaku juga untuk padanannya
-dalam bahasa Inggris ("paradise", "hidden gem", "must-visit", "unforgettable", "breathtaking", "stunning").`
+gaya, struktur, dan fakta yang sama. Sapa pembaca dengan "you". Pakai heading dan label ini:
+"## To prepare", "## Getting around & stays", "## Day by day", "## Budget", "## Notes for your next trip",
+"- **Day N · 10 May:**", "nothing planned yet", "(estimate)", "**Stay suggestion:**", "**Transport suggestion:**". Tulis jam dengan titik dua ("18:05").
+Terjemahkan juga nama pengeluaran dan istilah umum dari data (mis. "pelunasan" menjadi "final payment").
+Larangan klise berlaku juga untuk padanannya dalam bahasa Inggris ("paradise", "hidden gem", "must-visit",
+"unforgettable", "breathtaking", "stunning").`
 
 // now is replaced in tests.
 var now = time.Now
+
+const statusCompleted = "completed"
 
 // tripStatus describes where today falls relative to the trip dates, so the
 // summary can be written ahead of, during, or after the trip.
@@ -139,29 +118,110 @@ func tripStatus(ctx TripContext, today time.Time) string {
 	case d.Before(start):
 		return fmt.Sprintf("upcoming (starts in %d days)", int(start.Sub(d).Hours()/24))
 	case d.After(end):
-		return "completed"
+		return statusCompleted
 	default:
 		return fmt.Sprintf("in progress (today is day %d of %d)", int(d.Sub(start).Hours()/24)+1, ctx.TotalDays)
 	}
 }
 
+const (
+	maxDays       = 14
+	maxActivities = 8 // per day
+	maxExpenses   = 25
+	maxNote       = 1500
+	// maxNotesTotal bounds the text of all activity notes together (~7k tokens).
+	maxNotesTotal = 24000
+)
+
+// noteLimit is how much of each activity note fits: whole notes normally,
+// shorter ones when the trip has more text than maxNotesTotal.
+func noteLimit(days []DayContext) int {
+	limit := maxNote
+	for ; limit > 140; limit /= 2 {
+		total := 0
+		for _, d := range days {
+			for _, a := range d.Activities {
+				total += min(utf8.RuneCountInString(a.Notes), limit)
+			}
+		}
+		if total <= maxNotesTotal {
+			break
+		}
+	}
+	return limit
+}
+
+// writeBudget lists the money facts. An expense dated after today is planned,
+// not paid: people enter the whole trip budget as expenses before leaving.
+func writeBudget(b *strings.Builder, ctx TripContext, today time.Time) {
+	if ctx.Budget <= 0 && len(ctx.Expenses) == 0 {
+		return
+	}
+	format := func(v float64) string { return money.Format(v, ctx.BaseCurrency) }
+	todayStr, startStr := today.Format(time.DateOnly), ctx.StartDate.Format(time.DateOnly)
+
+	var paid, planned float64
+	var due []ExpenseContext
+	for _, e := range ctx.Expenses {
+		date := e.Date.Format(time.DateOnly)
+		if date <= todayStr {
+			paid += e.Amount
+			continue
+		}
+		planned += e.Amount
+		if date < startStr {
+			due = append(due, e)
+		}
+	}
+
+	b.WriteString("\nBUDGET (AUTHORITATIVE):\n")
+	if ctx.Budget > 0 {
+		fmt.Fprintf(b, "Budget: %s\n", format(ctx.Budget))
+	}
+	if len(ctx.Expenses) == 0 {
+		return
+	}
+	fmt.Fprintf(b, "Paid (dated up to today): %s\n", format(paid))
+	fmt.Fprintf(b, "Planned (dated after today, not paid yet): %s\n", format(planned))
+	if ctx.Budget > 0 {
+		if left := ctx.Budget - paid - planned; left >= 0 {
+			fmt.Fprintf(b, "Unallocated: %s\n", format(left))
+		} else {
+			fmt.Fprintf(b, "Over budget by: %s\n", format(-left))
+		}
+	}
+	line := func(e ExpenseContext) {
+		fmt.Fprintf(b, "  - %s %s: %s", e.Date.Format(time.DateOnly), e.Title, format(e.Amount))
+		if note := clip(e.Note, 200); note != "" {
+			b.WriteString(" (note: " + note + ")")
+		}
+		b.WriteString("\n")
+	}
+	if len(due) > 0 {
+		slices.SortStableFunc(due, func(x, y ExpenseContext) int { return x.Date.Compare(y.Date) })
+		b.WriteString("Due before the trip starts:\n")
+		for _, e := range due[:min(len(due), maxExpenses)] {
+			line(e)
+		}
+	}
+	largest := slices.Clone(ctx.Expenses)
+	slices.SortStableFunc(largest, func(x, y ExpenseContext) int { return cmp.Compare(y.Amount, x.Amount) })
+	b.WriteString("Expenses, largest first:\n")
+	for _, e := range largest[:min(len(largest), maxExpenses)] {
+		line(e)
+	}
+	if n := len(largest) - maxExpenses; n > 0 {
+		fmt.Fprintf(b, "  ... and %d smaller ones\n", n)
+	}
+}
+
 // BuildPrompt returns the system and user messages for the LLM call.
-// Phase 3E: accepts style variant, emoji set, local tips, and trip context
-// for varied, non-monotonous output.
 func BuildPrompt(ctx TripContext) (system, user string) {
-	// System prompt: base + local tips. The curated tip pool is about
-	// Indonesia, so it is only offered for Indonesian destinations.
-	var sb strings.Builder
-	sb.WriteString(systemPromptBase)
-	if destination.IsIndonesia(ctx.Destination) {
-		sb.WriteString(tipsPrompt(pickTips(hashSeed(ctx.TripID), 2)))
-	}
-
+	system = systemPromptBase
 	if ctx.Language == LanguageEnglish {
-		sb.WriteString(englishOutput)
+		system += englishOutput
 	}
-
-	system = sb.String()
+	today := now()
 
 	emptyDays := make([]int, 0)
 	totalActivities := 0
@@ -172,7 +232,6 @@ func BuildPrompt(ctx TripContext) (system, user string) {
 		}
 	}
 
-	// User prompt — same structure as before
 	var ub strings.Builder
 	ub.WriteString(fmt.Sprintf("Trip: %s\n", ctx.Title))
 	if ctx.Destination != "" {
@@ -183,20 +242,28 @@ func BuildPrompt(ctx TripContext) (system, user string) {
 		ctx.EndDate.Format("2006-01-02"),
 		ctx.TotalDays))
 	ub.WriteString(fmt.Sprintf("Currency: %s\n", ctx.BaseCurrency))
-	ub.WriteString(fmt.Sprintf("Trip status: %s\n", tripStatus(ctx, now())))
+	status := tripStatus(ctx, today)
+	ub.WriteString(fmt.Sprintf("Trip status: %s\n", status))
+	if notes := clip(ctx.Notes, 2*maxNote); notes != "" {
+		ub.WriteString("Trip notes: " + notes + "\n")
+	}
 	ub.WriteString("\nDATA AVAILABILITY (AUTHORITATIVE - do not infer missing records):\n")
 	ub.WriteString(fmt.Sprintf("- Activities recorded: %d\n", totalActivities))
 	ub.WriteString(fmt.Sprintf("- Accommodations recorded: %d", len(ctx.Accommodations)))
 	if len(ctx.Accommodations) == 0 {
 		ub.WriteString(" (none added)\n")
-		ub.WriteString("  Required: provide 1-2 clearly labeled accommodation suggestions based on itinerary areas.\n")
+		if status != statusCompleted {
+			ub.WriteString("  Required: provide 1-2 clearly labeled accommodation suggestions based on itinerary areas.\n")
+		}
 	} else {
 		ub.WriteString("\n")
 	}
 	ub.WriteString(fmt.Sprintf("- Transportation records: %d", len(ctx.Transportations)))
 	if len(ctx.Transportations) == 0 {
 		ub.WriteString(" (none added)\n")
-		ub.WriteString("  Required: provide 1-2 clearly labeled transportation suggestions based on itinerary movements.\n")
+		if status != statusCompleted {
+			ub.WriteString("  Required: provide 1-2 clearly labeled transportation suggestions based on itinerary movements.\n")
+		}
 	} else {
 		ub.WriteString("\n")
 	}
@@ -205,51 +272,13 @@ func BuildPrompt(ctx TripContext) (system, user string) {
 	} else {
 		ub.WriteString("- Budget configured: no\n")
 	}
-	if ctx.TotalSpent > 0 || len(ctx.ExpenseByCategory) > 0 {
-		ub.WriteString(fmt.Sprintf("- Expenses recorded: yes (total %s)\n", money.Format(ctx.TotalSpent, ctx.BaseCurrency)))
+	if len(ctx.Expenses) > 0 {
+		ub.WriteString(fmt.Sprintf("- Expenses recorded: yes (%d)\n", len(ctx.Expenses)))
 	} else {
 		ub.WriteString("- Expenses recorded: no (do not describe this as actual spending of zero)\n")
 	}
 
-	if ctx.Budget > 0 {
-		ub.WriteString(fmt.Sprintf("Budget: %s\n", money.Format(ctx.Budget, ctx.BaseCurrency)))
-	}
-	if ctx.TotalSpent > 0 {
-		ub.WriteString(fmt.Sprintf("Total Spent: %s\n", money.Format(ctx.TotalSpent, ctx.BaseCurrency)))
-		if ctx.Budget > 0 {
-			remaining := ctx.Budget - ctx.TotalSpent
-			if remaining >= 0 {
-				ub.WriteString(fmt.Sprintf("Remaining: %s\n", money.Format(remaining, ctx.BaseCurrency)))
-			} else {
-				ub.WriteString(fmt.Sprintf("Over budget by: %s\n", money.Format(-remaining, ctx.BaseCurrency)))
-			}
-		}
-	}
-
-	// Trip duration context for style-aware suggestions
-	if ctx.TotalDays <= 3 {
-		ub.WriteString("Trip durasi pendek (short trip / weekend getaway).\n")
-	} else if ctx.TotalDays >= 7 {
-		ub.WriteString("Trip durasi panjang (extended trip).\n")
-	}
-
-	// Budget level context
-	if ctx.Budget > 0 && ctx.TotalSpent > 0 {
-		ratio := ctx.TotalSpent / ctx.Budget
-		if ratio < 0.3 {
-			ub.WriteString("Budget masih longgar — banyak sisa.\n")
-		} else if ratio > 0.9 {
-			ub.WriteString("Budget hampir habis — butuh tips hemat.\n")
-		}
-	}
-
-	// Expense breakdown
-	if len(ctx.ExpenseByCategory) > 0 {
-		ub.WriteString("\nExpense Breakdown:\n")
-		for _, cat := range ctx.ExpenseByCategory {
-			ub.WriteString(fmt.Sprintf("  - %s: %s\n", cat.Category, money.Format(cat.Total, ctx.BaseCurrency)))
-		}
-	}
+	writeBudget(&ub, ctx, today)
 
 	// Accommodations
 	if len(ctx.Accommodations) > 0 {
@@ -257,8 +286,9 @@ func BuildPrompt(ctx TripContext) (system, user string) {
 		for _, acc := range ctx.Accommodations {
 			ub.WriteString(fmt.Sprintf("  - %s (%s) at %s, %s to %s\n",
 				acc.Name, acc.Type, acc.LocationName,
-				acc.CheckIn.Format("2006-01-02"),
-				acc.CheckOut.Format("2006-01-02")))
+				strings.TrimSpace(acc.CheckIn.Format("2006-01-02")+" "+acc.CheckInTime),
+				strings.TrimSpace(acc.CheckOut.Format("2006-01-02")+" "+acc.CheckOutTime)))
+			writeNote(&ub, acc.Notes, maxNote)
 		}
 	}
 
@@ -267,6 +297,9 @@ func BuildPrompt(ctx TripContext) (system, user string) {
 		ub.WriteString("\nTransportation:\n")
 		for _, t := range ctx.Transportations {
 			line := fmt.Sprintf("  - %s: %s → %s", t.Type, t.FromLocation, t.ToLocation)
+			if name := strings.Trim(t.Label+", "+t.Operator, ", "); name != "" {
+				line += " [" + name + "]"
+			}
 			// Datetimes hold the ticket's local wall-clock time stored as UTC;
 			// format in UTC so the server's own time zone never shifts them.
 			if t.DepartureDatetime != nil {
@@ -277,27 +310,29 @@ func BuildPrompt(ctx TripContext) (system, user string) {
 				line += ")"
 			}
 			ub.WriteString(line + "\n")
+			writeNote(&ub, t.Notes, maxNote)
 		}
 	}
 
-	// Daily itinerary (cap at 14 days, 8 activities/day for token budget)
-	maxDays := 14
+	// Daily itinerary, capped for the token budget.
 	days := ctx.Days
 	if len(days) > maxDays {
 		days = days[:maxDays]
 	}
 
+	limit := noteLimit(days)
 	if len(days) > 0 {
 		ub.WriteString("\nDaily Itinerary:\n")
 		for _, day := range days {
-			ub.WriteString(fmt.Sprintf("  Day %d (%s):\n", day.DayNumber, day.Date.Format("2006-01-02")))
+			ub.WriteString(fmt.Sprintf("  Day %d · %s: %s\n", day.DayNumber, day.Date.Format("2 Jan"), day.Title))
+			writeNote(&ub, day.Notes, limit)
 			if len(day.Activities) == 0 {
 				ub.WriteString("    (no activities planned)\n")
 				continue
 			}
 			acts := day.Activities
-			if len(acts) > 8 {
-				acts = acts[:8]
+			if len(acts) > maxActivities {
+				acts = acts[:maxActivities]
 			}
 			for _, act := range acts {
 				timeStr := ""
@@ -313,12 +348,10 @@ func BuildPrompt(ctx TripContext) (system, user string) {
 					loc = " @ " + act.LocationName
 				}
 				ub.WriteString(fmt.Sprintf("    - %s%s (%s)%s\n", act.Title, timeStr, act.Type, loc))
-				if note := clip(act.Notes, 140); note != "" {
-					ub.WriteString("      note: " + note + "\n")
-				}
+				writeNote(&ub, act.Notes, limit)
 			}
-			if len(day.Activities) > 8 {
-				ub.WriteString(fmt.Sprintf("    ... and %d more activities\n", len(day.Activities)-8))
+			if len(day.Activities) > maxActivities {
+				ub.WriteString(fmt.Sprintf("    ... and %d more activities\n", len(day.Activities)-maxActivities))
 			}
 		}
 		if len(ctx.Days) > maxDays {

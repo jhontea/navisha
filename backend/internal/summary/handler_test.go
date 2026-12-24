@@ -67,7 +67,6 @@ type harness struct {
 func newHarness(t *testing.T) *harness {
 	t.Helper()
 	tc := newTripContext()
-	tc.TripID = "t1"
 	hs := &harness{
 		repo:     &fakeRepo{},
 		llm:      &fakeLLM{resp: "A lovely trip summary."},
@@ -353,7 +352,7 @@ func TestHandlerGenerate_Language(t *testing.T) {
 		if _, err := callWithBody(t, hs.h.Generate, "t1", `{"language":"en"}`); err != nil {
 			t.Fatal(err)
 		}
-		if !strings.Contains(hs.llm.lastSystem, "bahasa Inggris") || !strings.Contains(hs.llm.lastSystem, "## Overview") {
+		if !strings.Contains(hs.llm.lastSystem, "bahasa Inggris") || !strings.Contains(hs.llm.lastSystem, "## To prepare") {
 			t.Error("language en must add the English output instruction")
 		}
 	})

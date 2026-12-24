@@ -17,7 +17,7 @@
 - **Day-by-day itinerary** — Add activities (location pins, notes, to-dos) to each day
 - **Map visualization** — View all activity locations and daily routes with MapLibre or Google Maps
 - **AI trip generation** — Describe your destination and let AI build a complete itinerary with 6 travel styles (Backpacker, Cultural, Luxury, Nature, Foodie, Balanced)
-- **AI trip summary** — Get a rich markdown summary with budget breakdowns, local tips, and recommendations in 5 style variants
+- **AI trip summary** — Get a short brief: what to prepare, how you move between cities, each day in one line, and the budget
 
 ### Logistics
 - **Transportation** — Log flights, buses, trains, ferries, and rides

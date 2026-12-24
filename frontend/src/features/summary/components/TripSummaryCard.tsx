@@ -199,8 +199,8 @@ export function TripSummaryCard({ tripId }: { tripId: string }) {
         ) : (
           <>
             <p className="text-sm text-muted-foreground">
-              A short write-up of this trip: the highlights of each day, where you&apos;re staying, how you&apos;re
-              getting around, and how the budget looks.
+              A short brief for this trip: what to prepare, how you&apos;re getting around, where you&apos;re staying, each
+              day in one line, and how the budget looks.
             </p>
             {errors}
             {controls}

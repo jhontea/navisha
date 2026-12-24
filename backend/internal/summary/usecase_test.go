@@ -199,7 +199,7 @@ func TestGet_NoSummaryYet(t *testing.T) {
 func TestBuildPrompt_IncludesKeyFields(t *testing.T) {
 	ctx := newTripContext()
 	ctx.Budget = 1000
-	ctx.TotalSpent = 1200 // over budget
+	ctx.Expenses = []ExpenseContext{{Title: "Villa", Amount: 1200, Date: ctx.StartDate}} // over budget
 	ctx.Accommodations = []AccommodationContext{
 		{Name: "Hotel A", Type: "hotel", LocationName: "Kuta", CheckIn: ctx.StartDate, CheckOut: ctx.EndDate},
 	}
@@ -217,6 +217,7 @@ func TestBuildPrompt_IncludesKeyFields(t *testing.T) {
 
 func TestBuildPrompt_ExplicitlyMarksMissingOptionalData(t *testing.T) {
 	ctx := newTripContext()
+	setNow(t, ctx.StartDate)
 	system, user := BuildPrompt(*ctx)
 
 	for _, want := range []string{
@@ -235,7 +236,6 @@ func TestBuildPrompt_ExplicitlyMarksMissingOptionalData(t *testing.T) {
 		"WAJIB beri 1-2 **Saran akomodasi:**",
 		"Jika Transportation = 0",
 		"WAJIB beri 1-2 **Saran transportasi:**",
-		"Jangan berhenti hanya dengan kalimat",
 	} {
 		if !contains(system, want) {
 			t.Errorf("system prompt missing anti-hallucination rule %q", want)
