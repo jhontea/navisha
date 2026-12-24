@@ -95,7 +95,7 @@ Kartu **tidak** memakai border.
 
 ## 3. Tipografi
 
-Satu huruf: **Nunito** (`font-sans`; `font-display` sama). Dua bobot: `font-bold` (700) untuk teks, `font-extrabold` (900) untuk judul, tombol, dan label. `font-normal`–`font-semibold` jatuh ke 700. `h1`–`h3` otomatis 900.
+Satu huruf: **National Park** (`font-sans`; `font-display` sama). Dua bobot: `font-bold` (500) untuk teks, `font-extrabold` (700) untuk judul, tombol, dan label. `font-normal`–`font-semibold` jatuh ke 500. `h1`–`h3` otomatis 700.
 
 | Token | Ukuran | Pakai |
 |---|---|---|
@@ -167,7 +167,7 @@ Pakai komponen ini; jangan membuat versi sendiri di halaman. Semuanya ada di `/d
 | **IconButton** | Lingkaran 44px, `label` wajib. `cover` untuk di atas cover. |
 | **Card** | `rounded-xl`, `p-pad`, `shadow-card`, tanpa border. |
 | **Field** (Input, Textarea, Select, NativeSelect) | Tinggi 48px, `rounded-lg`, garis `--input`. Error: garis merah 2px dari `aria-invalid`. Jangan menulis kelas border/latar sendiri. Ikon + input: `fieldGroupClass` + `<Input variant="bare">`. Tombol yang berbentuk kolom: `fieldClass`. |
-| **FormField / FormFieldLabel** | Label 900. Wajib = `*`, tidak wajib = `Optional`. Error memakai ikon + teks. |
+| **FormField / FormFieldLabel** | Label 700. Wajib = `*`, tidak wajib = `Optional`. Error memakai ikon + teks. |
 | **TimeField** | Jam mulai dan selesai dalam satu kotak; `durations` untuk pintasan durasi, kosongkan untuk check-in/check-out. Label dalam: `Starts`/`Ends` atau `Check-in`/`Check-out`. |
 | **Chip** | Pilihan 44px. Terpilih = biru solid. |
 | **StatusChip** | Tag 12px yang tidak bisa ditekan. |
@@ -237,7 +237,7 @@ Aturan teknis:
 
 ## 8. Brand
 
-- Wordmark "Navisha" memakai Nunito 900, tracking −0.02em.
+- Wordmark "Navisha" memakai National Park 700, tracking −0.02em.
 - Logomark (`BrandMark`): huruf "n" yang juga pintu terbuka, dengan matahari pagi di ambangnya. Biru `#1957C7` (dark `#A9C8F2`), coral `#FF8974`. Ikon aplikasi: "n" putih di kotak biru (`app/icon.svg`, `app/apple-icon.png`, `public/icons/`). Jangan digambar ulang atau diwarnai ulang.
 
 ## 9. Aksesibilitas
@@ -260,7 +260,7 @@ Aturan teknis:
 
 ## 11. Implementasi (ringkas)
 
-1. `app/layout.tsx`: Nunito (variable) saja.
+1. `app/layout.tsx`: National Park (variable) saja.
 2. `globals.css`: token §2 di `:root` (light) dan `.dark`. **Tema bawaan: light**, tidak mengikuti pengaturan OS. Dark hanya aktif jika user memilihnya lewat toggle (Terang / Gelap). Pilihan disimpan di cookie agar SSR tidak berkedip.
 3. `tailwind.config.ts`: `primary-soft`, `on-cover`, `map-*`, radius §4.1, fontSize §3.
 4. `/dev/ui` menampilkan semua token dan komponen §5 di light dan dark.
