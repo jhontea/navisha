@@ -87,3 +87,21 @@ export function buildMapsPinUrl(lat: number, lng: number, name?: string): string
   }
   return `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`
 }
+
+/** Google Maps directions from where the user is to one place; null when there is nothing to search for. */
+export function buildMapsDirectionsToUrl({
+  lat,
+  lng,
+  name,
+  address,
+}: {
+  lat?: number | null
+  lng?: number | null
+  name?: string | null
+  address?: string | null
+}): string | null {
+  const destination = hasValidCoords(lat, lng)
+    ? `${lat},${lng}`
+    : [name?.trim(), address?.trim()].filter(Boolean).join(", ")
+  return destination ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(destination)}` : null
+}

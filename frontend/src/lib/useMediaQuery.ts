@@ -2,6 +2,9 @@
 
 import { useState, useSyncExternalStore } from "react"
 
+/** The `md` breakpoint (globals.css), for components that must not even mount below it. */
+export const MD_MEDIA_QUERY = "(min-width: 60rem)"
+
 /** Tailwind's `lg` breakpoint (default theme), for components that must not even mount below it. */
 export const LG_MEDIA_QUERY = "(min-width: 1024px)"
 

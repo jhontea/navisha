@@ -55,7 +55,7 @@ export function ResponsiveSheet({
         initialFocus={() => (window.matchMedia("(pointer: coarse)").matches ? popupRef.current : true)}
         className={className}
       >
-        <DialogHeader className="min-h-9 justify-center pr-12">
+        <DialogHeader className="min-h-9 justify-center">
           <DialogTitle>{shown.title}</DialogTitle>
           {shown.description && <DialogDescription>{shown.description}</DialogDescription>}
         </DialogHeader>
