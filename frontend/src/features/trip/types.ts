@@ -132,7 +132,13 @@ export interface GenerateTravelers {
   child_ages: number[]
 }
 
-export type TripNeed = "hotel_near_venue" | "kids_playground" | "food_near_venue" | "easy_parking"
+export type TripNeed =
+  | "halal_food"
+  | "prayer_times"
+  | "hotel_near_venue"
+  | "food_near_venue"
+  | "easy_parking"
+  | "kids_playground"
 
 export type TravelStyle =
   | "balanced"

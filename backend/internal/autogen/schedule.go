@@ -15,8 +15,8 @@ const eventCategory = "budaya"
 // after the timed ones (a half-filled or malformed time is dropped). When
 // the event falls on this day its anchor is placed first and wins every
 // clash; blocked holds the slots of the day's transport legs, which no
-// activity may overlap. Activities are capped at MaxActivitiesPerDay.
-func normalizeDaySchedule(acts []ActivityDraft, anchor *ActivityDraft, blocked [][2]int, noAirport bool) []ActivityDraft {
+// activity may overlap. Activities are capped at limit.
+func normalizeDaySchedule(acts []ActivityDraft, anchor *ActivityDraft, blocked [][2]int, noAirport bool, limit int) []ActivityDraft {
 	timed := make([]ActivityDraft, 0, len(acts)+1)
 	untimed := []ActivityDraft{}
 	occupied := [][2]int{}
@@ -59,9 +59,9 @@ func normalizeDaySchedule(acts []ActivityDraft, anchor *ActivityDraft, blocked [
 	sort.SliceStable(timed, func(i, j int) bool { return timed[i].StartTime < timed[j].StartTime })
 
 	out := append(timed, untimed...)
-	if len(out) > MaxActivitiesPerDay {
+	if len(out) > limit {
 		// Keep the anchor even when the model filled the day.
-		room := MaxActivitiesPerDay
+		room := limit
 		if anchor != nil {
 			room--
 		}

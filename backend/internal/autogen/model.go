@@ -31,6 +31,7 @@ var TransportModes = map[string]bool{"": true, "car": true, "train": true, "plan
 // free text (and prompt injection) out of the planning rules they map to.
 var TripNeeds = map[string]bool{
 	"hotel_near_venue": true, "kids_playground": true, "food_near_venue": true, "easy_parking": true,
+	"halal_food": true, "prayer_times": true,
 }
 
 // PlaceInput is a user-resolved place (autocomplete or Google Maps link).
@@ -155,6 +156,25 @@ func (in GenerateInput) hasNeed(need string) bool {
 		}
 	}
 	return false
+}
+
+// maxActivities is the day's cap: prayer breaks come on top of the usual
+// activities, or they would push out a meal or a sight.
+func (in GenerateInput) maxActivities() int {
+	if in.hasNeed("prayer_times") {
+		return MaxActivitiesPerDay + 2
+	}
+	return MaxActivitiesPerDay
+}
+
+// reasoningEffort is "low" for halal food and prayer times: with the default
+// ("") the model planned every meal and prayer in its thinking, and a 10-day
+// trip ran out of tokens after 5 minutes with no answer.
+func (in GenerateInput) reasoningEffort() string {
+	if in.hasNeed("halal_food") || in.hasNeed("prayer_times") {
+		return "low"
+	}
+	return ""
 }
 
 // avoidsAirports reports whether the trip is overland, so a draft must not

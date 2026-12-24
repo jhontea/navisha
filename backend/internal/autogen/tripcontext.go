@@ -5,6 +5,7 @@ import (
 	"math"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // transportLabels name the TransportModes in the prompt.
@@ -24,6 +25,34 @@ var needRules = map[string]string{
 	"kids_playground": `- Sertakan SATU playground/area bermain anak bernama (tipe "location") dalam radius ±5 km dari venue, di luar jam acara.`,
 	"food_near_venue": `- Pilih tempat makan dalam radius ±3 km dari venue; jangan ke pusat kota yang jauh hanya untuk makan.`,
 	"easy_parking":    `- Utamakan tempat dengan parkir mobil yang mudah, dan sebut info parkir di "notes".`,
+	"halal_food": `- MAKANAN HALAL: user hanya makan makanan halal. Ini mengalahkan semua aturan lain, termasuk gaya perjalanan.
+  - DILARANG menyarankan babi atau alkohol, termasuk kuah dan lemak babi, serta tempat yang dikenal karena itu
+    (mis. tonkatsu, ramen tonkotsu, samgyeopsal, bak kut teh, babi guling, izakaya, bar, tur bir atau sake).
+  - Makan siang dan makan malam tetap tempat makan bernama, bukan "note" yang menyuruh user mencari sendiri. Utamakan
+    yang KAMU YAKIN dikenal halal atau ramah Muslim di kota itu; bila tidak ada, pilih tempat seafood atau vegetarian.
+    Satu tempat makan (termasuk cabang lainnya) hanya boleh dipakai SEKALI dalam satu trip, dan masakannya berganti-ganti.
+  - JANGAN menulis suatu tempat bersertifikat atau dijamin halal. Satu "tips" WAJIB meminta user memastikan kehalalan langsung
+    ke tempat makannya. Di "notes" ulangi hanya untuk tempat yang meragukan. DILARANG membicarakan dirimu atau datamu
+    ("saya tidak punya data", "saya tidak bisa memastikan"): tulis ajakannya saja ("Tanyakan kehalalan kuahnya dulu").
+  - DAFTAR TEMPAT NYATA (bila ada) belum disaring dan TIDAK wajib dipakai untuk makan: lewati tempat yang jelas menyajikan
+    babi atau alkohol, dan utamakan tempat halal yang kamu kenal walau di luar daftar.
+  - Di daerah mayoritas Muslim cukup hindari babi dan alkohol, tidak perlu menyebut halal di setiap tempat.`,
+	"prayer_times": `- WAKTU SALAT: setiap hari WAJIB punya DUA jeda salat sebagai aktivitas tersendiri selama 20–30 menit, dengan nama salatnya di
+  "title": Zuhur (sekitar makan siang) dan Magrib (sekitar makan malam). Batas aktivitas per hari sudah dinaikkan untuk ini:
+  jangan mengurangi atau menggabungkan makan dan tempat wisata. Jeda salat tidak terkena aturan variasi harian. Lewati hanya
+  bila jatuh di tengah "transport_legs" atau sebelum user tiba.
+  - Perkirakan jam masuk salat di kota dan bulan tersebut (Magrib = matahari terbenam), lalu mulai jeda 15–30 menit SETELAHNYA,
+    jangan tepat di jam masuk: Zuhur masuk sekitar 12:20 berarti jeda dimulai 12:35 atau lebih. Tulis jam masuknya di "notes"
+    sebagai perkiraan ("sekitar"). Satu "tips" WAJIB meminta user mengecek jadwal salat di aplikasi.
+  - Pada tanggal yang disebut "Hari Jumat" di pesan user, jeda siang berjudul salat Jumat/Zuhur: 60 menit, dimulai tepat saat
+    Zuhur masuk, dan sebisa mungkin di masjid.
+  - Bila jam acara utama menutupi Magrib, jangan buat jedanya: sebut di "note" sebelum acara bahwa Magrib masuk saat acara
+    berlangsung dan minta user mencari ruang salat di sekitar venue.
+  - Tempat: masjid bernama yang KAMU YAKIN ada dan dekat dengan kegiatan sebelum atau sesudahnya (tipe "location").
+    Bila tidak yakin, pakai "note" yang meminta user mencari musala terdekat di aplikasi peta. JANGAN mengarang nama masjid
+    atau menyebut musala di suatu stasiun, mal, atau restoran bila tidak yakin. Jangan memutar jauh hanya demi masjid.
+  - Asar cukup disebut di "notes" kegiatan sore, dengan perkiraan jamnya.
+  - JANGAN menulis hukum atau tata cara salat (jamak, qasar, arah kiblat).`,
 }
 
 // hasTripContext reports whether any event-trip field was given.
@@ -135,6 +164,14 @@ func tripContextFacts(in GenerateInput) string {
 		}
 		b.WriteString(fmt.Sprintf("- Kebutuhan: %s\n", strings.Join(labels, ", ")))
 	}
+	if in.hasNeed("prayer_times") {
+		// Named here so the model does not have to work out weekdays.
+		for d := in.StartDate; !d.After(in.EndDate); d = d.AddDate(0, 0, 1) {
+			if d.Weekday() == time.Friday {
+				b.WriteString(fmt.Sprintf("- Hari Jumat: %s\n", d.Format("2006-01-02")))
+			}
+		}
+	}
 	b.WriteString(venuePlaceFacts(in.Nearby))
 	return b.String()
 }
@@ -142,6 +179,7 @@ func tripContextFacts(in GenerateInput) string {
 var needLabels = map[string]string{
 	"hotel_near_venue": "hotel dekat venue", "kids_playground": "playground anak",
 	"food_near_venue": "tempat makan dekat venue", "easy_parking": "parkir mudah",
+	"halal_food": "makanan halal", "prayer_times": "waktu salat",
 }
 
 func placeText(p PlaceInput) string {
