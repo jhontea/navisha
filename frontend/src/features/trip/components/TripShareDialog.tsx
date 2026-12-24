@@ -95,7 +95,7 @@ export function TripShareDialog({ tripId, open, onOpenChange }: Props) {
                 </Chip>
               ))}
             </div>
-            <p className="text-muted-foreground">Private notes, budget, expenses, booking references, and profile details are never included.</p>
+            <p className="text-muted-foreground">Notes in your itinerary are included. Place and booking notes, to-dos, budget, expenses, booking references, and profile details are not.</p>
           </div>
         )}
         {error && <p role="alert" className="text-destructive">{error}</p>}
