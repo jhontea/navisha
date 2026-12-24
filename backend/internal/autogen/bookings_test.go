@@ -194,3 +194,69 @@ func TestBuildPrompt_QueueGapAndHotelTimeRules(t *testing.T) {
 		}
 	}
 }
+
+// Legs the model invented for trips without an origin (seen in autogeneval).
+func TestValidateBookings_DropsGuessedHomeLegs(t *testing.T) {
+	const d1, d2, d3 = "2027-03-10", "2027-03-11", "2027-03-12"
+	umrah := []TransportLegDraft{
+		leg("flight", "Jakarta (Bandara Soekarno-Hatta)", "Bandara Madinah", d1, "00:30", d1, "06:00"),
+		leg("train", "Stasiun Haramain Madinah", "Stasiun Haramain Makkah", d2, "09:00", d2, "11:20"),
+		leg("car", "Makkah (hotel)", "Bandara King Abdulaziz, Jeddah", d3, "05:15", d3, "06:45"),
+		leg("flight", "Bandara King Abdulaziz, Jeddah", "Jakarta (Bandara Soekarno-Hatta)", d3, "09:00", d3, "22:30"),
+	}
+	for _, tt := range []struct {
+		name          string
+		dest, desc    string
+		origin        *PlaceInput
+		legs          []TransportLegDraft
+		want          int
+		wantTransport float64
+	}{
+		{"home flights and airport transfer go, the train stays", "Makkah & Madinah", "umroh keluarga", nil, umrah, 1, 450000},
+		{"kept with an origin", "Makkah & Madinah", "umroh keluarga", &PlaceInput{Label: "Jakarta"}, umrah, 4, 1800000},
+		{"kept when the user wrote the city", "Seoul", "kami terbang dari Jakarta", nil, []TransportLegDraft{
+			leg("flight", "Jakarta (CGK)", "Seoul (ICN)", d1, "07:50", d1, "16:40"),
+			leg("flight", "Seoul (ICN)", "Jakarta (CGK)", d3, "15:00", d3, "20:00"),
+		}, 2, 900000},
+		{"a flight between trip cities stays", "Bali & Lombok", "", nil, []TransportLegDraft{
+			leg("flight", "Lombok", "Bali", d3, "15:00", d3, "15:45"),
+		}, 1, 450000},
+		{"so does a day trip by train", "Yogyakarta", "", nil, []TransportLegDraft{
+			leg("train", "Stasiun Lempuyangan", "Stasiun Solo Balapan", d1, "08:00", d1, "09:10"),
+		}, 1, 450000},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			in := mkInput(d1, d3)
+			in.Destination, in.Description, in.Origin = tt.dest, tt.desc, tt.origin
+			d := &TripDraft{TransportLegs: tt.legs, BudgetBreakdown: BudgetBreakdown{
+				Transport: 450000 * float64(len(tt.legs)), Food: 100000,
+			}}
+			validateBookings(d, in)
+			if len(d.TransportLegs) != tt.want {
+				t.Fatalf("want %d legs, got %+v", tt.want, d.TransportLegs)
+			}
+			if d.BudgetBreakdown.Transport != tt.wantTransport || d.Budget != tt.wantTransport+100000 {
+				t.Errorf("transport %v, budget %v", d.BudgetBreakdown.Transport, d.Budget)
+			}
+		})
+	}
+}
+
+func TestValidateBookings_TicketedLegsSayTheyAreEstimates(t *testing.T) {
+	in := mkInput("2026-07-01", "2026-07-02")
+	in.Origin = &PlaceInput{Label: "Jakarta"}
+	legs := func() []TransportLegDraft {
+		return []TransportLegDraft{
+			leg("train", "Jakarta", "Bandung", "2026-07-01", "08:00", "2026-07-01", "11:00"),
+			leg("car", "Bandung", "Jakarta", "2026-07-02", "13:00", "2026-07-02", "17:00"),
+		}
+	}
+	for lang, want := range map[Language]string{"": "perkiraan", LanguageEnglish: "estimates"} {
+		in.Language = lang
+		d := &TripDraft{TransportLegs: legs()}
+		validateBookings(d, in)
+		if !strings.Contains(d.TransportLegs[0].Notes, want) || d.TransportLegs[1].Notes != "" {
+			t.Errorf("%q: notes = %q / %q", lang, d.TransportLegs[0].Notes, d.TransportLegs[1].Notes)
+		}
+	}
+}

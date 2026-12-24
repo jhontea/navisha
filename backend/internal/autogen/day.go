@@ -49,9 +49,11 @@ Writing rules (same voice as full-trip generation):
 - "city": the city/regency where the place is, with its province/region and country, in English, as
   "City, Province, Country" (e.g. "Lembang, West Java, Indonesia", "Ubud, Bali, Indonesia", "Medina, Saudi Arabia").
 - "notes": 2-3 sentences in two parts: (1) why it is worth it, ONE concrete detail people can see/taste/feel or the best
-  moment to be there, (2) ONE insider tip (price estimate in the trip currency, best time, what to order, queue, access).
-  Good: "Kuahnya bening tapi gurih kaldu sapi, dan antrean warga lokal sudah mengular sejak jam 6. Pesan yang campur
-  (sekitar Rp35.000) dan datang sebelum jam 8." Bad: "Tempat ikonik yang wajib dikunjungi."
+  moment to be there, (2) ONE insider tip (what to order, best time to come, queue, access, or a rough price).
+  Good: "Kuahnya bening tapi gurih kaldu sapi, pas untuk pagi Bandung yang dingin. Pesan yang campur (sekitar Rp35.000)
+  dan datang pagi sebelum ramai." Bad: "Tempat ikonik yang wajib dikunjungi."
+- You have no live data: write a price only as a rounded estimate ("sekitar"/"about" right before it), and never state
+  opening hours, closing days, or schedules as fact; if they matter, ask the user to check them.
 - No clichés ("surga", "hidden gem", "wajib dikunjungi", "tak terlupakan", "memukau"), no emoji.`, languageName(lang), dayLanguageNote(lang))
 	user := fmt.Sprintf(`Trip: %s
 Destination / area: %s

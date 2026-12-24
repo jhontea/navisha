@@ -13,7 +13,8 @@ const dateLayout = "2006-01-02"
 //
 // Rules: dates inside the trip, HH:MM times, arrival after departure,
 // check-out after check-in, no negative money, no airport legs on an
-// overland trip, and no leg that clashes with the event anchor.
+// overland trip, no guessed flights when the user gave no origin, and no leg
+// that clashes with the event anchor.
 func validateBookings(d *TripDraft, in GenerateInput) map[string][][2]int {
 	first := in.StartDate.Format(dateLayout)
 	last := in.EndDate.Format(dateLayout)
@@ -31,6 +32,7 @@ func validateBookings(d *TripDraft, in GenerateInput) map[string][][2]int {
 	}
 
 	keepDepartTime(d.TransportLegs, first, in.DepartTime)
+	visited := tripWords(d, in)
 
 	slots := map[string][][2]int{}
 	legs := make([]TransportLegDraft, 0, len(d.TransportLegs))
@@ -47,6 +49,10 @@ func validateBookings(d *TripDraft, in GenerateInput) map[string][][2]int {
 			continue
 		}
 		if !inTrip(leg.DepartureDate) || !inTrip(leg.ArrivalDate) {
+			continue
+		}
+		if in.Origin == nil && guessedHomeLeg(leg, first, last, visited) {
+			d.BudgetBreakdown.Transport -= max(0, leg.EstimatedCost)
 			continue
 		}
 		dep, depOK := dayMinutes(leg.DepartureTime)
@@ -72,6 +78,9 @@ func validateBookings(d *TripDraft, in GenerateInput) map[string][][2]int {
 		}
 		if leg.Label == "" {
 			leg.Label = leg.FromLocation + " → " + leg.ToLocation
+		}
+		if leg.Mode != "car" {
+			leg.Notes = strings.TrimSpace(leg.Notes + " " + ticketNote(in.Language))
 		}
 		for date, s := range legSlots {
 			slots[date] = append(slots[date], s)
@@ -123,6 +132,56 @@ func validateBookings(d *TripDraft, in GenerateInput) map[string][][2]int {
 		d.Budget = total
 	}
 	return slots
+}
+
+// ticketNote marks a ticketed leg as an estimate. It is saved with the
+// booking, where a made-up time would otherwise look like a real one.
+func ticketNote(lang Language) string {
+	if lang == LanguageEnglish {
+		return "Times and price are estimates; match them to your real ticket."
+	}
+	return "Jam dan harga ini perkiraan; cocokkan dengan tiketmu."
+}
+
+// guessedHomeLeg reports whether leg is a flight or airport transfer that
+// opens or closes the trip at a place the trip never visits, i.e. a home city
+// the model made up. Flights between two trip cities are kept.
+func guessedHomeLeg(leg TransportLegDraft, first, last string, visited map[string]bool) bool {
+	if leg.Mode != "flight" && !legMentionsAirport(leg) {
+		return false
+	}
+	unknown := func(place string) bool {
+		for _, w := range strings.Fields(placeKey(place)) {
+			if visited[w] {
+				return false
+			}
+		}
+		return true
+	}
+	return leg.DepartureDate == first && unknown(leg.FromLocation) ||
+		leg.ArrivalDate == last && unknown(leg.ToLocation)
+}
+
+// tripWords are the words of the places the user named and of the cities the
+// draft visits.
+func tripWords(d *TripDraft, in GenerateInput) map[string]bool {
+	places := []string{in.Destination, in.Description}
+	city := func(s string) string { name, _, _ := strings.Cut(s, ","); return name }
+	for _, day := range d.Days {
+		for _, a := range day.Activities {
+			if a.Type == "location" && !mentionsAirport(a) {
+				places = append(places, city(a.City))
+			}
+		}
+	}
+	for _, st := range d.Lodging {
+		places = append(places, city(st.City))
+	}
+	words := map[string]bool{}
+	for _, w := range strings.Fields(placeKey(strings.Join(places, " "))) {
+		words[w] = true
+	}
+	return words
 }
 
 // standardCheckOut is used when the model picks an early check-out (before

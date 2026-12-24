@@ -38,14 +38,19 @@ type evalCase struct {
 	Description string
 	Days        int
 	Style       string
+	Origin      string
+	Language    autogen.Language
 }
 
 var cases = []evalCase{
-	{"bandung", "Bandung", "kuliner, kopi, dan udara sejuk", 3, "foodie"},
-	{"bali", "Bali", "pantai, pura, dan sunset", 3, "balanced"},
-	{"tokyo", "Tokyo, Japan", "anime, kuil, dan kuliner", 4, "cultural"},
-	{"umrah", "Makkah & Madinah", "umroh keluarga dengan anak", 4, "family"},
-	{"seoul", "Seoul, South Korea", "belanja, kafe, dan jalan santai", 3, "relaxed"},
+	{Name: "bandung", Destination: "Bandung", Description: "kuliner, kopi, dan udara sejuk", Days: 3, Style: "foodie"},
+	{Name: "bali", Destination: "Bali", Description: "pantai, pura, dan sunset", Days: 3, Style: "balanced"},
+	{Name: "tokyo", Destination: "Tokyo, Japan", Description: "anime, kuil, dan kuliner", Days: 4, Style: "cultural"},
+	{Name: "umrah", Destination: "Makkah & Madinah", Description: "umroh keluarga dengan anak", Days: 4, Style: "family"},
+	{Name: "seoul", Destination: "Seoul, South Korea", Description: "belanja, kafe, dan jalan santai", Days: 3, Style: "relaxed"},
+	{Name: "umrah-origin", Destination: "Makkah", Description: "umrah berdua", Days: 5, Style: "balanced", Origin: "Surabaya"},
+	{Name: "umrah-makkah", Destination: "Makkah", Description: "umrah", Days: 3, Style: "relaxed"},
+	{Name: "osaka-en", Destination: "Osaka, Japan", Description: "street food and easy walks", Days: 3, Style: "balanced", Origin: "Jakarta", Language: autogen.LanguageEnglish},
 }
 
 // Same banned list as the prompt (autogen/prompt.go).
@@ -54,6 +59,19 @@ var cliches = []string{"surga", "hidden gem", "permata tersembunyi", "wajib diku
 
 // A location named like a category or area instead of one place.
 var genericName = regexp.MustCompile(`(?i)^(restoran|rumah makan|kafe|cafe|hotel|penginapan|taman|warung|toko|pasar|masjid)\b.*\b(di|area|dekat|sekitar|kawasan)\b|^(jalur|perjalanan|rute)\b`)
+
+// Facts the model has no data for: a price with no "about" word shortly
+// before it, and an opening hour or closing day stated as fact.
+var (
+	price       = regexp.MustCompile(`(?i)(\b(Rp|IDR|SAR|KRW|JPY|USD)\s?\d[\d.,]*|[¥₩$]\s?\d[\d.,]*|\d[\d.,]*\s?(SAR|KRW|JPY|yen|won|riyal|ribu|juta)\b)`)
+	aboutWord   = regexp.MustCompile(`(?i)(sekitar|kisaran|kira-kira|about|around|roughly|±|~)[^;!?]{0,30}$|[-–]$`)
+	openingHour = regexp.MustCompile(`(?i)\b(buka|tutup|last order|opens?|closes?|closed)\b[^.;]{0,25}(\d{1,2}[.:]\d{2}|\bjam \d|\b\d{1,2} ?(am|pm)\b|senin|selasa|rabu|kamis|jumat|sabtu|minggu|(mon|tues|wednes|thurs|fri|satur|sun)day)`)
+)
+
+// umrahSteps must appear in this order over the trip's activity titles; the
+// ihram step must also name the miqat (a hotel in Makkah is not one).
+var miqat = regexp.MustCompile(`(?i)miqat|hulaifah|bir ali`)
+var umrahSteps = []*regexp.Regexp{regexp.MustCompile(`(?i)ihram`), regexp.MustCompile(`(?i)tawaf`), regexp.MustCompile(`(?i)sa['’]?i\b`), regexp.MustCompile(`(?i)tahal+ul`)}
 
 var sentenceEnd = regexp.MustCompile(`[.!?]+(\s|$)`)
 
@@ -72,11 +90,16 @@ type result struct {
 	Cliches     []string           `json:"cliches,omitempty"`
 	AvgWords    float64            `json:"avg_note_words"`
 	TwoPart     float64            `json:"two_sentence_share"`
+	Legs        int                `json:"legs"`
+	Prices      int                `json:"prices"`
+	BarePrices  []string           `json:"bare_prices,omitempty"`
+	Hours       []string           `json:"hours,omitempty"`
+	UmrahSteps  int                `json:"umrah_steps"`
 	Draft       *autogen.TripDraft `json:"draft,omitempty"`
 }
 
 func main() {
-	only := flag.String("cases", "", "comma-separated case names (default: all: bandung,bali,tokyo,umrah,seoul)")
+	only := flag.String("cases", "", "comma-separated case names (default: all)")
 	parallel := flag.Int("parallel", 2, "cases generated at the same time")
 	show := flag.Int("show", 2, "sample place notes to print per case")
 	out := flag.String("out", "", "write full results (with drafts) as JSON to this file")
@@ -156,11 +179,15 @@ func run(usecase *autogen.Usecase, locations *location.Handler, c evalCase, reus
 	if reusing && reuse == nil {
 		err = fmt.Errorf("no saved draft for this case")
 	} else if !reusing {
-		draft, err = usecase.GenerateDraft(context.Background(), "eval", autogen.GenerateInput{
+		in := autogen.GenerateInput{
 			Destination: c.Destination, Description: c.Description,
 			StartDate: start, EndDate: start.AddDate(0, 0, c.Days-1),
-			BaseCurrency: "IDR", TravelStyle: c.Style,
-		})
+			BaseCurrency: "IDR", TravelStyle: c.Style, Language: c.Language,
+		}
+		if c.Origin != "" {
+			in.Origin = &autogen.PlaceInput{Label: c.Origin}
+		}
+		draft, err = usecase.GenerateDraft(context.Background(), "eval", in)
 	}
 	r.Seconds = time.Since(began).Seconds()
 	if err != nil {
@@ -169,6 +196,7 @@ func run(usecase *autogen.Usecase, locations *location.Handler, c evalCase, reus
 	}
 	r.Draft = draft
 	r.Days = len(draft.Days)
+	checkTrust(&r, draft)
 
 	type place struct{ name, alt, city string }
 	var places []place
@@ -246,22 +274,53 @@ func run(usecase *autogen.Usecase, locations *location.Handler, c evalCase, reus
 	return r
 }
 
+// checkTrust counts what a traveller would wrongly rely on.
+func checkTrust(r *result, draft *autogen.TripDraft) {
+	r.Legs = len(draft.TransportLegs)
+	texts := append([]string{draft.Summary}, draft.Tips...)
+	for _, l := range draft.TransportLegs {
+		texts = append(texts, l.Notes)
+	}
+	for _, s := range draft.Lodging {
+		texts = append(texts, s.Notes)
+	}
+	for _, d := range draft.Days {
+		for _, a := range d.Activities {
+			texts = append(texts, a.Title+". "+a.Notes)
+			if r.UmrahSteps < len(umrahSteps) && umrahSteps[r.UmrahSteps].MatchString(a.Title) &&
+				(r.UmrahSteps > 0 || miqat.MatchString(a.Title+a.Notes)) {
+				r.UmrahSteps++
+			}
+		}
+	}
+	for _, t := range texts {
+		for _, m := range price.FindAllStringIndex(t, -1) {
+			r.Prices++
+			if !aboutWord.MatchString(t[:m[0]]) {
+				r.BarePrices = append(r.BarePrices, t[m[0]:m[1]])
+			}
+		}
+		r.Hours = append(r.Hours, openingHour.FindAllString(t, -1)...)
+	}
+}
+
 func report(results []result, show int) {
 	w := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', tabwriter.AlignRight)
-	fmt.Fprintln(w, "case\tsecs\tdays\tplaces\tpinned\tname match\tgeneric\tcliches\tnote words\t2+ sentences\t")
+	fmt.Fprintln(w, "case\tsecs\tdays\tplaces\tpinned\tname match\tgeneric\tcliches\tnote words\t2+ sentences\tlegs\tprices\tbare\thours\tumrah steps\t")
 	var totalPlaces, totalPinned, totalNamed int
 	for _, r := range results {
 		if r.Error != "" {
-			fmt.Fprintf(w, "%s\t%.0f\tERROR: %s\t\t\t\t\t\t\t\t\n", r.Case, r.Seconds, r.Error)
+			fmt.Fprintf(w, "%s\t%.0f\tERROR: %s\t\t\t\t\t\t\t\t\t\t\t\t\t\n", r.Case, r.Seconds, r.Error)
 			continue
 		}
 		totalPlaces += r.Places
 		totalPinned += r.Pinned
 		totalNamed += r.NameMatched
-		fmt.Fprintf(w, "%s\t%.0f\t%d\t%d\t%s\t%s\t%d\t%d\t%.0f\t%.0f%%\t\n", r.Case, r.Seconds, r.Days, r.Places,
-			pct(r.Pinned, r.Places), pct(r.NameMatched, r.Places), len(r.Generic), len(r.Cliches), r.AvgWords, r.TwoPart*100)
+		fmt.Fprintf(w, "%s\t%.0f\t%d\t%d\t%s\t%s\t%d\t%d\t%.0f\t%.0f%%\t%d\t%d\t%d\t%d\t%d\t\n", r.Case, r.Seconds, r.Days, r.Places,
+			pct(r.Pinned, r.Places), pct(r.NameMatched, r.Places), len(r.Generic), len(r.Cliches), r.AvgWords, r.TwoPart*100,
+			r.Legs, r.Prices, len(r.BarePrices), len(r.Hours), r.UmrahSteps)
 	}
-	fmt.Fprintf(w, "TOTAL\t\t\t%d\t%s\t%s\t\t\t\t\t\n", totalPlaces, pct(totalPinned, totalPlaces), pct(totalNamed, totalPlaces))
+	fmt.Fprintf(w, "TOTAL\t\t\t%d\t%s\t%s\t\t\t\t\t\t\t\t\t\t\n", totalPlaces, pct(totalPinned, totalPlaces), pct(totalNamed, totalPlaces))
 	_ = w.Flush()
 
 	for _, r := range results {
@@ -279,6 +338,9 @@ func report(results []result, show int) {
 		}
 		if len(r.Cliches) > 0 {
 			fmt.Printf("   cliches: %s\n", strings.Join(r.Cliches, ", "))
+		}
+		if len(r.BarePrices)+len(r.Hours) > 0 {
+			fmt.Printf("   stated as fact: %s\n", strings.Join(append(r.BarePrices, r.Hours...), "; "))
 		}
 		n := 0
 		for _, d := range r.Draft.Days {
