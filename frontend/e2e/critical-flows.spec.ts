@@ -36,7 +36,7 @@ test.describe("critical flows", () => {
     await expect(page).toHaveURL(/\/trips\/[0-9a-f-]{36}$/)
     // TripHeader renders one h1 for phones and one for desktop; check the shown one.
     await expect(page.locator("h1:visible", { hasText: "E2E weekend in Kyoto" })).toBeVisible()
-    await expect(page.getByRole("button", { name: /Day 1/ }).first()).toBeVisible()
+    await expect(page.getByRole("radio", { name: /^Day 1,/ })).toBeVisible()
   })
 
   test("add an activity to a day", async ({ page }) => {

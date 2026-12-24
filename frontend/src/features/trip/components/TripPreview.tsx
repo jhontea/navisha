@@ -24,16 +24,16 @@ export function TripPreview({
   return (
     <section
       aria-label="Trip preview"
-      className="relative isolate flex min-h-28 items-start justify-between gap-3 overflow-hidden rounded-3xl p-pad text-on-cover md:min-h-75 md:flex-col"
+      className="relative flex min-h-28 items-start justify-between gap-3 overflow-hidden rounded-3xl p-pad text-on-cover md:min-h-75 md:flex-col"
     >
       <TripCover
         trip={{ cover_image_url: "", description: destination }}
         priority
         sizes="(min-width: 60rem) 560px, 100vw"
-        className="absolute inset-0 -z-10 h-full w-full"
+        className="absolute inset-0 h-full w-full"
       />
-      <div className="absolute inset-0 -z-10 bg-linear-to-b from-shade/80 via-shade/55 via-35% to-shade/0 to-70%" aria-hidden="true" />
-      <div className="min-w-0">
+      <div className="absolute inset-0 bg-linear-to-b from-shade/80 to-shade/55 md:via-shade/55 md:to-shade/10" aria-hidden="true" />
+      <div className="relative min-w-0">
         <p className="hidden text-sm text-on-cover-muted md:block">Trip preview</p>
         <h2 className="line-clamp-3 font-display text-xl font-extrabold wrap-anywhere md:text-2xl">
           {title.trim() || destination.split(",")[0].trim() || "New trip"}
@@ -52,7 +52,7 @@ export function TripPreview({
         start={startDate}
         end={endDate}
         max={5}
-        className="shrink-0 *:bg-cover-button *:text-cover-button-foreground max-md:*:nth-[n+4]:hidden"
+        className="relative shrink-0 *:bg-cover-button *:text-cover-button-foreground max-md:*:nth-[n+4]:hidden"
       />
     </section>
   )

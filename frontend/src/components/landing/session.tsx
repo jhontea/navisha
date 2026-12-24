@@ -12,6 +12,8 @@ import { API_BASE } from "@/lib/api"
 export async function fetchHasSession(signal?: AbortSignal): Promise<boolean> {
   try {
     const res = await fetch(`${API_BASE}/auth/me`, { credentials: "include", cache: "no-store", signal })
+    // An unread body keeps the request open.
+    void res.body?.cancel()
     return res.ok
   } catch {
     return false
