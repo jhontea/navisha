@@ -15,6 +15,9 @@ export interface DateCircleDay {
   hasItems?: boolean
 }
 
+/** Put first in `days` for a choice of every day at once. */
+export const ALL_DAYS: DateCircleDay = { id: "all", date: "" }
+
 function parts(date: string) {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(date)
   if (!m) return null
@@ -35,6 +38,7 @@ export function DateCircles({
   value,
   onChange,
   today,
+  floating = false,
   className,
   "aria-label": ariaLabel = "Day",
 }: {
@@ -43,6 +47,8 @@ export function DateCircles({
   onChange: (id: string) => void
   /** "YYYY-MM-DD": that day reads "Today" instead of its weekday. */
   today?: string
+  /** Over a map: narrower pills, each with its own shadow. */
+  floating?: boolean
   className?: string
   "aria-label"?: string
 }) {
@@ -98,6 +104,8 @@ export function DateCircles({
         const p = parts(day.date)
         const selected = index === selectedIndex
         const isToday = day.date === today
+        const all = day.id === ALL_DAYS.id
+        const number = days[0].id === ALL_DAYS.id ? index : index + 1
         return (
           <button
             key={day.id}
@@ -107,17 +115,21 @@ export function DateCircles({
             type="button"
             role="radio"
             aria-checked={selected}
-            aria-label={p ? `Day ${index + 1}, ${isToday ? "today, " : ""}${p.weekday} ${p.d} ${p.month}${day.hasItems ? ", has plans" : ""}` : `Day ${index + 1}`}
+            aria-label={
+              all ? "All days" : p ? `Day ${number}, ${isToday ? "today, " : ""}${p.weekday} ${p.d} ${p.month}${day.hasItems ? ", has plans" : ""}` : `Day ${number}`
+            }
             tabIndex={selected ? 0 : -1}
             className={cn(
-              "flex min-h-14 flex-[1_0_3.5rem] flex-col items-center justify-center rounded-xl py-1 text-xs transition-colors",
+              "flex min-h-14 flex-col items-center justify-center rounded-xl py-1 text-xs transition-colors",
+              floating ? "flex-[1_0_2.75rem] md:flex-[1_0_3.5rem]" : "flex-[1_0_3.5rem]",
+              floating && !selected && "shadow-card",
               selected
                 ? "bg-primary text-primary-foreground shadow-active"
                 : "bg-card text-muted-foreground hover:bg-primary-soft",
             )}
           >
-            <span>{isToday ? "Today" : (p?.short ?? "")}</span>
-            <span className="text-xl font-extrabold tabular-nums">{p?.d ?? index + 1}</span>
+            <span>{all ? "All" : isToday ? "Today" : (p?.short ?? "")}</span>
+            <span className={cn("font-extrabold tabular-nums", all ? "text-base" : "text-xl")}>{all ? "days" : (p?.d ?? number)}</span>
           </button>
         )
       })}

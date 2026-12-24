@@ -2,10 +2,10 @@ import type { StickerName } from "@/components/Sticker"
 import { parsePlace } from "@/features/transportation/lib/place"
 import { transportTypeLabel } from "@/features/transportation/lib/transportType"
 import { buildMapsDirectionsToUrl } from "@/features/trip/lib/mapsUrl"
-import type { LocationPayload, TodoPayload } from "../types"
+import type { Activity, LocationPayload, TodoPayload } from "../types"
 import { activitySticker } from "./activitySticker"
 import { addressAfterName } from "./place"
-import { dateMatches, extractTime, stayShownTime, type TimelineEntry } from "./timeline"
+import { dateMatches, extractTime, stayShownTime, type TimelineEntry, type TimelineStay, type TimelineTransport } from "./timeline"
 import { shortDuration } from "./travel"
 
 /** What one timeline entry shows in a row, on the itinerary and on the Trips page. */
@@ -27,7 +27,14 @@ export interface DayRowData {
 const join = (parts: (string | null | undefined | false)[]) => parts.filter(Boolean).join(" · ")
 const hhmm = (value?: string | null) => value?.slice(0, 5) || null
 
-export function dayRow(entry: TimelineEntry): DayRowData {
+/** The fields a row needs. Full API records have them, and so do the trimmed ones of a shared trip. */
+export type DayRowEntry = TimelineEntry<
+  Pick<Activity, "id" | "title" | "start_time" | "end_time"> & { type: string; payload: object | null },
+  TimelineTransport,
+  TimelineStay & { lat?: number | null; lng?: number | null }
+>
+
+export function dayRow(entry: DayRowEntry): DayRowData {
   if (entry.kind === "transport") {
     const t = entry.data
     const from = parsePlace(t.from_location)
