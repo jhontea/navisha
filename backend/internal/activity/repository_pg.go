@@ -134,6 +134,13 @@ func (r *postgresRepository) LockDayTx(ctx context.Context, tx pgx.Tx, dayID str
 	if _, err := tx.Exec(ctx, `SELECT 1 FROM days WHERE id = $1 FOR UPDATE`, dayID); err != nil {
 		return fmt.Errorf("activity.LockDayTx: %w", err)
 	}
+	// Also hold the day's activity rows before any write: a write's trigger locks
+	// the trips row, and a single-row save waiting on that lock while holding a
+	// row this tx renumbers later is a deadlock. A separate statement, so it sees
+	// rows the previous day-lock holder committed.
+	if _, err := tx.Exec(ctx, `SELECT 1 FROM activities WHERE day_id = $1 FOR UPDATE`, dayID); err != nil {
+		return fmt.Errorf("activity.LockDayTx activities: %w", err)
+	}
 	return nil
 }
 
