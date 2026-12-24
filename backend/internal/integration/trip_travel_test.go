@@ -131,6 +131,22 @@ func TestTravelEstimatesWhenRouterFails(t *testing.T) {
 	}
 }
 
+type slowRouter struct{}
+
+func (slowRouter) Route(context.Context, location.Point, location.Point, string) (float64, float64, error) {
+	return 118 * 60, 14896, nil
+}
+
+// A pin on a mountain made a 15 km drive take 2 hours: too slow to be true, so it is estimated.
+func TestTravelEstimatesImplausiblySlowDrive(t *testing.T) {
+	h := NewTripTravelHandler(nil, nil, nil, nil, slowRouter{}, nil)
+	uhud, quba := location.Point{Lat: 24.5227, Lng: 39.6183}, location.Point{Lat: 24.4394, Lng: 39.6175}
+	legs := legsOf(t, h, []activity.Activity{place("a", uhud, "08:00", "09:15"), place("b", quba, "09:30", "")}, nil, nil)
+	if len(legs) != 1 || legs[0].Source != "estimate" || legs[0].Minutes < 25 || legs[0].Minutes > 30 {
+		t.Fatalf("legs = %+v", legs)
+	}
+}
+
 func TestTravelCapsRouteCallsAndCaches(t *testing.T) {
 	mr := miniredis.RunT(t)
 	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})

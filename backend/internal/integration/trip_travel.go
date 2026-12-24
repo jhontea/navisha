@@ -33,6 +33,9 @@ const (
 	// driveTrafficFactor stretches Geoapify's traffic-free drive time to a
 	// busy city's.
 	driveTrafficFactor = 1.5
+	// A traffic-free drive slower than this is a routing glitch (e.g. a pin on a
+	// mountain, reached over a track), so the leg is estimated instead.
+	minDriveKmh = 10
 	// Estimates: straight line × roadFactor at a door-to-door speed (the
 	// drive speed already includes city traffic).
 	roadFactor = 1.25
@@ -381,7 +384,7 @@ func (h *TripTravelHandler) time(ctx context.Context, legs []*pendingLeg) {
 	}
 
 	for _, l := range legs {
-		if r := routes[travelCacheKey(l)]; r != nil && !r.NoRoute {
+		if r := routes[travelCacheKey(l)]; r != nil && !r.NoRoute && !implausibleDrive(l, r) {
 			minutes := r.Seconds / 60
 			if l.Mode == "drive" {
 				minutes *= driveTrafficFactor
@@ -400,6 +403,12 @@ func (h *TripTravelHandler) time(ctx context.Context, legs []*pendingLeg) {
 			l.Tight = &tight
 		}
 	}
+}
+
+// implausibleDrive reports a drive far slower than any road. The straight line is
+// the least it can cover, whatever distance the provider gives.
+func implausibleDrive(l *pendingLeg, r *routeResult) bool {
+	return l.Mode == "drive" && max(l.km, r.Meters/1000) < minDriveKmh*r.Seconds/3600
 }
 
 // travelCacheKey keys a route by mode and direction, at ~11 m precision.
