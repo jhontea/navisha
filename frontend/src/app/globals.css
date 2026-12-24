@@ -204,11 +204,10 @@
     --cover-button-foreground: 218.4 77.6% 31.6%; /* #123f8f */
     --cover-fallback: linear-gradient(hsl(var(--shade)), #123f8f);
 
-    /* ── Map palette (MapLibre style, V4) ── */
-    --map-land: 218 66.7% 97.6%;
-    --map-water: 214 88.9% 92.9%;
-    --map-park: 135 42.1% 92.5%;
-    --map-road: 0 0% 100%;
+    /* ── Maps: the land around and behind a map, and the route drawn on it ── */
+    --map-land: #f6f5f5; /* the land of today's Google style; #e0ebfd with the V3 map ID */
+    --map-route: #3a78d0;
+    --map-hole: #fff;
 
     /* Three elevation levels: card, active (main button, chosen day), floating (menu, dialog, toast). */
     --shadow-card: 0 6px 24px #2545720f;
@@ -280,10 +279,9 @@
     --cat-shopping: 188.4 69% 53.1%; /* #35c3da */
     --cat-other: 215.3 9.2% 63.7%; /* #9aa1ab */
 
-    --map-land: 220 41.8% 15.5%;
-    --map-water: 215 54.8% 22.5%;
-    --map-park: 153 34.2% 15.5%;
-    --map-road: 220 36.8% 22.4%;
+    --map-land: #1c2a40; /* #22375c with the V3 map ID */
+    --map-route: #86b1f5;
+    --map-hole: #3b5684;
 
     --shadow-card: 0 6px 24px #0003;
     --shadow-active: 0 5px 12px #0004;

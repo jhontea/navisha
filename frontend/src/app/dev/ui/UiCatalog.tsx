@@ -42,6 +42,8 @@ import { TimeField } from "@/components/forms/TimeField"
 import { Chip } from "@/components/Chip"
 import { ConfirmDialog } from "@/components/ConfirmDialog"
 import { DateCircles, type DateCircleDay } from "@/components/DateCircles"
+import { MapMarker } from "@/features/map/components/MapMarker"
+import type { MapMarkerData, MarkerLevel } from "@/features/map/lib/markers"
 import { EmptyState } from "@/components/EmptyState"
 import { FactBox } from "@/components/FactBox"
 import { FloatingNav } from "@/components/FloatingNav"
@@ -67,6 +69,15 @@ import type { PlaceKind } from "@/features/location/placeKind"
 import { BoardingPass } from "@/features/transportation/components/BoardingPass"
 import type { Transportation } from "@/features/transportation/types"
 import { toast } from "@/lib/toast"
+
+const marker = { ids: [], lat: 0, lng: 0, stay: false, number: null, selected: false }
+const MARKERS: (MapMarkerData & { level: MarkerLevel })[] = [
+  { ...marker, id: "selected", sticker: "temple", number: 1, label: "10:00", ariaLabel: "Selected place", selected: true, level: "full" },
+  { ...marker, id: "place", sticker: "food", number: 2, label: "12:30", ariaLabel: "Place", level: "full" },
+  { ...marker, id: "stay", sticker: "hotel", label: "Stay", ariaLabel: "Stay", stay: true, level: "full" },
+  { ...marker, id: "label", sticker: "tower", label: "Tokyo Skytree", ariaLabel: "Place without its sticker", level: "label" },
+  { ...marker, id: "dot", sticker: "tower", number: 3, label: "15:00", ariaLabel: "Place as a dot", level: "dot" },
+]
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -400,6 +411,11 @@ export function UiCatalog() {
       <Section title="Navigation and pickers">
         <div><TabPills aria-label="Trip sections (demo)" items={NAV} /></div>
         <DateCircles days={DEMO_DAYS} value={day} onChange={setDay} today="2027-01-12" aria-label="Trip day (demo)" />
+        <div className="flex flex-wrap items-end gap-6 rounded-xl bg-map-land p-pad">
+          {MARKERS.map(({ level, ...marker }) => (
+            <MapMarker key={marker.id} marker={marker} level={level} large={false} />
+          ))}
+        </div>
         <SegmentedControl
           surface="page"
           aria-label="View on the page (demo)"

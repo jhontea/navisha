@@ -21,6 +21,11 @@ const config: Config = {
           shopping: "hsl(var(--cat-shopping))",
           other: "hsl(var(--cat-other))",
         },
+        map: {
+          land: "var(--map-land)",
+          route: "var(--map-route)",
+          hole: "var(--map-hole)",
+        },
         background: "hsl(var(--background))",
         foreground: "hsl(var(--foreground))",
         card: {

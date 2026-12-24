@@ -10,10 +10,10 @@ import { Button, buttonVariants } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { Progress } from "@/components/ui/progress"
 import { useAccommodations } from "@/features/accommodation/hooks/useAccommodations"
-import { EntryArt } from "@/features/activity/components/timeline/EntryArt"
+import { DirectionsButton, PlanRow } from "@/features/activity/components/PlanRow"
 import { useDayTimeline } from "@/features/activity/hooks/useDayTimeline"
-import { dayProgress, dayRow, type DayRowData } from "@/features/activity/lib/dayRow"
-import { interleaveTimeline, type TimelineEntry } from "@/features/activity/lib/timeline"
+import { dayProgress, dayRow } from "@/features/activity/lib/dayRow"
+import { interleaveTimeline } from "@/features/activity/lib/timeline"
 import { useNow } from "@/lib/useNow"
 import { TRIP_COVER_SHARE } from "../lib/cover"
 import { featuredStay, formatTripRange, tripTimingLabel } from "../lib/home"
@@ -106,21 +106,6 @@ function OpenTripButton({ trip, variant, children }: { trip: Trip; variant: "def
   )
 }
 
-function DirectionsButton({ url, name }: { url: string; name: string }) {
-  return (
-    <a
-      href={url}
-      target="_blank"
-      rel="noopener noreferrer"
-      aria-label={`Directions to ${name}`}
-      title="Directions"
-      className={buttonVariants({ variant: "soft", size: "icon" })}
-    >
-      <Navigation className="fill-current" aria-hidden="true" />
-    </a>
-  )
-}
-
 function TripDay({ trip, overview, day }: { trip: Trip; overview: TripOverviewResponse; day: Day }) {
   const timeline = useDayTimeline(trip.id, day.id, day.date)
   const { data: stays } = useAccommodations(trip.id)
@@ -198,7 +183,7 @@ function TripDay({ trip, overview, day }: { trip: Trip; overview: TripOverviewRe
               <span className="shrink-0 text-xs text-muted-foreground md:text-sm">{shortDate}</span>
             </div>
             {rest.slice(0, MAX_ROWS).map((item) => (
-              <CardRow key={item.row.key} {...item} />
+              <PlanRow key={item.row.key} {...item} />
             ))}
             {rest.length === 0 && (
               <p className="py-2 text-sm text-muted-foreground">{items.length === 0 ? "Nothing planned for this day." : "Nothing else planned."}</p>
@@ -254,26 +239,6 @@ function TripDay({ trip, overview, day }: { trip: Trip; overview: TripOverviewRe
         <BudgetCard overview={overview} />
       </div>
     </div>
-  )
-}
-
-/** A later plan of the day. On phones the time goes under the name, before the address. */
-function CardRow({ entry, row }: { entry: TimelineEntry; row: DayRowData }) {
-  return (
-    <article className="grid grid-cols-[2rem_minmax(0,1fr)_auto] items-center gap-x-2 py-2 md:grid-cols-[3rem_2.5rem_minmax(0,1fr)_auto] md:gap-x-4 md:py-3">
-      <p className="hidden font-extrabold text-foreground tabular-nums md:block">{row.start}</p>
-      <EntryArt entry={entry} row={row} />
-      <div className="wrap-anywhere">
-        <h3 className="text-sm font-extrabold text-foreground md:text-base">{row.title}</h3>
-        {(row.start || row.meta) && (
-          <p className="line-clamp-2 text-xs text-muted-foreground md:text-sm">
-            {row.start && <span className="mr-2 font-extrabold text-primary tabular-nums md:hidden">{row.start} </span>}
-            {row.meta}
-          </p>
-        )}
-      </div>
-      {row.directionsUrl && <DirectionsButton url={row.directionsUrl} name={row.title} />}
-    </article>
   )
 }
 

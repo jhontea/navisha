@@ -2,9 +2,13 @@
 
 import { useEffect, useState } from "react"
 import Link from "next/link"
-import { Link2 } from "lucide-react"
 
+import { BrandLogo } from "@/components/BrandLogo"
+import { EmptyState } from "@/components/EmptyState"
+import { Sticker } from "@/components/Sticker"
 import { buttonVariants } from "@/components/ui/button"
+import { Card } from "@/components/ui/card"
+import { Skeleton } from "@/components/ui/skeleton"
 import { sharedTripUrl } from "../../lib/sharedTrip"
 import type { PublicItinerary } from "../../types"
 import { SharedTripView } from "./SharedTripView"
@@ -37,37 +41,59 @@ export function SharedTripPage({ token, initial }: { token: string; initial?: Sh
       .catch(() => setStatus("missing"))
   }, [token, initial])
 
-  if (status === "loading") {
-    return (
-      <main className="mx-auto max-w-max-width px-margin-mobile pt-16 md:px-margin-desktop" aria-label="Loading trip" aria-busy="true">
-        <div className="h-56 animate-pulse rounded-xl bg-skeleton" />
-        <div className="mt-6 space-y-3">
-          {[1, 2].map((i) => (
-            <div key={i} className="h-40 animate-pulse rounded-xl bg-skeleton" />
-          ))}
-        </div>
-      </main>
-    )
-  }
-
-  if (status !== "ready" || !trip) {
-    return (
-      <main className="flex min-h-screen items-center justify-center px-6">
-        <div className="max-w-sm text-center">
-          <span className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-muted">
-            <Link2 className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
-          </span>
-          <h1 className="text-xl font-display font-extrabold text-foreground">
-            {status === "expired" ? "This link has expired" : "This trip isn't available"}
-          </h1>
-          <p className="mt-2 text-sm text-muted-foreground">Ask the trip owner to send you a new share link.</p>
-          <Link href="/" className={buttonVariants({ variant: "outline", className: "mt-5" })}>
-            Go to Navisha
+  const ready = status === "ready" && trip
+  return (
+    <div className="mx-auto min-h-screen max-w-max-width px-edge">
+      <div className="flex min-h-17 items-center justify-between gap-3 md:min-h-19">
+        <Link href="/" className="flex min-h-11 items-center rounded-full" aria-label="Navisha home">
+          <BrandLogo />
+        </Link>
+        {ready && (
+          <Link href="/" className={buttonVariants({ variant: "white" })}>
+            Plan your own trip
           </Link>
-        </div>
+        )}
+      </div>
+      <main className="pb-8" aria-busy={status === "loading"}>
+        {ready ? (
+          <SharedTripView trip={trip} />
+        ) : status === "loading" ? (
+          <SharedTripSkeleton />
+        ) : (
+          <Card className="mx-auto mt-8 max-w-140">
+            <EmptyState
+              titleAs="h1"
+              illustration={status === "expired" ? <Sticker name="ticket" className="size-16 md:size-16" /> : undefined}
+              title={status === "expired" ? "This link has expired" : "This trip isn’t available"}
+              description="Ask the trip owner to send you a new share link."
+              action={
+                <Link href="/" className={buttonVariants()}>
+                  Go to Navisha
+                </Link>
+              }
+            />
+          </Card>
+        )}
       </main>
-    )
-  }
+    </div>
+  )
+}
 
-  return <SharedTripView trip={trip} />
+function SharedTripSkeleton() {
+  return (
+    <div role="status" className="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.12fr)] md:gap-6">
+      <span className="sr-only">Loading trip…</span>
+      <div className="flex flex-col gap-4">
+        <Skeleton className="h-50 rounded-3xl md:h-65" />
+        <Skeleton className="h-14 rounded-xl" />
+        <Card className="flex flex-col gap-4">
+          <Skeleton className="h-10 w-3/5" />
+          {[1, 2, 3].map((row) => (
+            <Skeleton key={row} className="h-14 rounded-xl" />
+          ))}
+        </Card>
+      </div>
+      <Skeleton className="hidden min-h-140 rounded-xl md:block" />
+    </div>
+  )
 }

@@ -29,8 +29,9 @@ const TABS: Tab[] = [
  * Trip section tabs (docs/DESIGN.md §4.3). From md up: TabPills on the trip
  * cover, sticky under the top bar. On phones: the floating nav,
  * which replaces the global one inside a trip (one navigation at a time).
+ * `slim`: in the row of the slim header, left of its two buttons.
  */
-export function TripTabBar({ tripId }: { tripId: string }) {
+export function TripTabBar({ tripId, slim }: { tripId: string; slim: boolean }) {
   const pathname = usePathname()
   const queryClient = useQueryClient()
   const sentinelRef = useRef<HTMLDivElement>(null)
@@ -97,7 +98,11 @@ export function TripTabBar({ tripId }: { tripId: string }) {
       {/* Once stuck, a page-coloured band hides the content scrolling under the pills. */}
       <div
         className={cn(
-          "sticky top-16 z-30 -mt-19 mb-6 hidden justify-center px-edge [view-transition-name:trip-tabs] md:flex",
+          "sticky top-16 z-30 hidden [view-transition-name:trip-tabs] md:flex",
+          // The header's title and buttons stay clickable around the pills.
+          slim
+            ? "pointer-events-none mx-auto -mt-16 mb-3 w-full max-w-max-width justify-end pr-[calc(var(--space-edge)+7.25rem)] *:pointer-events-auto"
+            : "-mt-19 mb-6 justify-center px-edge",
           stuck && "before:absolute before:inset-x-0 before:top-0 before:-bottom-2 before:bg-background/90 before:backdrop-blur-sm",
         )}
       >

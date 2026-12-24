@@ -1,8 +1,5 @@
 import { distanceKm } from "@/features/trip/lib/venueRadius"
 
-/** Deepest zoom a fit may reach, so a few close points don't fill the screen with one street. */
-export const MAX_FIT_ZOOM = 15
-
 /** Places chained together by hops under this distance form one group (Osaka-Tokyo is ~400 km). */
 const GROUP_LINK_KM = 500
 /** The groups left out may hold at most this share of the points; more means the trip is just spread out. */
