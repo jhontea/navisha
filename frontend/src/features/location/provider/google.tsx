@@ -5,6 +5,7 @@ import { APIProvider, useMapsLibrary } from "@vis.gl/react-google-maps"
 
 import { Input } from "@/components/ui/input"
 import { useLatestRef } from "@/lib/useLatestRef"
+import { googlePlaceKind } from "../placeKind"
 import { pickForDetails, type PlaceCandidate } from "../placeMatching"
 import type { DestinationSearchProps, LocationProvider, PlaceQuery, PlaceSearchProps } from "./types"
 
@@ -132,7 +133,8 @@ function PlaceAutocompleteInput({
     if (!places || failed || !inputRef.current) return
     const releaseEscape = keepEscapeInOpenList(inputRef.current)
     const ac = new places.Autocomplete(inputRef.current, {
-      fields: ["place_id", "name", "formatted_address", "geometry"],
+      // Basic fields only: contact or atmosphere fields bill higher SKUs.
+      fields: ["place_id", "name", "formatted_address", "geometry", "types"],
     })
     const listener = ac.addListener("place_changed", () => {
       const p = ac.getPlace()
@@ -143,6 +145,7 @@ function PlaceAutocompleteInput({
         lat: p.geometry.location.lat(),
         lng: p.geometry.location.lng(),
         google_place_id: p.place_id ?? "",
+        place_kind: googlePlaceKind(p.types, p.name),
       })
     })
     const cancelReplay = replayTypedText(inputRef.current, typedRef)
@@ -360,6 +363,7 @@ function getPlaceDetails(
           lng: location.lng(),
           externalId: place.place_id ?? placeId,
           types: place.types,
+          placeKind: googlePlaceKind(place.types, place.name),
         })
       },
     )

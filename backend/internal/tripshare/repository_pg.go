@@ -180,13 +180,13 @@ func (r *postgresRepository) loadPublicAccommodations(ctx context.Context, tripI
 }
 
 // sanitizePublicPayload keeps only what a shared trip shows: a place's name,
-// address, pin, link and photos (not its private notes), and a note's text.
+// address, pin, kind, link and photos (not its private notes), and a note's text.
 func sanitizePublicPayload(kind string, raw []byte) json.RawMessage {
 	var src map[string]any
 	if json.Unmarshal(raw, &src) != nil {
 		return json.RawMessage(`{}`)
 	}
-	keys := []string{"location_name", "address", "lat", "lng", "external_url", "image_urls"}
+	keys := []string{"location_name", "address", "lat", "lng", "external_url", "image_urls", "place_kind"}
 	if kind == "note" {
 		keys = []string{"content"}
 	}

@@ -86,7 +86,7 @@ func DayJSONSchema() any {
 		"location_name": map[string]any{"type": "string", "description": "Nama tempat untuk ditampilkan, tanpa kota"},
 		"place_query":   map[string]any{"type": "string", "description": placeQueryDescription},
 		"city":          map[string]any{"type": "string", "description": cityDescription},
-		"category":      map[string]any{"type": "string"},
+		"category":      map[string]any{"type": "string", "enum": categories},
 		"notes":         map[string]any{"type": "string"},
 	}
 	return map[string]any{

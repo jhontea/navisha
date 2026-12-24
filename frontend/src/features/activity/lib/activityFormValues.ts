@@ -1,5 +1,6 @@
 import { z } from "zod"
 
+import { PLACE_KINDS, type PlaceKind } from "@/features/location/placeKind"
 import type { Activity, LocationPayload, NotePayload, TodoPayload } from "../types"
 import { normalizeExternalUrl } from "./externalUrl"
 import { getDurationMinutes } from "./time"
@@ -38,6 +39,8 @@ export const activityFormSchema = z
     // until the user picks a place from search.
     location_verification: z.enum(["verified", "needs_review"]).optional(),
     location_confidence: z.number().nullable().optional(),
+    // From the picked place or the user; only picking another place replaces it.
+    place_kind: z.enum(PLACE_KINDS).optional(),
     location_notes: z.string().optional(),
     external_url: z
       .string()
@@ -112,6 +115,7 @@ export function activityFormDefaults(initial?: Activity): ActivityFormValues {
         google_place_id: p.google_place_id ?? "",
         location_verification: p.location_verification,
         location_confidence: p.location_confidence ?? null,
+        place_kind: p.place_kind,
         location_notes: p.notes ?? "",
         external_url: p.external_url ?? "",
       }
@@ -121,6 +125,16 @@ export function activityFormDefaults(initial?: Activity): ActivityFormValues {
     case "todo":
       return { ...base, todo_items: (initial.payload as TodoPayload).items ?? [] }
   }
+}
+
+/** The kind after picking a place: picking the same place again keeps one chosen by hand. */
+export function pickedPlaceKind(
+  current: PlaceKind | undefined,
+  currentPlaceId: string | undefined,
+  picked: { google_place_id: string; place_kind: PlaceKind },
+): PlaceKind {
+  const samePlace = Boolean(picked.google_place_id) && picked.google_place_id === currentPlaceId
+  return samePlace && current ? current : picked.place_kind
 }
 
 /** The API payload for the form's activity type. */
@@ -143,6 +157,7 @@ export function activityPayload(v: ActivityFormValues) {
         location_verification: isVerified ? ("verified" as const) : ("needs_review" as const),
         location_confidence: isVerified ? 100 : stillApproximate && lat !== null ? (v.location_confidence ?? null) : null,
         external_url: normalizeExternalUrl(v.external_url ?? "") ?? "",
+        place_kind: v.place_kind,
         image_urls: [],
       }
     }

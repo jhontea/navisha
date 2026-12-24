@@ -291,7 +291,9 @@ type ActivityDraft struct {
 	LocationVerification string   `json:"location_verification,omitempty"`
 	LocationConfidence   *float64 `json:"location_confidence,omitempty"`
 	Category             string   `json:"category"` // kuliner | wisata alam | budaya | belanja | transportasi | akomodasi
-	Notes                string   `json:"notes"`
+	// PlaceKind is set by the client once it has looked the place up.
+	PlaceKind string `json:"place_kind,omitempty"`
+	Notes     string `json:"notes"`
 }
 
 // llmResponse is the raw envelope the model is instructed to return. The guard

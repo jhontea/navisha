@@ -182,7 +182,7 @@ Pakai komponen ini; jangan membuat versi sendiri di halaman. Semuanya ada di `/d
 | **PageHeader** | Judul dua nada, keterangan, tombol kembali. |
 | **EmptyState** | Stiker (`illustration`) atau ikon, judul, satu kalimat, satu tombol utama. |
 | **Skeleton / Progress / SelectableRow / FactBox / StatTile** | Lihat `/dev/ui`. |
-| **Sticker** | 13 gambar: `beach cafe flight food gift hotel park pin shopping temple ticket tower train`. 32px di HP, 40px di desktop; `size="lg"` 48/64px. Hiasan (`aria-hidden`) kecuali diberi `alt`. **Jangan digambar ulang atau diwarnai ulang.** |
+| **Sticker** | 14 gambar: `beach cafe flight food gift hotel mosque park pin shopping temple ticket tower train`. 32px di HP, 40px di desktop; `size="lg"` 48/64px. Hiasan (`aria-hidden`) kecuali diberi `alt`. **Jangan digambar ulang atau diwarnai ulang.** Stiker kegiatan: `activitySticker(activity)` dari `features/activity/lib/activitySticker.ts` (tanpa jenis = `pin`). |
 | **TripCover** | Gambar cover (§7), `rounded-3xl`. Tanpa cover: `--cover-fallback`. |
 | **BoardingPass** | Kode asal/tujuan besar, garis putus-putus, lekukan kiri/kanan. **Tanpa durasi**: waktu disimpan sebagai jam lokal tanpa zona. Kode bandara dari teks lokasi, mis. "(CGK)". |
 | **BudgetMeter** | Bar 8px bulat dengan celah 2px antar segmen kategori. |

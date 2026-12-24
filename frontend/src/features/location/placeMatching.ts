@@ -3,6 +3,8 @@
  * the user) with a search result. Shared by every location provider.
  */
 
+import type { PlaceKind } from "./placeKind"
+
 /** A search result that can be applied to an activity. */
 export interface PlaceCandidate {
   name: string
@@ -16,6 +18,7 @@ export interface PlaceCandidate {
   resultType?: string
   /** True when the provider searched only around the place's city. */
   nearCity?: boolean
+  placeKind?: PlaceKind
 }
 
 const STOP_WORDS = new Set([

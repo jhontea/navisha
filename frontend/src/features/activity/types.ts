@@ -1,3 +1,5 @@
+import type { PlaceKind } from "@/features/location/placeKind"
+
 export type ActivityType = "location" | "note" | "todo"
 
 export interface LocationPayload {
@@ -10,6 +12,8 @@ export interface LocationPayload {
   location_verification?: "verified" | "needs_review"
   location_confidence?: number | null
   external_url?: string
+  /** Absent on older activities; show it with activitySticker(). */
+  place_kind?: PlaceKind
   image_urls: string[]
 }
 
