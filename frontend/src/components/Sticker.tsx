@@ -1,11 +1,13 @@
 import { cn } from "@/lib/utils"
 import beach from "./stickers/beach.svg"
+import bus from "./stickers/bus.svg"
 import cafe from "./stickers/cafe.svg"
 import flight from "./stickers/flight.svg"
 import food from "./stickers/food.svg"
 import gift from "./stickers/gift.svg"
 import hotel from "./stickers/hotel.svg"
 import mosque from "./stickers/mosque.svg"
+import note from "./stickers/note.svg"
 import park from "./stickers/park.svg"
 import pin from "./stickers/pin.svg"
 import shopping from "./stickers/shopping.svg"
@@ -14,13 +16,13 @@ import ticket from "./stickers/ticket.svg"
 import tower from "./stickers/tower.svg"
 import train from "./stickers/train.svg"
 
-const STICKERS = { beach, cafe, flight, food, gift, hotel, mosque, park, pin, shopping, temple, ticket, tower, train }
+const STICKERS = { beach, bus, cafe, flight, food, gift, hotel, mosque, note, park, pin, shopping, temple, ticket, tower, train }
 
 export type StickerName = keyof typeof STICKERS
 export const STICKER_NAMES = Object.keys(STICKERS) as StickerName[]
 
 /**
- * One of the 14 approved stickers (docs/DESIGN.md §5); do not redraw or recolour them. An
+ * One of the 16 approved stickers (docs/DESIGN.md §5); do not redraw or recolour them. An
  * <img> per file, so ids inside an SVG (clip paths) can never clash between copies.
  * Decorative by default; pass `alt` only when no text nearby says the same.
  * Sizes: `default` 32px on phones and 40px from md, `lg` 48px and 64px.

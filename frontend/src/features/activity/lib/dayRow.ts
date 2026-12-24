@@ -1,6 +1,6 @@
 import type { StickerName } from "@/components/Sticker"
 import { parsePlace } from "@/features/transportation/lib/place"
-import { transportTypeLabel } from "@/features/transportation/lib/transportType"
+import { transportSticker, transportTypeLabel } from "@/features/transportation/lib/transportType"
 import { buildMapsDirectionsToUrl } from "@/features/trip/lib/mapsUrl"
 import type { Activity, LocationPayload, TodoPayload } from "../types"
 import { activitySticker } from "./activitySticker"
@@ -19,7 +19,7 @@ export interface DayRowData {
   end: string | null
   /** Ends on a later day (an overnight flight), so it is never over today. */
   endsLater?: boolean
-  /** Null: a line icon instead (notes, to-dos and transport without a sticker). */
+  /** Null: a line icon instead (to-dos and transport without a sticker). */
   sticker: StickerName | null
   directionsUrl: string | null
 }
@@ -55,7 +55,7 @@ export function dayRow(entry: DayRowEntry): DayRowData {
       start,
       end: sameDay ? arrival : null,
       endsLater: Boolean(arrival) && !sameDay,
-      sticker: t.type === "flight" || t.type === "train" ? t.type : null,
+      sticker: transportSticker(t.type),
       directionsUrl: buildMapsDirectionsToUrl({ name: t.from_location }),
     }
   }
@@ -96,7 +96,7 @@ export function dayRow(entry: DayRowEntry): DayRowData {
     const items = (a.payload as TodoPayload | null)?.items ?? []
     return { ...row, meta: `${items.filter((i) => i.completed).length} of ${items.length} done` }
   }
-  return row
+  return { ...row, sticker: "note" }
 }
 
 type Timed = Pick<DayRowData, "key" | "start" | "end" | "endsLater">

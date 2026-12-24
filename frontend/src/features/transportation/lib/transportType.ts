@@ -1,5 +1,7 @@
 import { Boxes, Bus, Car, Plane, Ship, Train, TramFront } from "lucide-react"
 
+import type { StickerName } from "@/components/Sticker"
+
 /** Icon per transport type, shared by the Bookings card and the itinerary timeline. */
 export const TRANSPORT_ICON: Record<string, typeof Plane> = {
   flight: Plane,
@@ -13,6 +15,11 @@ export const TRANSPORT_ICON: Record<string, typeof Plane> = {
 
 export function transportIcon(type: string | undefined): typeof Plane {
   return TRANSPORT_ICON[type?.toLowerCase() ?? "other"] ?? Boxes
+}
+
+/** The sticker of a transport type; null for the types that have a line icon only. */
+export function transportSticker(type: string): StickerName | null {
+  return type === "flight" || type === "train" || type === "bus" ? type : null
 }
 
 const LABELS: Record<string, string> = {
