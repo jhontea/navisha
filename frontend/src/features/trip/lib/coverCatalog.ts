@@ -49,6 +49,7 @@ export const DEFAULT_TRIP_COVERS: TripCoverDefinition[] = [
   {
     aliases: ["vietnam", "viet nam", "socialist republic of vietnam"],
     filename: "navisha-vietnam.png",
+    version: 2,
   },
   {
     aliases: ["cambodia", "kamboja", "kingdom of cambodia"],
@@ -57,6 +58,7 @@ export const DEFAULT_TRIP_COVERS: TripCoverDefinition[] = [
   {
     aliases: ["thailand", "kingdom of thailand"],
     filename: "navisha-thailand.png",
+    version: 2,
   },
   {
     aliases: ["laos", "lao pdr", "lao people's democratic republic"],
