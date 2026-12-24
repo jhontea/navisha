@@ -91,7 +91,7 @@ frontend/
 - `cn()` from `lib/utils.ts` for conditional class merging
 - Responsive: mobile-first; `md` is **960px** and is the one phone/desktop switch (sm/lg only for small tweaks)
 - Themes: **light is the default**; dark is opt-in via `ThemeToggle` (cookie `navisha-theme`, applied by an inline script in `app/layout.tsx` before paint, never from the OS setting). Use tokens only so both themes work; check new UI in both.
-- Fonts: Nunito only, two weights: `font-bold` (700) for text, `font-extrabold` (900) for titles, buttons and labels.
+- Fonts: National Park only, two weights: `font-bold` (500) for text, `font-extrabold` (700) for titles, buttons and labels.
 
 ## Auth Guard (proxy.ts)
 

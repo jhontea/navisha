@@ -133,7 +133,7 @@ export function CurrencyConverter() {
               value={amount}
               onChange={(e) => editAmount(formatAmountInput(e.target.value, currencyDecimals(from)))}
               className={cn(
-                "min-h-12 flex-1 rounded-lg text-right font-extrabold tracking-[-0.03em] focus-visible:outline-solid",
+                "min-h-12 flex-1 rounded-lg text-right font-extrabold tracking-[-0.015em] focus-visible:outline-solid",
                 sumSize(amount),
               )}
             />
@@ -178,7 +178,7 @@ export function CurrencyConverter() {
             <output
               aria-live="polite"
               className={cn(
-                "flex min-h-12 min-w-0 flex-1 flex-wrap items-center justify-end gap-x-1.5 text-right font-extrabold tracking-[-0.03em] text-primary wrap-anywhere",
+                "flex min-h-12 min-w-0 flex-1 flex-wrap items-center justify-end gap-x-1.5 text-right font-extrabold tracking-[-0.015em] text-primary wrap-anywhere",
                 sumSize(output ?? ""),
               )}
             >

@@ -6,7 +6,7 @@ export function Hero() {
   return (
     <section className="grid gap-6 pt-4 pb-8 md:grid-cols-[minmax(0,.93fr)_minmax(0,1fr)] md:items-center md:gap-12 md:pt-6 md:pb-12">
       <div className="landing-hero-text grid justify-items-center gap-4 text-center md:justify-items-start md:gap-6 md:text-left">
-        <h1 className="text-4xl leading-none font-extrabold tracking-[-.05em] md:text-6xl md:leading-none md:tracking-[-.05em]">
+        <h1 className="text-4xl leading-none font-extrabold tracking-[-.025em] md:text-6xl md:leading-none md:tracking-[-.025em]">
           Your trip,
           <span className="block text-primary">day by day.</span>
         </h1>

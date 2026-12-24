@@ -37,7 +37,7 @@ export function CalendarArt({ className }: { className?: string }) {
       <path d="M46 49H64Q67.5 49 65.5 52L43.5 78Q42.5 79.5 40.5 79.5H35Q31.5 79.5 33 76Z" fill="var(--art-blue)"/>
       <path d="M58 49H64Q67.5 49 65.5 52L43.5 78Q42.5 79.5 40.5 79.5H37Z" fill="var(--art-blue2)"/></g></g>
       <circle cx="190" cy="216" r="12.5" fill="var(--art-blue)"/>
-      <g fontFamily="var(--font-sans), sans-serif" fontWeight="900" fontSize="14" textAnchor="middle" fill="var(--art-ink)">
+      <g fontFamily="var(--font-sans), sans-serif" fontWeight="700" fontSize="14" textAnchor="middle" fill="var(--art-ink)">
         <text x="140" y="221">21</text>
         <text x="165" y="221">22</text>
         <text x="190" y="221" fill="#fff">23</text>

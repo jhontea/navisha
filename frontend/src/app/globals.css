@@ -61,7 +61,7 @@
 @layer base {
   body {
     font-family: var(--font-sans), system-ui, sans-serif;
-    font-weight: 700;
+    font-weight: 500;
     font-variant-numeric: tabular-nums;
     background-color: hsl(var(--background));
     color: hsl(var(--foreground));
@@ -82,10 +82,10 @@
     pointer-events: none;
   }
 
-  /* Two weights only: 700 for text, 900 for titles (DESIGN.md §3). */
+  /* Two weights only: 500 for text, 700 for titles (DESIGN.md §3). */
   h1, h2, h3 {
-    font-weight: 900;
-    letter-spacing: -0.03em;
+    font-weight: 700;
+    letter-spacing: -0.015em;
   }
 
   /* One focus ring for everything; components only override it where it would be clipped. */
@@ -404,7 +404,7 @@
   background: hsl(var(--card));
   color: hsl(var(--foreground));
   font-size: 0.875rem;
-  font-weight: 900;
+  font-weight: 700;
   line-height: 1.35;
   box-shadow: var(--shadow-overlay);
   opacity: 0;
@@ -453,7 +453,7 @@
   border-radius: 9999px;
   background: hsl(var(--primary-soft));
   color: hsl(var(--primary-soft-foreground));
-  font-weight: 900;
+  font-weight: 700;
 }
 .navisha-toast-action:hover {
   background: hsl(var(--primary-soft-hover));

@@ -125,14 +125,14 @@ const config: Config = {
         display: ["var(--font-sans)", "system-ui", "sans-serif"],
         heading: ["var(--font-sans)", "system-ui", "sans-serif"],
       },
-      // Two weights only (DESIGN.md §3): every lighter name is 700, the heavy ones 900.
+      // Two weights only (DESIGN.md §3): every lighter name is 500, the heavy ones 700.
       fontWeight: {
-        normal: "700",
-        medium: "700",
-        semibold: "700",
-        bold: "700",
-        extrabold: "900",
-        black: "900",
+        normal: "500",
+        medium: "500",
+        semibold: "500",
+        bold: "500",
+        extrabold: "700",
+        black: "700",
       },
       fontSize: {
         // Seven sizes (DESIGN.md §3): 12 14 16 20 28 40 64. lg and 3xl repeat a
@@ -140,12 +140,12 @@ const config: Config = {
         xs: ["0.75rem", { lineHeight: "1.4" }],
         sm: ["0.875rem", { lineHeight: "1.4" }],
         base: ["1rem", { lineHeight: "1.4" }],
-        lg: ["1.25rem", { lineHeight: "1.2", letterSpacing: "-0.03em" }],
-        xl: ["1.25rem", { lineHeight: "1.2", letterSpacing: "-0.03em" }],
-        "2xl": ["1.75rem", { lineHeight: "1.15", letterSpacing: "-0.03em" }],
-        "3xl": ["1.75rem", { lineHeight: "1.15", letterSpacing: "-0.03em" }],
-        "4xl": ["2.5rem", { lineHeight: "1.15", letterSpacing: "-0.03em" }],
-        "6xl": ["4rem", { lineHeight: "1.15", letterSpacing: "-0.03em" }],
+        lg: ["1.25rem", { lineHeight: "1.2", letterSpacing: "-0.015em" }],
+        xl: ["1.25rem", { lineHeight: "1.2", letterSpacing: "-0.015em" }],
+        "2xl": ["1.75rem", { lineHeight: "1.15", letterSpacing: "-0.015em" }],
+        "3xl": ["1.75rem", { lineHeight: "1.15", letterSpacing: "-0.015em" }],
+        "4xl": ["2.5rem", { lineHeight: "1.15", letterSpacing: "-0.015em" }],
+        "6xl": ["4rem", { lineHeight: "1.15", letterSpacing: "-0.015em" }],
       },
       boxShadow: {
         card: "var(--shadow-card)",

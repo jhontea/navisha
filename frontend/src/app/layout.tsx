@@ -5,11 +5,11 @@ import { WebVitalsReporter } from "@/components/WebVitalsReporter"
 import { THEME_COLOR, THEME_INIT_SCRIPT } from "@/lib/theme"
 import "./globals.css"
 
-// docs/DESIGN.md §3: Nunito for everything. Self-hosted from @fontsource-variable (OFL)
+// docs/DESIGN.md §3: National Park for everything. Self-hosted from @fontsource-variable (OFL)
 // so builds never depend on fetching Google Fonts at build time (that fetch broke the CI build).
 const sans = localFont({
-  src: "../../node_modules/@fontsource-variable/nunito/files/nunito-latin-wght-normal.woff2",
-  weight: "200 1000",
+  src: "../../node_modules/@fontsource-variable/national-park/files/national-park-latin-wght-normal.woff2",
+  weight: "200 800",
   variable: "--font-sans",
   display: "swap",
 })
