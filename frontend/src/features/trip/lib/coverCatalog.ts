@@ -154,7 +154,7 @@ export const DEFAULT_TRIP_COVERS: TripCoverDefinition[] = [
   },
   { aliases: ["sukabumi", "sukabumi jawa barat"], filename: "navisha-sukabumi.png" },
   { aliases: ["tegal", "tegal jawa tengah"], filename: "navisha-tegal.png" },
-  { aliases: ["surabaya", "surabaya jawa timur"], filename: "navisha-surabaya.png" },
+  { aliases: ["surabaya", "surabaya jawa timur"], filename: "navisha-surabaya.png", version: 2 },
   {
     // One cover for every Korea trip until city covers exist.
     aliases: ["seoul", "seoul south korea", "south korea", "korea selatan", "republic of korea", "korea"],
@@ -183,5 +183,6 @@ export const DEFAULT_TRIP_COVERS: TripCoverDefinition[] = [
       "riyadh",
     ],
     filename: "navisha-saudi-arabia.png",
+    version: 2,
   },
 ]
