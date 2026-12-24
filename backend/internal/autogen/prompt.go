@@ -3,6 +3,7 @@ package autogen
 import (
 	"fmt"
 	"hash/fnv"
+	"regexp"
 	"strings"
 	"time"
 
@@ -60,12 +61,12 @@ momen terbaik, kontras), BUKAN dari kata sifat kosong.
 - "notes" untuk tipe "location": 2–3 kalimat dengan DUA bagian:
   1) Kenapa layak: SATU detail spesifik yang bikin orang ingin datang (yang terlihat/terasa/dicicipi, momen terbaik,
      atau cerita singkat tempat itu).
-  2) Tips orang dalam: SATU info praktis spesifik (perkiraan harga dalam mata uang trip, jam terbaik, menu yang dipesan,
-     antrean, dress code, pintu/akses).
+  2) Tips orang dalam: SATU info praktis spesifik (menu yang dipesan, waktu terbaik datang, antrean, dress code, akses,
+     atau kisaran harga).
   Contoh baik: "Lantai marmernya tetap sejuk walau siang terik, dan azan terdengar memenuhi pelataran. Datang 45 menit
-  sebelum Subuh supaya dapat saf di dalam; keluarga dengan anak lebih leluasa lewat pintu sisi timur."
-  Contoh baik: "Kuahnya bening tapi gurih kaldu sapi, dan antrean warga lokal sudah mengular sejak jam 6. Pesan yang
-  campur (sekitar Rp35.000) dan datang sebelum jam 8 sebelum habis."
+  sebelum Subuh supaya dapat saf di dalam, dan sepakati satu titik kumpul karena pelatarannya luas."
+  Contoh baik: "Kuahnya bening tapi gurih kaldu sapi, pas untuk pagi Bandung yang dingin. Pesan yang campur
+  (sekitar Rp35.000) dan datang pagi sebelum ramai."
   Contoh buruk: "Tempat ikonik yang wajib dikunjungi dengan pemandangan menakjubkan."
 - "notes" untuk tipe "note": 1–2 kalimat praktis.
 - "tips": 3–5 tips yang KHUSUS untuk destinasi dan musim ini (transportasi lokal, etiket, uang tunai/kartu), bukan tips umum.
@@ -73,6 +74,16 @@ momen terbaik, kontras), BUKAN dari kata sifat kosong.
 - DILARANG memakai kata/frasa klise: "surga", "hidden gem", "permata tersembunyi", "wajib dikunjungi", "must-visit",
   "tak terlupakan", "memukau", "menakjubkan", "ikonik" (kecuali memang nama resmi), "petualangan seru", "pengalaman tak ternilai".
 - Tanpa emoji, tanpa tanda seru berlebihan, tanpa huruf kapital semua.
+
+## ATURAN KEJUJURAN FAKTA (berlaku untuk semua teks: summary, notes, tips)
+Kamu TIDAK punya data harga, jam buka, atau jadwal terbaru, padahal user mengandalkan tulisanmu di lapangan.
+- Harga: selalu perkiraan yang dibulatkan, dengan "sekitar" atau "kisaran" TEPAT sebelum angkanya ("sekitar Rp35.000",
+  "kisaran ¥1.000–1.500"). Maksimal satu harga per "notes", dan tidak semua tempat perlu harga.
+- JANGAN menulis jam buka/tutup, hari libur, jam last order, jam ramai, atau jadwal kereta/bus/pertunjukan sebagai fakta.
+  Ganti dengan saran waktu ("datang pagi"). Untuk museum, pertunjukan, dan tempat yang sering tutup di hari tertentu,
+  cukup minta user mengecek jam bukanya; paling banyak sekali per hari.
+- Tahun berdiri, ukuran, lama perjalanan, nomor bus/pintu, fasilitas hotel, dan cerita sejarah: tulis hanya yang terkenal
+  dan kamu YAKIN benar. Kalau ragu, ganti dengan hal yang bisa dilihat, dicicipi, atau dirasakan di sana.
 
 ## ATURAN VARIASI HARIAN (Phase 3F)
 - SETIAP HARI harus memiliki VARIASI aktivitas yang berbeda dari hari sebelumnya.
@@ -102,14 +113,15 @@ momen terbaik, kontras), BUKAN dari kata sifat kosong.
   Untuk trip multi-kota, isi sesuai kota masing-masing tempat.
 - Untuk tipe "note", isi "place_query" dan "city" dengan "".
 - JANGAN mengarang koordinat atau alamat.
-- "notes" harus berisi minimal satu tips praktis (harga estimasi, dress code, perlu booking, dll).
 
 ## ATURAN TRANSPORT & PENGINAPAN
 - "transport_legs": setiap perjalanan yang memindahkan user antarkota (berangkat, pulang, pindah kota). Kosongkan ([])
   bila tidak ada. "mode" salah satu: car, train, flight, bus. "from_location"/"to_location" nama kota atau tempat
   yang jelas (mis. "Majalengka", "Stasiun Gambir"). Tanggal YYYY-MM-DD di dalam rentang trip, jam HH:MM waktu lokal,
   tiba harus setelah berangkat. "estimated_cost": perkiraan biaya seluruh leg untuk seluruh rombongan
-  (bensin + tol + parkir untuk mobil, tiket untuk kereta/bus/pesawat). "notes": rute dan tips singkat.
+  (bensin + tol + parkir untuk mobil, tiket untuk kereta/bus/pesawat). "notes": rute dan tips singkat, tanpa nomor
+  penerbangan, nama maskapai, atau janji jadwal. Tiba di bandara minimal 2,5 jam sebelum penerbangan internasional dan
+  1,5 jam sebelum penerbangan domestik.
 - "lodging": penginapan bernama yang nyata (hotel, guesthouse, apartemen) untuk setiap malam menginap; kosongkan
   bila trip satu hari atau user tidak menginap. Check-in/check-out tanggal YYYY-MM-DD dan jam HH:MM (boleh ""),
   check-out setelah tanggal check-in. "place_query"/"city" sama aturannya dengan aktivitas.
@@ -122,7 +134,49 @@ momen terbaik, kontras), BUKAN dari kata sifat kosong.
 - Perkirakan "budget" total yang wajar dalam mata uang tersebut bila user menyebut anggaran;
   jika tidak, beri estimasi kasar yang realistis untuk destinasi & durasi.
 - "budget_breakdown": rincian perkiraan per kategori (transport, accommodation, food, activity, other).
-  Jumlahnya HARUS sama dengan "budget". transport = total "estimated_cost" leg; accommodation = harga per malam × malam.`
+  Jumlahnya HARUS sama dengan "budget". transport = total "estimated_cost" leg + transport lokal (taksi, metro, sewa
+  mobil); accommodation = harga per malam × malam.`
+
+// noOriginRules is added when the user gave no starting point. A guessed
+// flight would be saved as a real booking and its price would be in the budget.
+const noOriginRules = `
+
+## KOTA ASAL USER TIDAK DIKETAHUI (MENGGANTIKAN aturan umum bila bertentangan)
+- Rencana dimulai dan berakhir di destinasi. JANGAN menebak kota asal, penerbangan, jam tiba, atau jam pulang user.
+- "transport_legs" HANYA untuk pindah antarkota di dalam trip ini: tanpa perjalanan dari/ke rumah dan tanpa leg dari/ke bandara.
+- Susun hari pertama dan hari terakhir seperti hari biasa, tanpa aktivitas di bandara atau tiba di rumah. Di hari terakhir
+  user sudah check-out: tutup hari dengan mengambil koper, jangan menulis kembali ke hotel untuk beristirahat atau tidur.
+- "budget" tidak memuat tiket dari/ke rumah. Tutup "summary" dengan satu kalimat pendek yang menyebut itu
+  (mis. "Biaya menuju Bandung belum termasuk di budget.").
+- Pengecualian: bila user menulis kota asalnya sendiri di deskripsi, pakai kota itu.`
+
+// umrahRules keep the order of the rites right and leave religious guidance
+// to the user's own guide. "Bir Ali" must not be the place_query: the map
+// provider pins that name to a gate of the Nabawi mosque.
+const umrahRules = `
+
+## ATURAN IBADAH UMRAH (untuk umrah, bukan haji; MENGGANTIKAN aturan umum bila bertentangan)
+- Empat langkah ini WAJIB ada sebagai aktivitas terpisah, namanya disebut di "title", dan urutannya tidak boleh berubah:
+  1) niat ihram di miqat SEBELUM masuk Makkah, 2) tawaf, 3) sa'i, 4) tahallul.
+- Niat ihram TIDAK PERNAH dilakukan di hotel atau di kota Makkah; hotel hanya untuk mandi dan bersiap sebelum ke miqat.
+- Sejak niat ihram sampai tahallul user masih berihram: jangan menyarankan ganti baju, parfum atau wangi-wangian, atau
+  potong rambut dan kuku di antara keduanya. Ganti pakaian biasa baru setelah tahallul.
+- Bila trip mencakup Madinah dan Makkah dan user tidak menentukan urutannya, mulai dari Madinah.
+- Dari Madinah, miqatnya Dzulhulaifah (Bir Ali): aktivitas "location" dengan "place_query" "Miqat Dhul Hulaifah" dan
+  "city" "Medina, Saudi Arabia", selesai sebelum leg ke Makkah berangkat.
+- Bila terbang lewat Jeddah lalu langsung ke Makkah, miqat dilewati di udara SEBELUM mendarat: tulis "note" ihram dengan jam
+  sebelum penerbangan berangkat (bersiap ihram, niat saat pesawat melewati miqat), dan sebut juga di "notes" leg itu.
+  JANGAN menaruh langkah ihram setelah mendarat.
+- Bila trip langsung dimulai di Makkah tanpa kota asal: aktivitas pertama adalah "note" berjudul "Tiba di Makkah, sudah
+  berihram dari miqat", yang menjelaskan niat ihram dilakukan di miqat dalam perjalanan, sebelum masuk Makkah.
+- Tawaf, sa'i, dan tahallul sebaiknya selesai di hari tiba di Makkah, setelah istirahat secukupnya. Jam langkah-langkah ini
+  tidak boleh bertumpuk dengan "transport_legs".
+- Kamu bukan pembimbing ibadah: JANGAN menulis hukum (wajib, sunnah, sah, larangan), bacaan doa, atau tata cara rinci.
+  Di "notes" langkah ihram, minta user mengikuti arahan pembimbing umrahnya.
+- Raudhah butuh izin di aplikasi Nusuk, dengan jadwal terpisah untuk laki-laki dan perempuan: sebut itu, jangan mengarang jamnya.
+- Tulis bagian ibadah dengan nada tenang dan hormat: tanpa bahasa promosi, tanpa candaan.`
+
+var umrahTrip = regexp.MustCompile(`(?i)\b(umrah|umroh|umra|makkah|mekkah|mekah|mecca)\b`)
 
 // languageRule is the output-language instruction. Indonesian is the original
 // text, kept byte-identical; the examples below it stay Indonesian in both.
@@ -160,7 +214,7 @@ func stylePrompt(style string) string {
 - Fokus pada museum, situs bersejarah, candi/pura, pertunjukan seni tradisional, workshop kerajinan.
 - Setiap hari harus memiliki minimal 1 aktivitas budaya atau sejarah.
 - Rekomendasikan museum, galeri seni, walking tour bersejarah, dan pengalaman budaya immersive.
-- Tips harus mencakup etiket budaya lokal, dress code untuk tempat ibadah, jam operasional museum.`
+- Tips harus mencakup etiket budaya lokal dan dress code untuk tempat ibadah.`
 	case "luxury", "mewah":
 		return `
 
@@ -184,7 +238,7 @@ func stylePrompt(style string) string {
 - Fokus pada MAKANAN & MINUMAN: street food, restoran legendaris, food market, coffee shop specialty, cooking class.
 - Setiap hari harus memiliki minimal 2 pengalaman kuliner (sarapan khas, jajanan, makan malam spesial).
 - Rekomendasikan makanan KHAS daerah tersebut, tempat legendaris yang dicari warga lokal, dan food tour.
-- Tips harus mencakup rekomendasi menu, jam buka, estimasi harga, dan etiquette makan lokal.`
+- Tips harus mencakup rekomendasi menu, kisaran harga, dan etiquette makan lokal.`
 	case "family", "keluarga":
 		return `
 
@@ -222,7 +276,7 @@ func seasonContext(dest string, start, end time.Time) string {
 - Perjalanan berlangsung %s–%s. Gunakan pengetahuanmu tentang iklim dan musim di %s pada bulan tersebut
   (misalnya musim semi, musim hujan, musim dingin bersalju, atau musim panas yang terik).
 - Sesuaikan aktivitas: outdoor saat cuaca mendukung, alternatif indoor saat hujan/dingin/panas ekstrem.
-- Sebut di tips hal yang relevan dengan musim itu (pakaian, jam buka musiman, festival, keramaian).`,
+- Sebut di tips hal yang relevan dengan musim itu (pakaian, festival, keramaian).`,
 			monthName(start.Month()), monthName(end.Month()), dest)
 	}
 
@@ -272,6 +326,12 @@ func BuildPrompt(in GenerateInput) (system, user string) {
 
 	// Inject the event-trip context (origin, event anchor, travellers, needs)
 	sb.WriteString(tripContextRules(in))
+	if in.Origin == nil {
+		sb.WriteString(noOriginRules)
+	}
+	if umrahTrip.MatchString(in.Destination + " " + in.Description) {
+		sb.WriteString(umrahRules)
+	}
 
 	// Inject travel style
 	style := in.TravelStyle

@@ -143,3 +143,28 @@ func TestBuildDayPrompt_Language(t *testing.T) {
 		t.Error("en must write English")
 	}
 }
+
+func TestBuildPrompt_NoOriginAndUmrahRules(t *testing.T) {
+	const noOrigin, umrah = "KOTA ASAL USER TIDAK DIKETAHUI", "ATURAN IBADAH UMRAH"
+	for _, tt := range []struct {
+		dest, desc          string
+		origin              bool
+		wantGuess, wantRite bool
+	}{
+		{"Tokyo, Japan", "anime", false, true, false},
+		{"Tokyo, Japan", "anime", true, false, false},
+		{"Makkah & Madinah", "", false, true, true},
+		{"Saudi Arabia", "Umroh keluarga", true, false, true},
+		{"Madinah", "ziarah", false, true, false},
+	} {
+		in := mkInput("2026-07-01", "2026-07-03")
+		in.Destination, in.Description = tt.dest, tt.desc
+		if tt.origin {
+			in.Origin = &PlaceInput{Label: "Jakarta"}
+		}
+		system, _ := BuildPrompt(in)
+		if strings.Contains(system, noOrigin) != tt.wantGuess || strings.Contains(system, umrah) != tt.wantRite {
+			t.Errorf("%s / %s (origin %v): wrong rules", tt.dest, tt.desc, tt.origin)
+		}
+	}
+}
