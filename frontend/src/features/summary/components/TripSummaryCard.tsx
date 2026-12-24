@@ -1,10 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import ReactMarkdown from "react-markdown"
-import type { Components } from "react-markdown"
-import remarkGfm from "remark-gfm"
-import { ExternalLink, Loader2, MoreHorizontal, Sparkles, Square, Trash2 } from "lucide-react"
+import { Loader2, MoreHorizontal, Sparkles, Trash2 } from "lucide-react"
 
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
@@ -18,73 +15,11 @@ import { LoadError } from "@/components/LoadError"
 import { Notice } from "@/components/Notice"
 import { QuotaBadge } from "@/components/QuotaBadge"
 import { isOfflineError } from "@/lib/api"
-import { sanitizeText } from "@/lib/sanitize"
 import { NativeSelect } from "@/components/NativeSelect"
 import { useDeleteSummary, useGenerateSummary, useSummaryLanguage, useTripSummary } from "../hooks/useTripSummary"
 import type { SummaryLanguage } from "../types"
+import { SummaryArticle } from "./SummaryArticle"
 import { TripSummarySkeleton } from "./SummarySkeleton"
-
-// Markdown from the AI rendered with the app's type scale.
-const markdownComponents: Components = {
-  table: (props) => (
-    <div className="my-4 overflow-x-auto rounded-lg border">
-      <table className="min-w-full text-sm">{props.children}</table>
-    </div>
-  ),
-  thead: (props) => <thead className="bg-muted">{props.children}</thead>,
-  th: (props) => <th className="px-3 py-2 text-left font-extrabold text-foreground">{props.children}</th>,
-  td: (props) => <td className="border-t px-3 py-2 text-foreground tabular-nums">{props.children}</td>,
-  a: (props) => (
-    <a
-      href={props.href}
-      target="_blank"
-      rel="noopener noreferrer"
-      className="inline-flex items-center gap-0.5 text-primary underline underline-offset-2 hover:text-primary/80"
-    >
-      {props.children}
-      <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-    </a>
-  ),
-  h1: (props) => <h3 className="mt-6 mb-2 font-display text-xl font-extrabold text-foreground first:mt-0">{props.children}</h3>,
-  h2: (props) => <h3 className="mt-6 mb-2 font-display text-xl font-extrabold text-foreground first:mt-0">{props.children}</h3>,
-  h3: (props) => (
-    <h4 className="mt-5 mb-1 text-base font-extrabold text-foreground">{props.children}</h4>
-  ),
-  p: (props) => <p className="my-2 leading-relaxed text-foreground">{props.children}</p>,
-  // remark-gfm marks a "- [ ]" checklist with contains-task-list / task-list-item.
-  ul: ({ className, children }) =>
-    className?.includes("contains-task-list") ? (
-      <ul className="my-2 space-y-1.5 text-foreground">{children}</ul>
-    ) : (
-      <ul className="my-2 ml-5 list-disc space-y-1 text-foreground">{children}</ul>
-    ),
-  ol: (props) => <ol className="my-2 ml-5 list-decimal space-y-1 text-foreground">{props.children}</ol>,
-  li: ({ className, children }) =>
-    className?.includes("task-list-item") ? (
-      <li className="relative pl-7 leading-relaxed">{children}</li>
-    ) : (
-      <li className="pl-1 leading-relaxed">{children}</li>
-    ),
-  // Checklist box (read-only): an icon instead of a disabled checkbox.
-  input: (props) =>
-    props.type === "checkbox" ? <Square className="absolute left-0 top-1 h-4 w-4 text-primary" aria-hidden="true" /> : null,
-  strong: (props) => <strong className="font-extrabold text-foreground">{props.children}</strong>,
-  blockquote: (props) => (
-    <blockquote className="my-4 rounded-xl bg-primary-soft px-4 py-1 text-primary-soft-foreground [&_p]:my-2">
-      {props.children}
-    </blockquote>
-  ),
-  hr: () => <hr className="my-6 border-border" />,
-  code: (props) => {
-    const { className, children } = props as React.HTMLAttributes<HTMLElement>
-    if (!className) return <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-sm">{children}</code>
-    return (
-      <pre className="my-3 overflow-x-auto rounded-lg bg-muted p-4 font-mono text-sm">
-        <code className={className}>{children}</code>
-      </pre>
-    )
-  },
-}
 
 const GENERATED_AT = new Intl.DateTimeFormat("en-GB", {
   day: "numeric",
@@ -199,8 +134,7 @@ export function TripSummaryCard({ tripId }: { tripId: string }) {
         ) : (
           <>
             <p className="text-sm text-muted-foreground">
-              A short brief for this trip: what to prepare, how you&apos;re getting around, where you&apos;re staying, each
-              day in one line, and how the budget looks.
+              Your trip as one story: the route, the highlights, what to prepare, and how the budget looks.
             </p>
             {errors}
             {controls}
@@ -259,9 +193,7 @@ export function TripSummaryCard({ tripId }: { tripId: string }) {
             : `text-base wrap-anywhere ${generate.isSuccess ? "animate-fade-only" : ""}`
         }
       >
-        <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>
-          {sanitizeText(summary.content)}
-        </ReactMarkdown>
+        <SummaryArticle content={summary.content} />
       </article>
       {controls}
     </Card>

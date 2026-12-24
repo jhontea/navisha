@@ -76,12 +76,12 @@ func TestNoteLimit_ShrinksWhenNotesAreHuge(t *testing.T) {
 func TestBuildPrompt_PracticalBrief(t *testing.T) {
 	ctx := newTripContext()
 	system, _ := BuildPrompt(*ctx)
-	assertContains(t, system, "## Yang perlu disiapkan", "## Perpindahan & menginap", "## Hari demi hari", "## Budget",
-		"- [ ]", "sekitar 300 kata", "Tanpa emoji", "HANYA yang tertulis di data")
+	assertContains(t, system, "## Rute perjalanan", "## Momen utama", "## Yang perlu disiapkan", "## Budget",
+		"- [ ]", "sekitar 250 kata", "Tanpa emoji", "HANYA yang tertulis di data")
 
 	ctx.Language = LanguageEnglish
 	system, _ = BuildPrompt(*ctx)
-	assertContains(t, system, "## To prepare", "## Getting around & stays")
+	assertContains(t, system, "## Your route", "## Highlights", "## To prepare")
 }
 
 func TestBuildPrompt_CompletedTripGetsNoBookingSuggestions(t *testing.T) {
