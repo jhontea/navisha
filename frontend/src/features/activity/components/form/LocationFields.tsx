@@ -22,9 +22,9 @@ const QUICK_DURATIONS = [
   { label: "2 hours", minutes: 120 },
 ] as const
 
-const FOLD = "group rounded-xl border border-border/30 bg-muted/15"
+const FOLD = "group rounded-xl bg-background"
 const FOLD_SUMMARY =
-  "flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-muted/30 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary [&::-webkit-details-marker]:hidden"
+  "flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 rounded-xl px-4 py-2 text-left transition-colors hover:bg-primary-soft [&::-webkit-details-marker]:hidden"
 
 const validate = { shouldDirty: true, shouldValidate: true } as const
 
@@ -199,13 +199,13 @@ export function LocationFields({
           <span className="flex min-w-0 items-center gap-3">
             <Sticker name={placeKind} className="md:size-8" />
             <span>
-              <span className="block text-sm font-medium text-foreground">Kind of place</span>
+              <span className="block text-sm font-extrabold text-foreground">Kind of place</span>
               <span className="block text-xs text-muted-foreground">{PLACE_KIND_LABELS[placeKind]}</span>
             </span>
           </span>
-          <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" aria-hidden="true" />
+          <ChevronDown className="size-5 shrink-0 text-primary transition-transform group-open:rotate-180" aria-hidden="true" />
         </summary>
-        <div className="border-t border-border/30 p-3">
+        <div className="px-4 pt-2 pb-4">
           <PlaceKindPicker value={placeKind} onChange={(kind) => setValue("place_kind", kind, { shouldDirty: true })} />
         </div>
       </details>
@@ -217,12 +217,12 @@ export function LocationFields({
       >
         <summary className={FOLD_SUMMARY}>
           <span>
-            <span className="block text-sm font-medium text-foreground">Additional details</span>
+            <span className="block text-sm font-extrabold text-foreground">Additional details</span>
             <span className="block text-xs text-muted-foreground">Address, link, and notes</span>
           </span>
-          <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" aria-hidden="true" />
+          <ChevronDown className="size-5 shrink-0 text-primary transition-transform group-open:rotate-180" aria-hidden="true" />
         </summary>
-        <div className="space-y-4 border-t border-border/30 px-3 pb-3 pt-4">
+        <div className="space-y-4 px-4 pt-2 pb-4">
           <FormField label="Address" htmlFor="activity-address" optional>
             <Input id="activity-address" placeholder="Auto-filled from location search" {...register("address")} />
           </FormField>

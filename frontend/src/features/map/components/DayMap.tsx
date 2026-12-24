@@ -49,18 +49,7 @@ export function DayMap({
   if (!MAP_ENABLED) return null
 
   return (
-    <div className="flex h-full flex-col overflow-hidden bg-card">
-      <div className="flex items-center justify-between gap-2 border-b px-5 py-3">
-        <p className="font-display text-base font-extrabold text-foreground">
-          {day ? `Day ${day.day_number} map` : "Map"}
-        </p>
-        {visiblePoints.length > 0 && (
-          <p className="text-xs text-muted-foreground">
-            {visiblePoints.length} {visiblePoints.length === 1 ? "place" : "places"}
-          </p>
-        )}
-      </div>
-      <div className="relative min-h-0 flex-1">
+    <div className="relative h-full" role="group" aria-label={day ? `Day ${day.day_number} map` : "Map"}>
         {isLoading ? (
           mapLoading()
         ) : isError ? (
@@ -90,7 +79,6 @@ export function DayMap({
             )}
           </>
         )}
-      </div>
     </div>
   )
 }

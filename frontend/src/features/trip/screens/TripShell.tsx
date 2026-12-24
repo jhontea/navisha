@@ -4,13 +4,17 @@ import type { ReactNode } from "react"
 import { useState, useTransition, ViewTransition } from "react"
 import { lazyPreload } from "@/lib/lazyPreload"
 import { startRouteProgress } from "@/lib/routeProgress"
+import Link from "next/link"
 import { useParams, usePathname, useRouter } from "next/navigation"
 import { useQueryClient } from "@tanstack/react-query"
 import { AlertTriangle, RefreshCw } from "lucide-react"
-import { BackLink } from "@/components/BackLink"
 import { ConfirmDialog } from "@/components/ConfirmDialog"
+import { EmptyState } from "@/components/EmptyState"
+import { Notice } from "@/components/Notice"
 import { ResponsiveSheet } from "@/components/ResponsiveSheet"
-import { Button } from "@/components/ui/button"
+import { Sticker } from "@/components/Sticker"
+import { Button, buttonVariants } from "@/components/ui/button"
+import { Card } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
 import { TripHeader } from "@/features/trip/components/TripHeader"
 import { TripTabBar } from "@/features/trip/components/TripTabBar"
@@ -39,8 +43,8 @@ const DuplicateTripForm = lazyPreload(
 )
 
 /**
- * Trip shell (V3): cover hero with round buttons and a ⋯ menu, section tabs
- * (pills over the cover on desktop, floating nav on phones), and the single
+ * Trip shell (V3): header on the trip cover, section tabs
+ * (pills on the cover on desktop, floating nav on phones), and the single
  * edit path — a sheet with the full trip form.
  */
 export function TripShell({ children }: { children: ReactNode }) {
@@ -67,16 +71,12 @@ export function TripShell({ children }: { children: ReactNode }) {
   // isLoading is false. Keep the skeleton until data or a real error arrives.
   if (!trip && (isLoading || !isError)) {
     return (
-      <div className="mx-auto w-full max-w-max-width md:px-margin-desktop md:pt-2">
-        <Skeleton className="h-52 w-full rounded-none rounded-b-3xl md:h-60 md:rounded-3xl" />
-        <div className="space-y-2 px-margin-mobile pt-4 md:hidden">
-          <Skeleton className="h-7 w-3/4" />
-          <Skeleton className="h-5 w-1/2" />
-        </div>
+      <div className="mx-auto w-full max-w-max-width md:px-edge">
+        <Skeleton className="h-30 w-full rounded-none rounded-b-3xl md:h-44 md:rounded-3xl" />
         {/* Tall enough that the desktop footer stays off screen until the tab renders (no layout shift). */}
-        <div className="mt-6 space-y-3 px-margin-mobile md:px-0">
-          <Skeleton className="h-24 w-full rounded-xl" />
-          <Skeleton className="h-96 w-full rounded-2xl" />
+        <div className="mt-6 space-y-3 px-edge md:px-0">
+          <Skeleton className="h-14 w-full rounded-xl" />
+          <Skeleton className="h-112 w-full rounded-xl" />
         </div>
       </div>
     )
@@ -85,29 +85,33 @@ export function TripShell({ children }: { children: ReactNode }) {
   if (!trip) {
     const isNotFound = error instanceof ApiError && error.status === 404
     return (
-      <div className="mx-auto flex min-h-[50vh] w-full max-w-xl items-center px-4 py-10">
-        <div className="w-full rounded-2xl border bg-card shadow-card p-6 text-center">
-          <div className="mx-auto mb-4 flex h-11 w-11 items-center justify-center rounded-full bg-destructive/10 text-destructive">
-            <AlertTriangle className="h-5 w-5" aria-hidden="true" />
-          </div>
-          <h1 className="text-xl font-display font-extrabold text-foreground">
-            {isNotFound ? "Trip not found" : "Couldn't load this trip"}
-          </h1>
-          <p className="mx-auto mt-2 max-w-sm text-sm text-muted-foreground">
-            {isNotFound
-              ? "This trip may have been deleted or you no longer have access to it."
-              : "There may be a temporary connection or server problem. Try loading it again."}
-          </p>
-          <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
-            {!isNotFound && isError && (
-              <Button type="button" disabled={isFetching} aria-busy={isFetching} onClick={() => void refetch()}>
-                <RefreshCw className={cn(isFetching && "animate-spin")} aria-hidden="true" />
-                {isFetching ? "Trying again…" : "Try again"}
-              </Button>
-            )}
-            <BackLink href="/trips" label="Back to Trips" />
-          </div>
-        </div>
+      <div className="mx-auto w-full max-w-xl px-edge py-6">
+        <Card>
+          <EmptyState
+            titleAs="h1"
+            illustration={isNotFound ? <Sticker name="beach" className="size-16 md:size-16" /> : undefined}
+            icon={AlertTriangle}
+            title={isNotFound ? "Trip not found" : "Couldn't load this trip"}
+            description={
+              isNotFound
+                ? "This trip may have been deleted or you no longer have access to it."
+                : "There may be a temporary connection or server problem. Try loading it again."
+            }
+            action={
+              <div className="flex flex-col items-center gap-2">
+                {!isNotFound && isError && (
+                  <Button type="button" disabled={isFetching} aria-busy={isFetching} onClick={() => void refetch()}>
+                    <RefreshCw className={cn(isFetching && "animate-spin")} aria-hidden="true" />
+                    {isFetching ? "Trying again…" : "Try again"}
+                  </Button>
+                )}
+                <Link href="/trips" className={buttonVariants({ variant: isNotFound ? "default" : "ghost" })}>
+                  Back to Trips
+                </Link>
+              </div>
+            }
+          />
+        </Card>
       </div>
     )
   }
@@ -197,15 +201,14 @@ export function TripShell({ children }: { children: ReactNode }) {
       <TripTabBar tripId={tripId} />
 
       {isError && (
-        <div className="mx-auto mt-4 flex w-[calc(100%-2rem)] max-w-max-width flex-col gap-3 rounded-xl border border-warning/40 bg-warning-bg p-4 text-sm sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-start gap-2.5">
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" aria-hidden="true" />
-            <p className="text-foreground">Showing the last loaded trip. Recent changes may not be visible yet.</p>
-          </div>
-          <Button type="button" variant="outline" size="sm" disabled={isFetching} onClick={() => void refetch()}>
-            <RefreshCw className={cn(isFetching && "animate-spin")} aria-hidden="true" />
-            {isFetching ? "Refreshing…" : "Refresh"}
-          </Button>
+        <div className="mx-auto w-full max-w-max-width px-edge pt-4 md:pt-6">
+          <Notice tone="warning" title="Showing the last loaded trip" className="mb-0">
+            Recent changes may not be visible yet.
+            <Button type="button" variant="white" className="mt-3 flex" disabled={isFetching} onClick={() => void refetch()}>
+              <RefreshCw className={cn(isFetching && "animate-spin")} aria-hidden="true" />
+              {isFetching ? "Refreshing…" : "Refresh"}
+            </Button>
+          </Notice>
         </div>
       )}
 

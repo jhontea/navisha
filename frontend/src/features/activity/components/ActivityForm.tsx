@@ -41,6 +41,8 @@ interface Props {
     date: string
     destination?: string
   }
+  /** Times to start a new activity with, e.g. a gap to fill. */
+  time?: { start?: string; end?: string }
   /** Told whether anything was typed, so closing can ask before discarding it. */
   onDirtyChange?: (dirty: boolean) => void
 }
@@ -50,10 +52,13 @@ interface Props {
  * 1. Inline add form in the timeline (no `initial`, all 3 type tabs visible)
  * 2. Edit dialog (pass `initial` + `lockType=true`)
  */
-export function ActivityForm({ initial, lockType, onSubmit, onCancel, isSubmitting, context, onDirtyChange }: Props) {
+export function ActivityForm({ initial, lockType, onSubmit, onCancel, isSubmitting, context, time, onDirtyChange }: Props) {
   const form = useForm<ActivityFormValues>({
     resolver: zodResolver(activityFormSchema),
-    defaultValues: activityFormDefaults(initial),
+    defaultValues: {
+      ...activityFormDefaults(initial),
+      ...(time?.start && { start_time: time.start, end_time: time.end ?? "" }),
+    },
   })
   const {
     register,
@@ -149,32 +154,23 @@ export function ActivityForm({ initial, lockType, onSubmit, onCancel, isSubmitti
 /** Which day (and near which destination) a new activity is added to. */
 function AddingTo({ context }: { context: NonNullable<Props["context"]> }) {
   return (
-    <aside
-      aria-label="Activity context"
-      className="grid gap-2 rounded-xl border border-primary/15 bg-primary/4 p-3 sm:grid-cols-2"
-    >
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm">
-        <CalendarDays className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
-        <span className="text-muted-foreground">Adding to</span>
-        <span className="font-semibold text-foreground">
+    <p className="flex items-center gap-3 rounded-xl bg-primary-soft px-4 py-3 text-sm text-primary-soft-foreground">
+      <CalendarDays className="size-5 shrink-0 text-primary" aria-hidden="true" />
+      <span className="min-w-0 wrap-anywhere">
+        Adding to{" "}
+        <span className="font-extrabold">
           Day {context.dayNumber} · {formatContextDate(context.date)}
         </span>
-      </div>
-      {context.destination && (
-        <div className="flex min-w-0 items-center gap-2 text-sm sm:justify-end">
-          <MapPin className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
-          <span className="shrink-0 text-muted-foreground">Near</span>
-          <span className="min-w-0 truncate font-semibold text-foreground">{context.destination}</span>
-        </div>
-      )}
-    </aside>
+        {context.destination && ` near ${context.destination}`}
+      </span>
+    </p>
   )
 }
 
 function formatContextDate(date: string) {
   const parsed = new Date(`${date}T00:00:00`)
   if (Number.isNaN(parsed.getTime())) return date
-  return parsed.toLocaleDateString("en-US", { month: "short", day: "numeric" })
+  return parsed.toLocaleDateString("en-GB", { day: "numeric", month: "short" })
 }
 
 export type { ActivityType }
