@@ -23,6 +23,7 @@ func (h *Handler) RegisterRoutes(g *echo.Group, authMiddleware echo.MiddlewareFu
 	g.GET("/days/:day_id/activities", middleware.WithUser(h.List), authMiddleware)
 	g.POST("/days/:day_id/activities", middleware.WithUser(h.Create), authMiddleware)
 	g.POST("/days/:day_id/activities/batch", middleware.WithUser(h.CreateBatch), authMiddleware)
+	g.POST("/days/:day_id/activities/move", middleware.WithUser(h.Move), authMiddleware)
 	g.PUT("/days/:day_id/activities/reorder", middleware.WithUser(h.Reorder), authMiddleware)
 	g.PUT("/activities/:id", middleware.WithUser(h.Update), authMiddleware)
 	g.DELETE("/activities/:id", middleware.WithUser(h.Delete), authMiddleware)
@@ -53,6 +54,9 @@ type updateRequest struct {
 type reorderRequest struct {
 	IDs []string `json:"ids"`
 }
+
+// maxMoveItems caps one move (a whole selected day fits easily).
+const maxMoveItems = 100
 
 func (h *Handler) List(c echo.Context, userID string) error {
 	dayID := c.Param("day_id")
@@ -131,6 +135,31 @@ func (h *Handler) CreateBatch(c echo.Context, userID string) error {
 		resp = append(resp, toResponse(&a))
 	}
 	return c.JSON(http.StatusCreated, map[string]any{"items": resp})
+}
+
+// Move moves activities of the same trip onto the day in the path and
+// returns that day's full list in its final order.
+func (h *Handler) Move(c echo.Context, userID string) error {
+	dayID := c.Param("day_id")
+	var req reorderRequest
+	if err := c.Bind(&req); err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, "invalid body")
+	}
+	if len(req.IDs) == 0 {
+		return echo.NewHTTPError(http.StatusBadRequest, "ids is required")
+	}
+	if len(req.IDs) > maxMoveItems {
+		return echo.NewHTTPError(http.StatusBadRequest, "too many ids (max 100)")
+	}
+	out, err := h.usecase.MoveToDay(c.Request().Context(), userID, dayID, req.IDs)
+	if err != nil {
+		return mapErr(err)
+	}
+	resp := make([]map[string]any, 0, len(out))
+	for _, a := range out {
+		resp = append(resp, toResponse(&a))
+	}
+	return c.JSON(http.StatusOK, map[string]any{"items": resp})
 }
 
 func (h *Handler) Update(c echo.Context, userID string) error {

@@ -11,7 +11,6 @@ import (
 type mockRepo struct {
 	activities map[string]*Activity
 	dayOwners  map[string]string // dayID → userID
-	dayIDs     map[string][]string
 
 	beginTxCalls  int
 	commitCalls   int
@@ -36,6 +35,10 @@ type mockRepo struct {
 	batchUpdateErr     error
 	batchInsertErr     error
 	batchInserted      []Activity
+
+	tripActs  []Activity // the trip's activities in trip order, for ListTripActivitiesByIDsTx
+	moveCalls int
+	movedIn   []Activity // tripActs rows MoveTx put on the day
 }
 
 type orderUpdate struct {
@@ -47,7 +50,6 @@ func newMockRepo() *mockRepo {
 	return &mockRepo{
 		activities: map[string]*Activity{},
 		dayOwners:  map[string]string{},
-		dayIDs:     map[string][]string{},
 	}
 }
 
@@ -146,10 +148,6 @@ func (m *mockRepo) UpdateOrderTx(_ context.Context, _ pgx.Tx, id string, order i
 	return nil
 }
 
-func (m *mockRepo) ListIDsByDay(_ context.Context, dayID string) ([]string, error) {
-	return m.dayIDs[dayID], nil
-}
-
 func (m *mockRepo) ListByTrip(_ context.Context, userID, tripID string) (map[string][]Activity, error) {
 	m.listByTripCalls = append(m.listByTripCalls, userID+"/"+tripID)
 	if m.listByDayIDsErr != nil {
@@ -202,6 +200,42 @@ func (m *mockRepo) ListByDayTx(_ context.Context, _ pgx.Tx, _ string) ([]Activit
 	return out, m.listByDayErr
 }
 
+func (m *mockRepo) LockTripDaysTx(_ context.Context, _ pgx.Tx, _ string) error { return nil }
+
+func (m *mockRepo) ListTripActivitiesByIDsTx(_ context.Context, _ pgx.Tx, _ string, ids []string) ([]Activity, error) {
+	out := []Activity{}
+	for _, a := range m.tripActs {
+		for _, id := range ids {
+			if a.ID == id {
+				out = append(out, a)
+			}
+		}
+	}
+	return out, nil
+}
+
+func (m *mockRepo) MoveTx(_ context.Context, _ pgx.Tx, dayID string, orderMap map[string]int) error {
+	m.moveCalls++
+	for _, a := range m.tripActs {
+		if _, ok := orderMap[a.ID]; ok && a.DayID != dayID {
+			m.movedIn = append(m.movedIn, a)
+		}
+	}
+	for id, order := range orderMap {
+		m.orderUpdates = append(m.orderUpdates, orderUpdate{id, order})
+	}
+	return nil
+}
+
+// actsWithIDs returns bare activities with the given IDs, in order.
+func actsWithIDs(ids ...string) []Activity {
+	out := make([]Activity, len(ids))
+	for i, id := range ids {
+		out[i] = Activity{ID: id, OrderIndex: i}
+	}
+	return out
+}
+
 // dayTitles is the day as ListByDay would return it after the call under
 // test: listByDayResult plus any InsertTx row, with order updates applied,
 // sorted by order_index (stable, like ORDER BY order_index, created_at).
@@ -210,6 +244,7 @@ func (m *mockRepo) dayTitles() []string {
 	if a, ok := m.activities["new-act-id"]; ok {
 		rows = append(rows, *a)
 	}
+	rows = append(rows, m.movedIn...)
 	for i := range rows {
 		if a, ok := m.activities[rows[i].ID]; ok {
 			rows[i].StartTime = a.StartTime

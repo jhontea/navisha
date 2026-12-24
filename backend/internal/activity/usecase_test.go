@@ -336,7 +336,7 @@ func TestUsecase_Delete_Success(t *testing.T) {
 func TestUsecase_Reorder_Success(t *testing.T) {
 	repo := newMockRepo()
 	repo.dayOwners["day-1"] = "user-1"
-	repo.dayIDs["day-1"] = []string{"a", "b", "c"}
+	repo.listByDayResult = actsWithIDs("a", "b", "c")
 	u := NewUsecase(repo)
 
 	if err := u.Reorder(context.Background(), "user-1", "day-1", []string{"c", "a", "b"}); err != nil {
@@ -376,22 +376,22 @@ func TestUsecase_Reorder_Forbidden(t *testing.T) {
 func TestUsecase_Reorder_MismatchExtraID(t *testing.T) {
 	repo := newMockRepo()
 	repo.dayOwners["day-1"] = "user-1"
-	repo.dayIDs["day-1"] = []string{"a", "b"}
+	repo.listByDayResult = actsWithIDs("a", "b")
 	u := NewUsecase(repo)
 
 	err := u.Reorder(context.Background(), "user-1", "day-1", []string{"a", "b", "c"})
 	if !errors.Is(err, ErrReorderMismatch) {
 		t.Errorf("err = %v, want ErrReorderMismatch", err)
 	}
-	if repo.beginTxCalls != 0 {
-		t.Errorf("tx opened before mismatch detected (begin=%d)", repo.beginTxCalls)
+	if repo.commitCalls != 0 || len(repo.orderUpdates) != 0 {
+		t.Errorf("wrote on mismatch: commit=%d updates=%d", repo.commitCalls, len(repo.orderUpdates))
 	}
 }
 
 func TestUsecase_Reorder_MismatchMissingID(t *testing.T) {
 	repo := newMockRepo()
 	repo.dayOwners["day-1"] = "user-1"
-	repo.dayIDs["day-1"] = []string{"a", "b", "c"}
+	repo.listByDayResult = actsWithIDs("a", "b", "c")
 	u := NewUsecase(repo)
 
 	err := u.Reorder(context.Background(), "user-1", "day-1", []string{"a", "b"})
@@ -403,7 +403,7 @@ func TestUsecase_Reorder_MismatchMissingID(t *testing.T) {
 func TestUsecase_Reorder_RollbackOnError(t *testing.T) {
 	repo := newMockRepo()
 	repo.dayOwners["day-1"] = "user-1"
-	repo.dayIDs["day-1"] = []string{"a", "b"}
+	repo.listByDayResult = actsWithIDs("a", "b")
 	repo.batchUpdateErr = errors.New("db failure")
 	u := NewUsecase(repo)
 
@@ -570,5 +570,94 @@ func TestUsecase_CreateBatch_ForeignDayForbidden(t *testing.T) {
 	}
 	if len(repo.batchInserted) != 0 {
 		t.Error("wrote rows to a foreign day")
+	}
+}
+
+// ---------- MoveToDay ----------
+
+// moveRepo: day-2 (target, user-1) holds 09:00 Breakfast, untimed Notes and
+// 18:00 Dinner; day-1 holds the rows to move, in trip order.
+func moveRepo() *mockRepo {
+	repo := newMockRepo()
+	repo.dayOwners["day-2"] = "user-1"
+	repo.listByDayResult = []Activity{
+		{ID: "b", DayID: "day-2", Title: "Breakfast", StartTime: "09:00", OrderIndex: 0},
+		{ID: "n", DayID: "day-2", Title: "Notes", OrderIndex: 3},
+		{ID: "d", DayID: "day-2", Title: "Dinner", StartTime: "18:00", OrderIndex: 7},
+	}
+	repo.tripActs = []Activity{
+		{ID: "x", DayID: "day-1", Title: "Untimed1", OrderIndex: 0},
+		{ID: "m", DayID: "day-1", Title: "Museum", StartTime: "10:00", OrderIndex: 1},
+		{ID: "y", DayID: "day-1", Title: "Untimed2", OrderIndex: 2},
+		{ID: "l", DayID: "day-1", Title: "Late", StartTime: "21:00", OrderIndex: 3},
+	}
+	repo.tripActs = append(repo.tripActs, repo.listByDayResult...)
+	return repo
+}
+
+func TestUsecase_MoveToDay_PlacesByTimeInTripOrder(t *testing.T) {
+	repo := moveRepo()
+	if _, err := NewUsecase(repo).MoveToDay(context.Background(), "user-1", "day-2", []string{"y", "l", "m", "x"}); err != nil {
+		t.Fatalf("MoveToDay: %v", err)
+	}
+	want := []string{"Breakfast", "Notes", "Museum", "Dinner", "Untimed1", "Untimed2", "Late"}
+	if got := repo.dayTitles(); !reflect.DeepEqual(got, want) {
+		t.Errorf("day = %v, want %v", got, want)
+	}
+	// The whole day is renumbered 0..n-1 so gaps from deletes cannot misplace rows.
+	orders := map[int]bool{}
+	for _, u := range repo.orderUpdates {
+		orders[u.order] = true
+	}
+	if len(repo.orderUpdates) != 7 || len(orders) != 7 {
+		t.Errorf("order updates = %v, want 7 distinct", repo.orderUpdates)
+	}
+}
+
+func TestUsecase_MoveToDay_DuplicateIDsCountOnce(t *testing.T) {
+	repo := moveRepo()
+	if _, err := NewUsecase(repo).MoveToDay(context.Background(), "user-1", "day-2", []string{"m", "M"}); err != nil {
+		t.Fatalf("MoveToDay: %v", err)
+	}
+	want := []string{"Breakfast", "Notes", "Museum", "Dinner"}
+	if got := repo.dayTitles(); !reflect.DeepEqual(got, want) {
+		t.Errorf("day = %v, want %v", got, want)
+	}
+}
+
+func TestUsecase_MoveToDay_UnknownIDMovesNothing(t *testing.T) {
+	repo := moveRepo()
+	_, err := NewUsecase(repo).MoveToDay(context.Background(), "user-1", "day-2", []string{"m", "other-trip"})
+	if !errors.Is(err, ErrNotFound) {
+		t.Fatalf("err = %v, want ErrNotFound", err)
+	}
+	if repo.moveCalls != 0 || repo.commitCalls != 0 {
+		t.Errorf("wrote on not found: move=%d commit=%d", repo.moveCalls, repo.commitCalls)
+	}
+}
+
+func TestUsecase_MoveToDay_AlreadyOnDayWritesNothing(t *testing.T) {
+	repo := moveRepo()
+	out, err := NewUsecase(repo).MoveToDay(context.Background(), "user-1", "day-2", []string{"d", "b"})
+	if err != nil {
+		t.Fatalf("MoveToDay: %v", err)
+	}
+	if repo.moveCalls != 0 || len(repo.orderUpdates) != 0 {
+		t.Errorf("wrote for rows already on the day: move=%d updates=%d", repo.moveCalls, len(repo.orderUpdates))
+	}
+	if len(out) != 3 {
+		t.Errorf("returned %d rows, want the day's 3", len(out))
+	}
+}
+
+func TestUsecase_MoveToDay_Forbidden(t *testing.T) {
+	repo := moveRepo()
+	repo.dayOwners["day-2"] = "user-other"
+	_, err := NewUsecase(repo).MoveToDay(context.Background(), "user-1", "day-2", []string{"m"})
+	if !errors.Is(err, apperr.ErrForbidden) {
+		t.Errorf("err = %v, want ErrForbidden", err)
+	}
+	if repo.beginTxCalls != 0 {
+		t.Errorf("tx opened for a forbidden day")
 	}
 }

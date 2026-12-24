@@ -74,7 +74,6 @@ func seededRepo() *mockRepo {
 	r.dayOwners["day-2"] = "other-user"
 	r.activities["act-1"] = &Activity{ID: "act-1", DayID: "day-1", Type: TypeNote, Title: "Old title", Payload: json.RawMessage(`{"content":"hi"}`)}
 	r.activities["act-2"] = &Activity{ID: "act-2", DayID: "day-2", Type: TypeNote, Title: "Not mine"}
-	r.dayIDs["day-1"] = []string{"act-1", "act-3"}
 	return r
 }
 
@@ -308,6 +307,7 @@ func TestHandler_Reorder(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			repo := seededRepo()
+			repo.listByDayResult = actsWithIDs("act-1", "act-3")
 			h := NewHandler(NewUsecase(repo))
 			rec, err := callHandler(t, h.Reorder, http.MethodPut, tc.body, handlerTestUser, map[string]string{"day_id": tc.dayID})
 			if got := statusOf(t, rec, err); got != tc.want {
@@ -376,4 +376,48 @@ func TestHandler_CreateBatch(t *testing.T) {
 			t.Errorf("status = %d, want 403", got)
 		}
 	})
+}
+
+func TestHandler_Move(t *testing.T) {
+	ids := func(n int) string {
+		parts := make([]string, n)
+		for i := range parts {
+			parts[i] = `"act-1"`
+		}
+		return `{"ids":[` + strings.Join(parts, ",") + `]}`
+	}
+	cases := []struct {
+		name  string
+		dayID string
+		body  string
+		want  int
+	}{
+		{"success", "day-1", `{"ids":["act-1"]}`, http.StatusOK},
+		{"malformed json", "day-1", `{"ids":`, http.StatusBadRequest},
+		{"empty ids", "day-1", `{"ids":[]}`, http.StatusBadRequest},
+		{"over limit", "day-1", ids(maxMoveItems + 1), http.StatusBadRequest},
+		{"at limit", "day-1", ids(maxMoveItems), http.StatusOK},
+		{"not found", "day-1", `{"ids":["zzz"]}`, http.StatusNotFound},
+		{"day not found", "missing", `{"ids":["act-1"]}`, http.StatusNotFound},
+		{"forbidden", "day-2", `{"ids":["act-1"]}`, http.StatusForbidden},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			repo := seededRepo()
+			repo.tripActs = []Activity{*repo.activities["act-1"]}
+			rec, err := callHandler(t, NewHandler(NewUsecase(repo)).Move, http.MethodPost, tc.body, handlerTestUser,
+				map[string]string{"day_id": tc.dayID})
+			if got := statusOf(t, rec, err); got != tc.want {
+				t.Fatalf("status = %d, want %d (err=%v)", got, tc.want, err)
+			}
+			if tc.want == http.StatusOK {
+				var body struct {
+					Items []map[string]any `json:"items"`
+				}
+				if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil || body.Items == nil {
+					t.Errorf("body = %s, want {items: [...]}", rec.Body.String())
+				}
+			}
+		})
+	}
 }
