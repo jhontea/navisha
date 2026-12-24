@@ -95,7 +95,7 @@ Kartu **tidak** memakai border.
 
 ## 3. Tipografi
 
-Satu huruf: **National Park** (`font-sans`; `font-display` sama). Dua bobot: `font-bold` (500) untuk teks, `font-extrabold` (700) untuk judul, tombol, dan label. `font-normal`–`font-semibold` jatuh ke 500. `h1`–`h3` otomatis 700.
+Dua huruf: **Figtree** (`font-sans`) untuk teks, **Gabarito** (`font-display`) untuk judul dan angka mulai 20px; `h1`, `h2`, dan `text-lg` ke atas otomatis Gabarito. Dua bobot: `font-bold` (500) untuk teks, `font-extrabold` (700) untuk judul, tombol, dan label. `font-normal`–`font-semibold` jatuh ke 500. `h1`–`h3` otomatis 700.
 
 | Token | Ukuran | Pakai |
 |---|---|---|
@@ -237,7 +237,7 @@ Aturan teknis:
 
 ## 8. Brand
 
-- Wordmark "Navisha" memakai National Park 700, tracking −0.02em.
+- Wordmark "Navisha" memakai Gabarito 700, tracking −0.02em.
 - Logomark (`BrandMark`): huruf "n" yang juga pintu terbuka, dengan matahari pagi di ambangnya. Biru `#1957C7` (dark `#A9C8F2`), coral `#FF8974`. Ikon aplikasi: "n" putih di kotak biru (`app/icon.svg`, `app/apple-icon.png`, `public/icons/`). Jangan digambar ulang atau diwarnai ulang.
 
 ## 9. Aksesibilitas
@@ -260,7 +260,7 @@ Aturan teknis:
 
 ## 11. Implementasi (ringkas)
 
-1. `app/layout.tsx`: National Park (variable) saja.
+1. `app/layout.tsx`: Figtree dan Gabarito (variable).
 2. `globals.css`: token §2 di `:root` (light) dan `.dark`. **Tema bawaan: light**, tidak mengikuti pengaturan OS. Dark hanya aktif jika user memilihnya lewat toggle (Terang / Gelap). Pilihan disimpan di cookie agar SSR tidak berkedip.
 3. `tailwind.config.ts`: `primary-soft`, `on-cover`, `map-*`, radius §4.1, fontSize §3.
 4. `/dev/ui` menampilkan semua token dan komponen §5 di light dan dark.
