@@ -21,24 +21,20 @@ describe("fetchHasSession", () => {
 })
 
 describe("SessionCta", () => {
-  const render = (signedIn: boolean, google: boolean) =>
+  const render = (signedIn: boolean) =>
     renderToStaticMarkup(
       <LandingSessionContext.Provider value={signedIn}>
-        <SessionCta google={google} />
+        <SessionCta>Start planning</SessionCta>
       </LandingSessionContext.Provider>,
     )
 
-  it("signed out keeps the sign-in CTAs", () => {
-    expect(render(false, true)).toContain("Continue with Google")
-    expect(render(false, true)).toContain('href="/login"')
-    expect(render(false, false)).toContain("Sign in")
+  it("signed out leads to the sign-in page", () => {
+    expect(render(false)).toContain("Start planning")
+    expect(render(false)).toContain('href="/login"')
   })
 
   it("signed in goes to the trips", () => {
-    for (const google of [true, false]) {
-      const html = render(true, google)
-      expect(html).toContain("Go to my trips")
-      expect(html).toContain('href="/trips"')
-    }
+    expect(render(true)).toContain("Go to my trips")
+    expect(render(true)).toContain('href="/trips"')
   })
 })

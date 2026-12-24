@@ -1,33 +1,35 @@
+import type { ReactNode } from "react"
 import Link from "next/link"
-import { BrandLogo } from "@/components/BrandLogo"
 
+import { BrandLogo } from "@/components/BrandLogo"
 import { buttonVariants } from "@/components/ui/button"
 import { SessionCta } from "./SessionCta"
-import { MobileMenu } from "./MobileMenu"
 
-const NAV_LINK =
-  "inline-flex h-10 items-center rounded-full px-4 text-sm font-bold text-muted-foreground hover:bg-card hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+/** Top row of every public page: the logo, then whatever the page needs. */
+export function PublicHeader({ children }: { children: ReactNode }) {
+  return (
+    <header className="mx-auto flex min-h-17 w-full max-w-max-width items-center justify-between gap-2 px-edge md:min-h-19 md:pb-3">
+      <Link href="/" className="flex min-h-11 shrink-0 items-center rounded-full" aria-label="Navisha home">
+        <BrandLogo />
+      </Link>
+      {children}
+    </header>
+  )
+}
 
 export function Navbar() {
   return (
-    <nav className="sticky top-[env(safe-area-inset-top)] z-50 h-16 w-full bg-background/90 backdrop-blur-sm" aria-label="Main navigation">
-      <div className="relative mx-auto flex h-full max-w-max-width items-center justify-between px-margin-mobile md:px-margin-desktop">
-        <Link href="/" className="flex min-h-11 shrink-0 items-center rounded-full" aria-label="Navisha home">
-          <BrandLogo />
+    <PublicHeader>
+      <nav className="hidden items-center gap-3 md:flex" aria-label="Main navigation">
+        {/* "/#…", not "#…": Privacy, Terms and Contact use this header too. */}
+        <Link href="/#features" className={buttonVariants({ variant: "ghost" })}>
+          Features
         </Link>
-
-        <div className="hidden items-center gap-1 sm:flex">
-          <a href="#features" className={NAV_LINK}>
-            Features
-          </a>
-          <a href="#how-it-works" className={NAV_LINK}>
-            How it works
-          </a>
-          <SessionCta className={buttonVariants({ className: "ml-2" })} />
-        </div>
-
-        <MobileMenu />
-      </div>
-    </nav>
+        <Link href="/#how-it-works" className={buttonVariants({ variant: "ghost" })}>
+          How it works
+        </Link>
+      </nav>
+      <SessionCta className={buttonVariants({ variant: "white" })}>Sign in</SessionCta>
+    </PublicHeader>
   )
 }

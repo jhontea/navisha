@@ -32,7 +32,7 @@ export function PublicPage({
               {meta}
             </span>
           )}
-          <h1 className="mt-4 text-balance font-display text-4xl font-extrabold leading-tight md:text-5xl">
+          <h1 className="mt-4 text-balance font-display text-4xl font-extrabold leading-tight">
             {title}
             {accent && <span className="opacity-70"> {accent}</span>}
           </h1>
