@@ -1,49 +1,51 @@
 "use client"
 
-import { NativeSelect } from "@/components/NativeSelect"
-import { Chip } from "@/components/Chip"
-import { useSearchParams } from "next/navigation"
 import { useState } from "react"
 import { AnimatePresence } from "motion/react"
-import { lazyPreload } from "@/lib/lazyPreload"
-import { usePrefetchOnIdle } from "@/lib/usePrefetchOnIdle"
-import { ChevronDown, MoreHorizontal, Pencil, Plus, Receipt, Trash2 } from "lucide-react"
+import { ChevronDown, MoreHorizontal, Pencil, Trash2 } from "lucide-react"
 
+import { Chip } from "@/components/Chip"
 import { Collapse } from "@/components/Collapse"
 import { EmptyState } from "@/components/EmptyState"
+import { LoadError } from "@/components/LoadError"
 import { MoneyText } from "@/components/MoneyText"
-import { FloatingAddButton, FloatingAddSpacer } from "@/components/FloatingAddButton"
+import { NativeSelect } from "@/components/NativeSelect"
 import { ResponsiveSheet } from "@/components/ResponsiveSheet"
+import { Sticker } from "@/components/Sticker"
 import { Button, buttonVariants } from "@/components/ui/button"
+import { Card } from "@/components/ui/card"
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
+import { lazyPreload } from "@/lib/lazyPreload"
 import { scheduleDelete, usePendingDeletes } from "@/lib/pendingDeletes"
+import { usePrefetchOnIdle } from "@/lib/usePrefetchOnIdle"
 import { cn } from "@/lib/utils"
 import { categoryRank, getCategoryColor } from "../categoryColors"
 import { useCreateExpense, useDeleteExpense, useExpenses, useUpdateExpense } from "../hooks/useExpenses"
 import type { CreateExpenseInput, Expense } from "../types"
+import { ExpenseRowsSkeleton } from "./BudgetSkeleton"
 
 const ExpenseForm = lazyPreload(
   () => import("./ExpenseForm").then((module) => module.ExpenseForm),
   () => <div className="h-64 animate-pulse rounded-xl bg-skeleton" />,
 )
 
+export type ExpenseSheet = { mode: "add" } | { mode: "edit"; expense: Expense } | null
+
 // date-* keep the per-date grouping; amount-* / category-* flatten into a single list.
 type SortMode = "date-desc" | "date-asc" | "amount-desc" | "amount-asc" | "category-asc"
 
 const SORT_OPTIONS: { value: SortMode; label: string }[] = [
-  { value: "date-desc", label: "Newest first" },
-  { value: "date-asc", label: "Oldest first" },
-  { value: "amount-desc", label: "Highest amount" },
-  { value: "amount-asc", label: "Lowest amount" },
+  { value: "date-desc", label: "Newest" },
+  { value: "date-asc", label: "Oldest" },
+  { value: "amount-desc", label: "Highest" },
+  { value: "amount-asc", label: "Lowest" },
   { value: "category-asc", label: "Category" },
 ]
-
-const MENU_ITEM = "min-h-10 px-3 text-sm"
 
 function formatShortDate(dateStr: string): string {
   if (!dateStr) return ""
@@ -69,17 +71,28 @@ interface Props {
   tripBaseCurrency: string
   tripStartDate?: string
   tripEndDate?: string
+  /** Only this day's expenses; null shows all, by date. */
+  day: string | null
+  onDayChange: (day: string | null) => void
+  sheet: ExpenseSheet
+  onSheetChange: (sheet: ExpenseSheet) => void
 }
 
 /** Expense list with category filter and sort; add and edit open in a sheet. */
-export function ExpenseSection({ tripId, tripBaseCurrency, tripStartDate, tripEndDate }: Props) {
+export function ExpenseSection({
+  tripId,
+  tripBaseCurrency,
+  tripStartDate,
+  tripEndDate,
+  day,
+  onDayChange,
+  sheet,
+  onSheetChange: setSheet,
+}: Props) {
   usePrefetchOnIdle(ExpenseForm.preload)
-  const { data, isLoading, isError } = useExpenses(tripId)
-  // `?add` opens the form at once: the "Add expense" link on the Trips page.
-  const openForm = useSearchParams().has("add")
-  const [sheet, setSheet] = useState<{ mode: "add" } | { mode: "edit"; expense: Expense } | null>(openForm ? { mode: "add" } : null)
+  const { data, isLoading, isError, isFetching, refetch } = useExpenses(tripId)
   const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(new Set())
-  const [sortMode, setSortMode] = useState<SortMode>("date-desc")
+  const [pickedSort, setPickedSort] = useState<SortMode | null>(null)
   const [categoryFilter, setCategoryFilter] = useState<string | null>(null)
 
   const createMut = useCreateExpense(tripId)
@@ -87,13 +100,23 @@ export function ExpenseSection({ tripId, tripBaseCurrency, tripStartDate, tripEn
   const deleteMut = useDeleteExpense(tripId)
 
   const pendingDeletes = usePendingDeletes()
-  const allItems = (data?.items ?? []).filter((e) => !pendingDeletes.has(e.id))
+  const tripItems = (data?.items ?? []).filter((e) => !pendingDeletes.has(e.id))
+  const allItems = day ? tripItems.filter((e) => e.expense_date === day) : tripItems
   const presentCategories = Array.from(new Set(allItems.map((e) => e.category as string))).sort(
     (a, b) => categoryRank(a) - categoryRank(b),
   )
   const activeFilter = categoryFilter && presentCategories.includes(categoryFilter) ? categoryFilter : null
   const items = activeFilter ? allItems.filter((e) => e.category === activeFilter) : allItems
+  // One day has nothing to sort by date.
+  const sortOptions = day ? SORT_OPTIONS.filter((o) => !o.value.startsWith("date")) : SORT_OPTIONS
+  const sortMode = sortOptions.find((o) => o.value === pickedSort)?.value ?? sortOptions[0].value
   const isDateSort = sortMode === "date-desc" || sortMode === "date-asc"
+  const total = items.reduce((sum, e) => sum + e.converted_amount, 0)
+
+  // A saved expense of another day would not be in this list: show its day.
+  const followSaved = (saved: Expense) => {
+    if (day && saved.expense_date !== day) onDayChange(saved.expense_date)
+  }
 
   const grouped: { date: string; expenses: Expense[] }[] = []
   if (isDateSort) {
@@ -125,22 +148,20 @@ export function ExpenseSection({ tripId, tripBaseCurrency, tripStartDate, tripEn
   function renderRow(e: Expense) {
     const cfg = getCategoryColor(e.category)
     const sameCurrency = e.currency === e.base_currency
-    const meta = [cfg.label, !isDateSort ? formatShortDate(e.expense_date) : null, e.note || null]
+    const meta = [cfg.label, !isDateSort && !day ? formatShortDate(e.expense_date) : null, e.note || null]
       .filter(Boolean)
       .join(" · ")
 
     return (
       <Collapse key={e.id} as="li" rowId={e.id}>
-        <div className="flex items-center gap-3 px-3 py-3 sm:px-4">
-          <span className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-full", cfg.bg)}>
-            <cfg.Icon className={cn("h-4 w-4", cfg.text)} aria-hidden="true" />
-          </span>
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-bold text-foreground">{e.title}</p>
-            <p className="truncate text-xs text-muted-foreground">{meta}</p>
+        <div className="flex items-center gap-2 border-t py-2 md:gap-3">
+          <Sticker name={cfg.sticker} className="hidden md:block" />
+          <div className="min-w-0 flex-1 wrap-anywhere">
+            <h3 className="line-clamp-2 text-sm tracking-tight text-foreground md:text-base">{e.title}</h3>
+            <p className="line-clamp-2 text-xs text-muted-foreground md:text-sm">{meta}</p>
           </div>
           <div className="shrink-0 text-right">
-            <MoneyText amount={e.amount} currency={e.currency} className="block text-sm font-extrabold text-foreground" />
+            <MoneyText amount={e.amount} currency={e.currency} className="block text-sm font-extrabold text-foreground md:text-base" />
             {!sameCurrency && (
               <span className="block text-xs text-muted-foreground">
                 ≈ <MoneyText amount={e.converted_amount} currency={e.base_currency} />
@@ -148,19 +169,15 @@ export function ExpenseSection({ tripId, tripBaseCurrency, tripStartDate, tripEn
             )}
           </div>
           <DropdownMenu>
-            <DropdownMenuTrigger
-              aria-label={`Actions for ${e.title}`}
-              className={buttonVariants({ variant: "ghost", size: "icon-sm", className: "-mr-1 shrink-0 text-muted-foreground" })}
-            >
-              <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
+            <DropdownMenuTrigger aria-label={`${e.title} options`} className={buttonVariants({ variant: "ghost", size: "icon", className: "-mr-3" })}>
+              <MoreHorizontal aria-hidden="true" />
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-40">
-              <DropdownMenuItem className={MENU_ITEM} onClick={() => setSheet({ mode: "edit", expense: e })}>
+            <DropdownMenuContent align="end" className="w-52">
+              <DropdownMenuItem onClick={() => setSheet({ mode: "edit", expense: e })}>
                 <Pencil aria-hidden="true" />
-                Edit
+                Edit expense
               </DropdownMenuItem>
               <DropdownMenuItem
-                className={MENU_ITEM}
                 variant="destructive"
                 onClick={() =>
                   scheduleDelete({
@@ -172,7 +189,7 @@ export function ExpenseSection({ tripId, tripBaseCurrency, tripStartDate, tripEn
                 }
               >
                 <Trash2 aria-hidden="true" />
-                Delete
+                Delete expense
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -182,84 +199,73 @@ export function ExpenseSection({ tripId, tripBaseCurrency, tripStartDate, tripEn
   }
 
   return (
-    <section aria-labelledby="expenses-heading">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 id="expenses-heading" className="font-display text-xl font-extrabold text-foreground">
-            Expenses
-          </h2>
-          {allItems.length > 0 && (
-            <p className="text-sm text-muted-foreground">
+    <Card render={<section aria-labelledby="expenses-heading" />} className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+        <h2 id="expenses-heading" className="font-display text-xl font-extrabold text-foreground">
+          Expenses {day && <span className="font-bold text-muted-foreground">{formatShortDate(day)}</span>}
+        </h2>
+        {day ? (
+          <MoneyText amount={total} currency={tripBaseCurrency} className="text-xl font-extrabold tracking-tight text-primary" />
+        ) : (
+          allItems.length > 0 && (
+            <p className="text-xs text-muted-foreground md:text-sm">
               {allItems.length} {allItems.length === 1 ? "expense" : "expenses"}
             </p>
+          )
+        )}
+      </div>
+
+      {(presentCategories.length > 1 || allItems.length > 1) && (
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          {presentCategories.length > 1 && (
+            <div className="flex flex-wrap gap-2" role="group" aria-label="Filter by category">
+              {[null, ...presentCategories].map((category) => (
+                <Chip key={category ?? "all"} pressed={activeFilter === category} onClick={() => setCategoryFilter(category)} className="px-3">
+                  {category ? getCategoryColor(category).label : "All"}
+                </Chip>
+              ))}
+            </div>
           )}
-        </div>
-        <div className="flex items-center gap-2">
           {allItems.length > 1 && (
             <NativeSelect
               value={sortMode}
-              onChange={(e) => setSortMode(e.target.value as SortMode)}
+              onChange={(e) => setPickedSort(e.target.value as SortMode)}
               aria-label="Sort expenses"
-              className="w-auto bg-card"
+              className="ml-auto min-h-11 w-auto rounded-full border-transparent bg-primary-soft py-0 text-sm font-extrabold text-primary-soft-foreground md:text-sm"
             >
-              {SORT_OPTIONS.map((opt) => (
+              {sortOptions.map((opt) => (
                 <option key={opt.value} value={opt.value}>
                   {opt.label}
                 </option>
               ))}
             </NativeSelect>
           )}
-          <Button onClick={() => setSheet({ mode: "add" })}>
-            <Plus aria-hidden="true" />
-            Add expense
-          </Button>
-        </div>
-      </div>
-
-      {presentCategories.length > 1 && (
-        <div className="-mx-1 mb-3 flex gap-2 overflow-x-auto px-1 pb-1 scrollbar-none lg:flex-wrap lg:overflow-visible" role="group" aria-label="Filter by category">
-          {[null, ...presentCategories].map((category) => {
-            const pressed = activeFilter === category
-            const label = category ? getCategoryColor(category).label : "All"
-            return (
-              <Chip key={category ?? "all"} pressed={pressed} onClick={() => setCategoryFilter(category)}>
-                {label}
-              </Chip>
-            )
-          })}
         </div>
       )}
 
-      {isLoading && (
-        <div className="space-y-2" aria-label="Loading expenses">
-          {[1, 2, 3].map((i) => (
-            <div key={i} className="h-16 animate-pulse rounded-xl bg-skeleton" />
-          ))}
-        </div>
-      )}
+      {isLoading && <ExpenseRowsSkeleton />}
 
-      {isError && (
-        <p role="alert" className="rounded-2xl bg-destructive-bg p-6 text-center text-sm text-destructive">
-          Couldn&apos;t load expenses. Check your connection and reload the page.
-        </p>
-      )}
+      {isError && !data && <LoadError title="Couldn’t load your expenses" retrying={isFetching} onRetry={() => void refetch()} />}
 
-      {/* Each child pads its own bottom (pb-4) so an exiting one shrinks to 0; -mb-4 drops the last gap.
-          Keyed by sort kind so switching sort swaps lists without animating. */}
-      {!isLoading && !isError && (
-        <div key={isDateSort ? "date" : "flat"} className="-mb-4">
+      {/* Keyed by day and sort kind, so switching swaps lists without animating. */}
+      {data && (
+        <div key={day ?? (isDateSort ? "date" : "flat")}>
           <AnimatePresence initial={false}>
-            {allItems.length === 0 && (
+            {tripItems.length === 0 && (
               <Collapse key="empty">
-                <div className="pb-4">
-                  <EmptyState
-                    icon={Receipt}
-                    size="sm"
-                    title="No expenses yet"
-                    description="Add what you spend on food, transport and activities to track your budget."
-                    className="rounded-2xl border-2 border-dashed bg-card/60"
-                  />
-                </div>
+                <EmptyState
+                  illustration={<Sticker name="shopping" className="size-16 md:size-16" />}
+                  size="sm"
+                  title="No expenses yet"
+                  description="Add what you spend on food, transport and activities to track your budget."
+                />
+              </Collapse>
+            )}
+            {day && tripItems.length > 0 && items.length === 0 && (
+              <Collapse key="day-empty">
+                <p role="status" className="text-sm text-muted-foreground">
+                  No expenses for this day.
+                </p>
               </Collapse>
             )}
             {grouped.map((group) => {
@@ -268,43 +274,45 @@ export function ExpenseSection({ tripId, tripBaseCurrency, tripStartDate, tripEn
               const isCollapsed = collapsedGroups.has(group.date)
               return (
                 <Collapse key={group.date}>
-                  <div className="pb-4">
-                    {/* eslint-disable-next-line no-restricted-syntax -- collapsible date-group header row */}
-                    <button
-                      type="button"
-                      onClick={() => toggleGroup(group.date)}
-                      aria-expanded={!isCollapsed}
-                      className="-mx-1 mb-1 flex min-h-11 w-[calc(100%+0.5rem)] items-center justify-between gap-3 rounded-lg px-1 text-sm hover:bg-muted/60 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
-                    >
-                      <span className="flex items-center gap-2 font-display font-extrabold text-foreground">
-                        <ChevronDown
-                          className={cn("h-4 w-4 text-muted-foreground transition-transform", isCollapsed && "-rotate-90")}
-                          aria-hidden="true"
-                        />
-                        {formatGroupDate(group.date)}
-                      </span>
-                      <MoneyText amount={groupTotal} currency={baseCurrency} className="text-muted-foreground" />
-                    </button>
-                    {!isCollapsed && (
-                      <ul className="divide-y overflow-hidden rounded-2xl border bg-card shadow-card">
-                        <AnimatePresence initial={false}>{group.expenses.map(renderRow)}</AnimatePresence>
-                      </ul>
-                    )}
-                  </div>
+                  {/* eslint-disable-next-line no-restricted-syntax -- collapsible date-group header row */}
+                  <button
+                    type="button"
+                    onClick={() => toggleGroup(group.date)}
+                    aria-expanded={!isCollapsed}
+                    className="flex min-h-11 w-full items-center justify-between gap-3 border-t text-sm font-extrabold text-foreground transition-colors hover:text-primary focus-visible:-outline-offset-3"
+                  >
+                    <span className="flex items-center gap-2">
+                      <ChevronDown
+                        className={cn("size-5 text-primary transition-[rotate] duration-150", isCollapsed && "-rotate-90")}
+                        aria-hidden="true"
+                      />
+                      {formatGroupDate(group.date)}
+                    </span>
+                    <MoneyText amount={groupTotal} currency={baseCurrency} className="text-muted-foreground" />
+                  </button>
+                  {!isCollapsed && (
+                    <ul className="pb-2">
+                      <AnimatePresence initial={false}>{group.expenses.map(renderRow)}</AnimatePresence>
+                    </ul>
+                  )}
                 </Collapse>
               )
             })}
             {!isDateSort && flatSorted.length > 0 && (
               <Collapse key="flat">
-                <div className="pb-4">
-                  <ul className="divide-y overflow-hidden rounded-2xl border bg-card shadow-card">
-                    <AnimatePresence initial={false}>{flatSorted.map(renderRow)}</AnimatePresence>
-                  </ul>
-                </div>
+                <ul>
+                  <AnimatePresence initial={false}>{flatSorted.map(renderRow)}</AnimatePresence>
+                </ul>
               </Collapse>
             )}
           </AnimatePresence>
         </div>
+      )}
+
+      {day && tripItems.length > allItems.length && (
+        <Button variant="soft" onClick={() => onDayChange(null)}>
+          Show all {tripItems.length} expenses
+        </Button>
       )}
 
       <ResponsiveSheet
@@ -320,7 +328,7 @@ export function ExpenseSection({ tripId, tripBaseCurrency, tripStartDate, tripEn
             isSubmitting={createMut.isPending}
             onCancel={() => setSheet(null)}
             onSubmit={async (input: CreateExpenseInput) => {
-              await createMut.mutateAsync(input)
+              followSaved(await createMut.mutateAsync(input))
               setSheet(null)
             }}
           />
@@ -332,15 +340,12 @@ export function ExpenseSection({ tripId, tripBaseCurrency, tripStartDate, tripEn
             isSubmitting={updateMut.isPending}
             onCancel={() => setSheet(null)}
             onSubmit={async (input) => {
-              await updateMut.mutateAsync(input)
+              followSaved(await updateMut.mutateAsync(input))
               setSheet(null)
             }}
           />
         )}
       </ResponsiveSheet>
-
-      <FloatingAddButton label="Add expense" onClick={() => setSheet({ mode: "add" })} />
-      <FloatingAddSpacer />
-    </section>
+    </Card>
   )
 }

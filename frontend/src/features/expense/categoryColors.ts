@@ -1,25 +1,17 @@
-import { Hotel, Bus, UtensilsCrossed, Ticket, Gift, ShoppingBag, Receipt } from "lucide-react"
-import type { ComponentType } from "react"
+import type { StickerName } from "@/components/Sticker"
 
 /**
- * Canonical category color map — single source of truth.
- * Used by ExpenseSection, ExpenseForm, BudgetForm, BudgetSummary.
- *
- * Colors come from the --cat-* tokens (docs/DESIGN.md §12). `text` tints
- * icons only; labels and values use text tokens (text-foreground /
- * text-muted-foreground), never the category color.
+ * Canonical category map: chart color (the --cat-* tokens, docs/DESIGN.md §12), sticker and
+ * label. The color is only ever a bar or a dot next to the label, never text.
  */
-export const CATEGORY_COLORS: Record<
-  string,
-  { bg: string; text: string; border: string; bar: string; emoji: string; Icon: ComponentType<{ className?: string }>; label: string }
-> = {
-  accommodation: { bg: "bg-cat-stay/10",      text: "text-cat-stay",      border: "border-l-cat-stay",      bar: "bg-cat-stay",      emoji: "🏨", Icon: Hotel,           label: "Stay"      },
-  transport:     { bg: "bg-cat-transport/10", text: "text-cat-transport", border: "border-l-cat-transport", bar: "bg-cat-transport", emoji: "✈️", Icon: Bus,             label: "Transport" },
-  food:          { bg: "bg-cat-food/10",      text: "text-cat-food",      border: "border-l-cat-food",      bar: "bg-cat-food",      emoji: "🍜", Icon: UtensilsCrossed, label: "Food"      },
-  activity:      { bg: "bg-cat-activity/10",  text: "text-cat-activity",  border: "border-l-cat-activity",  bar: "bg-cat-activity",  emoji: "🎭", Icon: Ticket,          label: "Activity"  },
-  souvenir:      { bg: "bg-cat-gift/10",      text: "text-cat-gift",      border: "border-l-cat-gift",      bar: "bg-cat-gift",      emoji: "🎁", Icon: Gift,            label: "Gift"      },
-  shopping:      { bg: "bg-cat-shopping/10",  text: "text-cat-shopping",  border: "border-l-cat-shopping",  bar: "bg-cat-shopping",  emoji: "🛍️", Icon: ShoppingBag,    label: "Shopping"  },
-  other:         { bg: "bg-cat-other/10",     text: "text-cat-other",     border: "border-l-cat-other",     bar: "bg-cat-other",     emoji: "📌", Icon: Receipt,         label: "Other"     },
+export const CATEGORY_COLORS: Record<string, { bar: string; sticker: StickerName; label: string }> = {
+  accommodation: { bar: "bg-cat-stay", sticker: "hotel", label: "Stay" },
+  transport: { bar: "bg-cat-transport", sticker: "flight", label: "Transport" },
+  food: { bar: "bg-cat-food", sticker: "food", label: "Food" },
+  activity: { bar: "bg-cat-activity", sticker: "ticket", label: "Activity" },
+  souvenir: { bar: "bg-cat-gift", sticker: "gift", label: "Gift" },
+  shopping: { bar: "bg-cat-shopping", sticker: "shopping", label: "Shopping" },
+  other: { bar: "bg-cat-other", sticker: "pin", label: "Other" },
 }
 
 /**

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { budgetStatus, buildCategoryRows, buildDailyTotals, categoryScale } from "./budget"
+import { budgetStatus, buildCategoryRows, buildDailyTotals, dailyAllowance } from "./budget"
 
 describe("budgetStatus", () => {
   it("has no ratio without a budget", () => {
@@ -27,12 +27,6 @@ describe("buildCategoryRows", () => {
     expect(rows[1]).toEqual({ category: "transport", spent: 0, planned: 400, over: false })
     expect(rows[2]).toEqual({ category: "food", spent: 300, planned: 200, over: true })
     expect(rows[0].planned).toBeNull()
-  })
-
-  it("scales bars to the largest spent or planned value", () => {
-    const rows = buildCategoryRows([{ category: "food", total: 300 }], { food: 500 })
-    expect(categoryScale(rows)).toBe(500)
-    expect(categoryScale([])).toBe(0)
   })
 })
 
@@ -64,5 +58,25 @@ describe("buildDailyTotals", () => {
     const result = buildDailyTotals([], days)
     expect(result.days.map((d) => d.total)).toEqual([0, 0])
     expect(result.max).toBe(0)
+  })
+})
+
+describe("dailyAllowance", () => {
+  const on = (day: string) => new Date(`${day}T10:00:00`)
+  const left = (remaining: number | null, day: string) => dailyAllowance(remaining, "2026-12-21", "2026-12-25", on(day))
+
+  it("spreads what is left over the days left, today included", () => {
+    expect(left(6_000_000, "2026-12-23")).toEqual({ perDay: 2_000_000, text: "a day for the 3 days left, today included" })
+    expect(left(6_000_000, "2026-12-25")).toEqual({ perDay: 6_000_000, text: "for today, the last day" })
+  })
+
+  it("uses the whole trip before it starts", () => {
+    expect(left(5_000_000, "2026-12-01")).toEqual({ perDay: 1_000_000, text: "a day for 5 days" })
+  })
+
+  it("is silent when over budget, without a budget, or after the trip", () => {
+    expect(left(-1, "2026-12-23")).toBeNull()
+    expect(left(null, "2026-12-23")).toBeNull()
+    expect(left(100, "2027-01-02")).toBeNull()
   })
 })
