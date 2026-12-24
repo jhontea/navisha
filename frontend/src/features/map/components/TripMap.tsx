@@ -1,235 +1,309 @@
 "use client"
 
-import { Chip } from "@/components/Chip"
-import { useCallback, useEffect, useRef, useState } from "react"
+import { useRef, useState } from "react"
+import Link from "next/link"
 import { useSearchParams } from "next/navigation"
-import { AlertTriangle, ExternalLink, MapPin, Route, X } from "lucide-react"
+import { AlertTriangle, ChevronRight, MapPin, Navigation, Ticket } from "lucide-react"
 
-import { IconButton } from "@/components/IconButton"
-import { buttonVariants, Button } from "@/components/ui/button"
-import { formatWeekdayDate } from "@/lib/calendar"
-import { cn } from "@/lib/utils"
-import { buildMapsDirectionsUrl, buildMapsPinUrl, hasValidCoords, MAX_WAYPOINTS } from "@/features/trip/lib/mapsUrl"
+import { ALL_DAYS, DateCircles } from "@/components/DateCircles"
+import { EmptyState } from "@/components/EmptyState"
+import { Notice } from "@/components/Notice"
+import { Sticker } from "@/components/Sticker"
+import { buttonVariants } from "@/components/ui/button"
+import { Card } from "@/components/ui/card"
+import { DirectionsButton } from "@/features/activity/components/PlanRow"
+import { dayRow } from "@/features/activity/lib/dayRow"
+import { buildStaticItems } from "@/features/activity/lib/timeline"
+import { useTransportations } from "@/features/transportation/hooks/useTransportations"
+import { buildMapsDirectionsUrl, hasValidCoords, MAX_WAYPOINTS } from "@/features/trip/lib/mapsUrl"
+import { toLocalISODate } from "@/features/trip/lib/status"
 import type { Day } from "@/features/trip/types"
-import { useTripLocations, type LocationPoint } from "../hooks/useTripLocations"
-import { colorForDay } from "./mapColors"
-import { MAP_ENABLED, MapCanvas } from "./MapCanvas"
+import { formatWeekdayDate } from "@/lib/calendar"
+import { useNow } from "@/lib/useNow"
+import { cn } from "@/lib/utils"
+import { useTripLocations, type DayLocations, type LocationPoint, type UnpinnedPlace } from "../hooks/useTripLocations"
+import { MapCanvas } from "./MapCanvas"
+import { MAP_HEIGHT, TripMapSkeleton } from "./TripMapSkeleton"
 
 /**
- * Map tab: the map with a floating day filter, and the places in order next
- * to it (below it on phones). Selecting a place highlights its pin and vice
- * versa; on phones the picked place also shows as a card over the map.
+ * Map tab: the map with the day picker over it, and the places in order in a panel (over the
+ * map on desktop, below it on phones, where Google's logo must stay in view). Choosing a
+ * place in either one marks it in the other.
  */
 export function TripMap({ tripId, days }: { tripId: string; days: Day[] }) {
   const { isLoading, isError, byDay, unpinned } = useTripLocations(tripId, days)
-  // null = all days. `?day=` comes from the itinerary's "Day map" link.
-  const [pickedDay, setActiveDay] = useState<string | null>(useSearchParams().get("day"))
-  const [selectedActivityId, setSelectedActivityId] = useState<string | null>(null)
-  const rowRefs = useRef<Map<string, HTMLLIElement | null>>(new Map())
+  const today = toLocalISODate(useNow())
+  // `?day=` comes from the "Day map" links; without it, every day shows.
+  const [pickedDay, setPickedDay] = useState(useSearchParams().get("day"))
+  const [picked, setPicked] = useState<string | null>(null)
+  const listRef = useRef<HTMLDivElement>(null)
 
-  useEffect(() => {
-    if (selectedActivityId) rowRefs.current.get(selectedActivityId)?.scrollIntoView({ behavior: "smooth", block: "nearest" })
-  }, [selectedActivityId])
-
-  const handleSelect = useCallback((p: LocationPoint) => setSelectedActivityId(p.activityId), [])
-  const openPin = useCallback((p: LocationPoint) => {
-    const url = hasValidCoords(p.lat, p.lng) ? buildMapsPinUrl(p.lat, p.lng, p.title) : "https://www.google.com/maps/"
-    window.open(url, "_blank", "noopener,noreferrer")
-  }, [])
-
-  if (!MAP_ENABLED) {
-    return (
-      <p className="rounded-2xl border-2 border-dashed bg-card/60 p-6 text-sm text-muted-foreground">
-        The map is turned off for this deployment.
-      </p>
-    )
-  }
-
-  if (isLoading) return <div className="h-[60vh] animate-pulse rounded-xl bg-skeleton" aria-label="Loading map" />
-
+  if (isLoading) return <TripMapSkeleton />
   if (isError) {
     return (
-      <p role="alert" className="rounded-2xl bg-destructive-bg p-6 text-center text-sm text-destructive">
-        Couldn&apos;t load the places for this map. Reload the page to try again.
-      </p>
+      <Notice tone="error" title="Couldn’t load the places for this map" className="mx-edge md:mx-0">
+        Reload the page to try again.
+      </Notice>
     )
   }
-
-  const daysWithPlaces = byDay.filter((d) => d.points.length > 0)
-  const activeDay = daysWithPlaces.some((d) => d.dayId === pickedDay) ? pickedDay : null
-  const visibleByDay = activeDay === null ? daysWithPlaces : daysWithPlaces.filter((d) => d.dayId === activeDay)
-  const visiblePoints = visibleByDay.flatMap((d) => d.points)
-  const visiblePlaces = visiblePoints.filter((p) => p.kind === "place").length
-  const directionsUrl =
-    buildMapsDirectionsUrl(visiblePoints.filter((p) => hasValidCoords(p.lat, p.lng)).slice(0, MAX_WAYPOINTS)) ?? null
-
-  if (daysWithPlaces.length === 0) {
+  if (byDay.every((d) => d.points.length === 0)) {
     return (
-      <div className="flex flex-col items-center rounded-2xl border-2 border-dashed bg-card/60 px-6 py-12 text-center">
-        <MapPin className="h-6 w-6 text-muted-foreground" aria-hidden="true" />
-        <p className="mt-2 text-sm font-medium text-foreground">No places on the map yet</p>
-        <p className="mt-1 max-w-sm text-sm text-muted-foreground">
-          {unpinned > 0
-            ? `${unpinned} ${unpinned === 1 ? "place in this trip couldn't" : "places in this trip couldn't"} be found on the map automatically. Open ${unpinned === 1 ? "it" : "them"} in the Itinerary to pick the exact spot.`
-            : "Add a location to an activity in the Itinerary and it will show up here, in order, for each day."}
-        </p>
+      <div className="flex flex-col gap-4 px-edge md:px-0">
+        <Card>
+          <EmptyState
+            illustration={<Sticker name="pin" className="size-16 md:size-16" />}
+            title="No places on the map yet"
+            description="Add a place to a day and it shows up here, in order."
+            action={
+              <Link href={`/trips/${tripId}`} className={buttonVariants()}>
+                Open the itinerary
+              </Link>
+            }
+          />
+        </Card>
+        <UnpinnedPlaces tripId={tripId} places={unpinned} />
       </div>
     )
   }
 
-  const selectedPoint = visiblePoints.find((p) => p.activityId === selectedActivityId) ?? null
-  const placeNumber = (p: LocationPoint) => {
-    const day = visibleByDay.find((d) => d.dayId === p.dayId)
-    if (!day || p.kind === "stay") return null
-    return day.points.slice(0, day.points.indexOf(p) + 1).filter((x) => x.kind !== "stay").length
+  const day = days.find((d) => d.id === pickedDay) ?? null
+  const shown = day ? byDay.filter((d) => d.dayId === day.id) : byDay.filter((d) => d.points.length > 0)
+  const points = shown.flatMap((d) => d.points)
+  // One day starts with its first place marked, like the list under it.
+  const selected = points.some((p) => p.activityId === picked)
+    ? picked
+    : day
+      ? ((points.find((p) => p.kind === "place") ?? points[0])?.activityId ?? null)
+      : null
+
+  const pickOnMap = (id: string) => {
+    setPicked(id)
+    const row = [...(listRef.current?.querySelectorAll("[data-point]") ?? [])].find((el) => el.getAttribute("data-point") === id)
+    row?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "nearest" })
   }
 
   return (
-    // One map element: first on phones, the wide right column from lg (order
-    // swap, so the map is never mounted twice).
-    <div className="grid gap-4 lg:h-[calc(100vh-11rem)] lg:min-h-136 lg:grid-cols-[minmax(0,24rem)_minmax(0,1fr)]">
-      <div className="relative h-[62vh] min-h-80 overflow-hidden rounded-2xl border bg-card shadow-card lg:order-2 lg:h-auto">
+    <div className="relative">
+      <DateCircles
+        aria-label="Show day"
+        floating
+        days={[ALL_DAYS, ...days.map((d) => ({ id: d.id, date: d.date, hasItems: byDay.some((b) => b.dayId === d.id && b.points.length > 0) }))]}
+        value={day?.id ?? ALL_DAYS.id}
+        onChange={(id) => {
+          setPicked(null)
+          setPickedDay(id)
+        }}
+        today={today}
+        className="absolute inset-x-1.5 top-0 z-10 mx-0 gap-1 px-0 pt-1 md:right-20 md:left-107 md:max-w-122 md:gap-2 md:px-1.5 md:pt-4"
+      />
+      {/* 16px corners at the bottom: Google's own links there may not be clipped. */}
+      <div className={cn("overflow-hidden bg-map-land md:rounded-t-3xl md:rounded-b-lg", MAP_HEIGHT)}>
         <MapCanvas
-          visibleByDay={visibleByDay}
-          selectedActivityId={selectedActivityId}
-          onSelectActivity={handleSelect}
-          onOpenInMaps={openPin}
+          layout="page"
+          visibleByDay={shown}
+          home={byDay}
+          labels={day ? "time" : "day"}
+          selectedActivityId={selected}
+          focusActivityId={picked}
+          onSelectActivity={pickOnMap}
         />
-
-        {/* Day filter floats on the map (clear of the zoom controls on the right). */}
-        <div
-          role="group"
-          aria-label="Show day"
-          className="absolute left-3 right-14 top-3 z-10 flex gap-2 overflow-x-auto p-0.5 scrollbar-none"
-        >
-          <Chip pressed={activeDay === null} onClick={() => setActiveDay(null)} className="shadow-card">
-            All days
-          </Chip>
-          {daysWithPlaces.map((d) => {
-            const pressed = activeDay === d.dayId
-            return (
-              <Chip key={d.dayId} pressed={pressed} onClick={() => setActiveDay(pressed ? null : d.dayId)} className="shadow-card">
-                <span className="h-2 w-2 rounded-full" style={{ backgroundColor: colorForDay(d.dayNumber) }} aria-hidden="true" />
-                Day {d.dayNumber}
-              </Chip>
-            )
-          })}
-        </div>
-
-        {/* Phones: the picked place as a card over the bottom of the map. */}
-        {selectedPoint && (
-          <div className="absolute inset-x-3 bottom-3 z-10 flex items-start gap-3 rounded-2xl border bg-card p-3 shadow-overlay lg:hidden">
-            <PointBadge point={selectedPoint} number={placeNumber(selectedPoint)} />
-            <div className="min-w-0 flex-1">
-              <p className="font-display text-base font-extrabold leading-snug text-foreground">{selectedPoint.title}</p>
-              {selectedPoint.address && <p className="line-clamp-2 text-xs text-muted-foreground">{selectedPoint.address}</p>}
-              <Button type="button" size="sm" variant="soft" className="mt-2" onClick={() => openPin(selectedPoint)}>
-                <ExternalLink aria-hidden="true" />
-                Open in Google Maps
-              </Button>
-            </div>
-            <IconButton label="Close" icon={<X />} size="sm" className="-mr-1 -mt-1 shrink-0 text-muted-foreground" onClick={() => setSelectedActivityId(null)} />
-          </div>
-        )}
       </div>
-
-      <div className="flex min-h-0 flex-col overflow-hidden rounded-2xl border bg-card shadow-card lg:order-1">
-        {unpinned > 0 && (
-          <p className="border-b bg-warning-bg px-4 py-2 text-xs text-foreground">
-            {unpinned} {unpinned === 1 ? "place isn't" : "places aren't"} on the map yet. Open {unpinned === 1 ? "it" : "them"} in
-            the Itinerary to pick the exact spot.
-          </p>
-        )}
-        <ol className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
-          {visibleByDay.map((d) => (
-            <li key={d.dayId}>
-              <p className="sticky top-0 z-10 flex items-center gap-2 bg-card px-3 pb-1.5 pt-3 font-display text-base font-extrabold text-foreground">
-                <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: colorForDay(d.dayNumber) }} aria-hidden="true" />
-                Day {d.dayNumber}
-                <span className="text-muted-foreground">· {formatWeekdayDate(d.date)}</span>
-              </p>
-              <ol className="space-y-1">
-                {d.points.map((p) => (
-                  <li
-                    key={p.activityId}
-                    ref={(el) => {
-                      rowRefs.current.set(p.activityId, el)
-                    }}
-                    className={cn(
-                      "flex items-start gap-1 rounded-xl px-1 transition-colors",
-                      selectedActivityId === p.activityId ? "bg-primary-soft" : "hover:bg-muted",
-                    )}
-                  >
-                    {/* eslint-disable-next-line no-restricted-syntax -- selectable place row synced with the map */}
-                    <button
-                      type="button"
-                      onClick={() => handleSelect(p)}
-                      aria-pressed={selectedActivityId === p.activityId}
-                      className="flex min-h-11 min-w-0 flex-1 items-start gap-3 rounded-xl px-2 py-2 text-left focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
-                    >
-                      <PointBadge point={p} number={placeNumber(p)} />
-                      <span className="min-w-0">
-                        <span className="block text-sm font-bold text-foreground">{p.title}</span>
-                        {p.address && <span className="line-clamp-1 text-xs text-muted-foreground">{p.address}</span>}
-                        {p.approximate && (
-                          <span className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground">
-                            <AlertTriangle className="h-3 w-3 shrink-0 text-warning" aria-hidden="true" />
-                            Approximate pin, check it
-                          </span>
-                        )}
-                      </span>
-                    </button>
-                    <Button
-                      type="button"
-                      onClick={() => openPin(p)}
-                      aria-label={`Open ${p.title} in Google Maps`}
-                      variant="ghost" size="icon-sm" className="mt-1 shrink-0 text-muted-foreground"
-                    >
-                      <ExternalLink className="h-4 w-4" aria-hidden="true" />
-                    </Button>
-                  </li>
-                ))}
-              </ol>
-            </li>
-          ))}
-        </ol>
-
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t px-4 py-3">
-          <p className="text-sm text-muted-foreground tabular-nums">
-            {visiblePlaces} {visiblePlaces === 1 ? "place" : "places"} · {visibleByDay.length}{" "}
-            {visibleByDay.length === 1 ? "day" : "days"}
-          </p>
-          {directionsUrl && (
-            <a href={directionsUrl} target="_blank" rel="noopener noreferrer" className={buttonVariants({ variant: "soft", size: "sm" })}>
-              <Route aria-hidden="true" />
-              Directions
-            </a>
+      {/* The land goes on behind the panel's round corners. */}
+      <div className="bg-linear-to-b from-map-land from-50% to-card to-50% md:contents">
+        <div
+          ref={listRef}
+          className="flex flex-col gap-6 rounded-t-3xl bg-card px-edge pt-4 pb-6 md:absolute md:top-6 md:left-6 md:z-10 md:max-h-[calc(100%-3rem)] md:w-96.5 md:overflow-y-auto md:rounded-xl md:p-4 md:shadow-overlay"
+        >
+          {day ? (
+            <DaySection tripId={tripId} day={day} shown={shown[0]} selected={selected} onPick={setPicked} single />
+          ) : (
+            shown.map((d) => (
+              <DaySection
+                key={d.dayId}
+                tripId={tripId}
+                day={days.find((x) => x.id === d.dayId)!}
+                shown={d}
+                selected={selected}
+                onPick={setPicked}
+              />
+            ))
           )}
+          <UnpinnedPlaces tripId={tripId} places={day ? unpinned.filter((p) => p.dayId === day.id) : unpinned} />
         </div>
       </div>
     </div>
   )
 }
 
-/** Numbered circle for a place (day colour) or an "H" square for a stay, matching the map pins. */
-function PointBadge({ point, number }: { point: LocationPoint; number: number | null }) {
-  if (point.kind === "stay") {
-    return (
-      <span
-        className="bg-cover-fallback mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-xs font-extrabold text-on-cover"
-        aria-hidden="true"
-      >
-        H
-      </span>
-    )
-  }
+function DaySection({
+  tripId,
+  day,
+  shown: { points },
+  selected,
+  onPick,
+  single = false,
+}: {
+  tripId: string
+  day: Day
+  shown: DayLocations
+  selected: string | null
+  onPick: (id: string) => void
+  /** The only day on screen: it also gets the day's directions and bookings. */
+  single?: boolean
+}) {
+  const places = points.filter((p) => p.kind === "place")
+  const onRoute = points.filter((p) => hasValidCoords(p.lat, p.lng))
+  const directionsUrl = onRoute.length > 1 ? buildMapsDirectionsUrl(onRoute) : null
+  // The night's hotel is where the day starts, not a plan.
+  const empty = points.every((p) => p.activityId.endsWith(":night"))
+
   return (
-    <span
-      className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-extrabold text-white"
-      style={{ backgroundColor: colorForDay(point.dayNumber) }}
-      aria-hidden="true"
+    <section aria-labelledby={`map-${day.id}`} className="flex flex-col gap-2">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+        <h2 id={`map-${day.id}`} className="font-display text-xl font-extrabold text-foreground">
+          Day {day.day_number} <span className="font-bold text-muted-foreground">{formatWeekdayDate(day.date)}</span>
+        </h2>
+        {places.length > 0 && (
+          <p className="text-xs text-muted-foreground md:text-sm">{places.length === 1 ? "1 stop" : `${places.length} stops, in order`}</p>
+        )}
+      </div>
+      {points.length > 0 && (
+        <ol className="-ml-2">
+          {points.map((point) => (
+            <PlaceRow
+              key={point.activityId}
+              point={point}
+              number={point.kind === "place" ? places.indexOf(point) + 1 : null}
+              selected={point.activityId === selected}
+              onPick={() => onPick(point.activityId)}
+            />
+          ))}
+        </ol>
+      )}
+      {single && empty && (
+        <>
+          <p className="text-sm text-muted-foreground">
+            Nothing on the map for this day yet.{points.length > 0 && " Your stay is on the map as a starting point."}
+          </p>
+          <Link href={`/trips/${tripId}#day-${day.id}`} className={buttonVariants()}>
+            Plan {new Date(`${day.date}T00:00:00`).toLocaleDateString("en-GB", { weekday: "long" })}
+          </Link>
+        </>
+      )}
+      {single && !empty && directionsUrl && (
+        <a href={directionsUrl} target="_blank" rel="noopener noreferrer" className={buttonVariants()}>
+          <Navigation className="fill-current" aria-hidden="true" />
+          {onRoute.length > MAX_WAYPOINTS ? `Directions for the first ${MAX_WAYPOINTS} stops` : "Directions for the whole day"}
+        </a>
+      )}
+      {single && <TransportNote tripId={tripId} date={day.date} />}
+    </section>
+  )
+}
+
+function PlaceRow({
+  point,
+  number,
+  selected,
+  onPick,
+}: {
+  point: LocationPoint
+  number: number | null
+  selected: boolean
+  onPick: () => void
+}) {
+  return (
+    // Clear of the phone's floating nav when the map scrolls it into view.
+    <li data-point={point.activityId} className="flex scroll-mb-28 items-center gap-1 md:scroll-my-4">
+      {/* eslint-disable-next-line no-restricted-syntax -- selectable place row synced with the map */}
+      <button
+        type="button"
+        onClick={onPick}
+        aria-pressed={selected}
+        className={cn(
+          "flex min-h-14 min-w-0 flex-1 items-center gap-3 rounded-xl p-2 text-left transition-colors focus-visible:-outline-offset-3",
+          selected ? "bg-primary-soft" : "hover:bg-primary-soft/50",
+        )}
+      >
+        <Sticker name={point.sticker} />
+        <span className="min-w-0 wrap-anywhere">
+          {(number !== null || point.time) && (
+            <span className="flex items-center gap-1.5 text-sm font-extrabold text-primary tabular-nums">
+              {number !== null && (
+                <span className="grid h-5 min-w-5 place-items-center rounded-full bg-primary text-xs leading-none text-primary-foreground">
+                  <span className="sr-only">Stop </span>
+                  {number}
+                </span>
+              )}
+              {point.time}
+            </span>
+          )}
+          <span className="line-clamp-2 font-extrabold text-foreground">{point.title}</span>
+          {point.meta && <span className="line-clamp-2 text-xs text-muted-foreground md:text-sm">{point.meta}</span>}
+          {point.approximate && (
+            <span className="flex items-center gap-1 text-xs text-muted-foreground">
+              <AlertTriangle className="size-3.5 shrink-0 text-warning" aria-hidden="true" />
+              Approximate pin, check it
+            </span>
+          )}
+        </span>
+      </button>
+      {point.directionsUrl && <DirectionsButton url={point.directionsUrl} name={point.title} />}
+    </li>
+  )
+}
+
+/** Flights and other transport are the lines between places, so they only get a pointer. */
+function TransportNote({ tripId, date }: { tripId: string; date: string }) {
+  const rows = buildStaticItems(useTransportations(tripId).data?.items ?? [], [], date).map((entry) => dayRow(entry))
+  if (rows.length === 0) return null
+  const [{ title, start }] = rows
+  return (
+    <Link
+      href={`/trips/${tripId}/bookings`}
+      className="flex min-h-11 items-center gap-3 rounded-xl bg-primary-soft px-4 py-3 text-sm text-primary-soft-foreground transition-colors hover:bg-primary-soft-hover"
     >
-      {number}
-    </span>
+      <Ticket className="size-5 shrink-0 text-primary" aria-hidden="true" />
+      <span className="min-w-0 flex-1 wrap-anywhere">
+        {rows.length > 1 ? `${rows.length} transport bookings on this day.` : `${title}${start ? ` leaves at ${start}` : ""}.`} See Bookings for details.
+      </span>
+      <ChevronRight className="size-5 shrink-0 text-primary" aria-hidden="true" />
+    </Link>
+  )
+}
+
+function UnpinnedPlaces({ tripId, places }: { tripId: string; places: UnpinnedPlace[] }) {
+  if (places.length === 0) return null
+  return (
+    <section aria-labelledby="map-unpinned" className="flex flex-col gap-3 rounded-xl bg-primary-soft p-4">
+      <div>
+        <h2 id="map-unpinned" className="font-display text-base font-extrabold text-foreground">
+          Not on the map yet
+        </h2>
+        <p className="text-xs text-muted-foreground md:text-sm">Pick the exact place when you know it.</p>
+      </div>
+      <ul className="flex flex-col gap-3">
+        {places.map((place) => (
+          <li key={place.id} className="flex items-center gap-3">
+            <Sticker name={place.sticker} />
+            <div className="min-w-0 flex-1 wrap-anywhere">
+              <h3 className="line-clamp-2 font-extrabold text-foreground">{place.title}</h3>
+              <p className="text-xs text-muted-foreground tabular-nums md:text-sm">
+                Day {place.dayNumber}
+                {place.time && ` · ${place.time}`}
+              </p>
+            </div>
+            <Link
+              href={`/trips/${tripId}#day-${place.dayId}`}
+              aria-label={`Place it on the map: ${place.title}`}
+              className={buttonVariants({ variant: "white" })}
+            >
+              <MapPin aria-hidden="true" />
+              Place it
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
   )
 }

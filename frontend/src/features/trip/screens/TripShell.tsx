@@ -18,6 +18,7 @@ import { Card } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
 import { TripHeader } from "@/features/trip/components/TripHeader"
 import { TripTabBar } from "@/features/trip/components/TripTabBar"
+import { TripMapSkeleton } from "@/features/map/components/TripMapSkeleton"
 import { buildTripIcs, icsFileName } from "@/features/trip/lib/ics"
 import { activityApi } from "@/features/activity/api"
 import { accommodationApi } from "@/features/accommodation/api"
@@ -51,6 +52,8 @@ export function TripShell({ children }: { children: ReactNode }) {
   const { id: tripId } = useParams<{ id: string }>()
   const router = useRouter()
   const pathname = usePathname()
+  // The map takes the height the cover would use.
+  const slim = pathname.endsWith("/map")
   const { data: trip, isLoading, isError, error, refetch, isFetching } = useTripHero(tripId)
   const { mutateAsync: updateTrip, isPending: isUpdating } = useUpdateTrip(tripId)
   const { mutate: deleteTrip, isPending: isDeleteRunning, isSuccess: isDeleted } = useDeleteTrip()
@@ -70,6 +73,17 @@ export function TripShell({ children }: { children: ReactNode }) {
   // During persisted-query restoration there can briefly be no data while
   // isLoading is false. Keep the skeleton until data or a real error arrives.
   if (!trip && (isLoading || !isError)) {
+    if (slim) {
+      return (
+        <div className="mx-auto w-full max-w-max-width md:px-edge">
+          <div className="flex h-17 items-center gap-3 px-edge md:h-19 md:px-0">
+            <Skeleton variant="circle" className="size-11" />
+            <Skeleton className="h-8 w-48" />
+          </div>
+          <TripMapSkeleton />
+        </div>
+      )
+    }
     return (
       <div className="mx-auto w-full max-w-max-width md:px-edge">
         <Skeleton className="h-30 w-full rounded-none rounded-b-3xl md:h-44 md:rounded-3xl" />
@@ -188,6 +202,7 @@ export function TripShell({ children }: { children: ReactNode }) {
     <>
       <TripHeader
         trip={trip}
+        slim={slim}
         // These are rare actions, so fetch their forms only once the menu shows intent.
         onActionsOpen={() => {
           void TripForm.preload().catch(() => {})
@@ -198,7 +213,7 @@ export function TripShell({ children }: { children: ReactNode }) {
         onAddToCalendar={() => void onAddToCalendar()}
         onDelete={() => setConfirmDelete(true)}
       />
-      <TripTabBar tripId={tripId} />
+      <TripTabBar tripId={tripId} slim={slim} />
 
       {isError && (
         <div className="mx-auto w-full max-w-max-width px-edge pt-4 md:pt-6">
