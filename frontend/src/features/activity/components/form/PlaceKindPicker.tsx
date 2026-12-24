@@ -5,10 +5,11 @@ import { useId } from "react"
 import { Sticker } from "@/components/Sticker"
 import { PLACE_KINDS, type PlaceKind } from "@/features/location/placeKind"
 
-const LABELS: Record<PlaceKind, string> = {
+export const PLACE_KIND_LABELS: Record<PlaceKind, string> = {
   food: "Food",
   cafe: "Cafe",
-  temple: "Worship",
+  mosque: "Mosque",
+  temple: "Temple",
   ticket: "Attraction",
   park: "Nature",
   beach: "Beach",
@@ -31,7 +32,7 @@ export function PlaceKindPicker({
   const name = useId()
   return (
     <fieldset disabled={disabled} className="min-w-0">
-      <legend className="mb-2 text-sm font-extrabold text-foreground">Kind of place</legend>
+      <legend className="sr-only">Kind of place</legend>
       <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
         {PLACE_KINDS.map((kind) => (
           <label
@@ -48,7 +49,7 @@ export function PlaceKindPicker({
               className="sr-only"
             />
             <Sticker name={kind} className="size-8 md:size-8" />
-            {LABELS[kind]}
+            {PLACE_KIND_LABELS[kind]}
           </label>
         ))}
       </div>

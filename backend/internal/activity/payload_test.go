@@ -31,6 +31,7 @@ func TestValidatePayload(t *testing.T) {
 		{"location missing name", TypeLocation, locNoName, ErrInvalidPayload},
 		{"location invalid verification", TypeLocation, locInvalidVerification, ErrInvalidPayload},
 		{"location with place kind", TypeLocation, json.RawMessage(`{"location_name":"Senso-ji","place_kind":"temple"}`), nil},
+		{"location with mosque kind", TypeLocation, json.RawMessage(`{"location_name":"Masjid Nabawi","place_kind":"mosque"}`), nil},
 		{"location empty place kind", TypeLocation, json.RawMessage(`{"location_name":"Senso-ji","place_kind":""}`), nil},
 		{"location unknown place kind", TypeLocation, json.RawMessage(`{"location_name":"Senso-ji","place_kind":"castle"}`), ErrInvalidPayload},
 		{"location sticker that is not a place kind", TypeLocation, json.RawMessage(`{"location_name":"Senso-ji","place_kind":"hotel"}`), ErrInvalidPayload},

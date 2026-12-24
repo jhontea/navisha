@@ -145,7 +145,7 @@ function PlaceAutocompleteInput({
         lat: p.geometry.location.lat(),
         lng: p.geometry.location.lng(),
         google_place_id: p.place_id ?? "",
-        place_kind: googlePlaceKind(p.types),
+        place_kind: googlePlaceKind(p.types, p.name),
       })
     })
     const cancelReplay = replayTypedText(inputRef.current, typedRef)
@@ -363,7 +363,7 @@ function getPlaceDetails(
           lng: location.lng(),
           externalId: place.place_id ?? placeId,
           types: place.types,
-          placeKind: googlePlaceKind(place.types),
+          placeKind: googlePlaceKind(place.types, place.name),
         })
       },
     )

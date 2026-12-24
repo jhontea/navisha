@@ -41,7 +41,7 @@ type Activity struct {
 // as a sticker. Keep in step with frontend/src/features/location/placeKind.ts.
 func ValidPlaceKind(kind string) bool {
 	switch kind {
-	case "temple", "food", "cafe", "park", "beach", "tower", "shopping", "ticket", "gift", "pin":
+	case "temple", "mosque", "food", "cafe", "park", "beach", "tower", "shopping", "ticket", "gift", "pin":
 		return true
 	}
 	return false

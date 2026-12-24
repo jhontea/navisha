@@ -9,8 +9,11 @@ it("has a sticker for every kind", () => {
 
 describe("googlePlaceKind", () => {
   it.each([
-    [["tourist_attraction", "place_of_worship", "point_of_interest", "establishment"], "temple"],
-    [["mosque", "place_of_worship"], "temple"],
+    [["mosque", "place_of_worship"], "mosque"],
+    [["hindu_temple", "place_of_worship"], "temple"],
+    [["church", "place_of_worship"], "pin"],
+    [["synagogue", "place_of_worship"], "pin"],
+    [["place_of_worship", "tourist_attraction"], "pin"],
     [["cafe", "restaurant", "store", "food"], "cafe"],
     [["restaurant", "food", "point_of_interest"], "food"],
     [["bakery", "store", "food"], "food"],
@@ -27,6 +30,30 @@ describe("googlePlaceKind", () => {
   ])("%j is %s", (types, kind) => {
     expect(googlePlaceKind(types)).toBe(kind)
   })
+
+  it.each([
+    ["Sensō-ji", "temple"],
+    ["Kiyomizu-dera", "temple"],
+    ["Fushimi Inari Taisha", "temple"],
+    ["Pura Tanah Lot", "temple"],
+    ["Wat Arun", "temple"],
+    ["Masjidil Haram", "mosque"],
+    ["Prophet's Mosque", "mosque"],
+    ["Gereja Katedral Jakarta", "pin"],
+    ["Watford Meeting House", "pin"],
+  ])("a plain place of worship named %s is %s", (name, kind) => {
+    expect(googlePlaceKind(["tourist_attraction", "place_of_worship", "establishment"], name)).toBe(kind)
+  })
+
+  it("keeps a temple with a shop or garden a temple", () => {
+    expect(googlePlaceKind(["park", "store", "place_of_worship"], "Meiji Jingu")).toBe("temple")
+  })
+
+  it("never lets the name overrule a clear type", () => {
+    expect(googlePlaceKind(["church", "place_of_worship"], "Temple Church")).toBe("pin")
+    expect(googlePlaceKind(["restaurant", "food"], "Temple Bar")).toBe("food")
+    expect(googlePlaceKind(["tourist_attraction"], "Masjid Street")).toBe("pin")
+  })
 })
 
 describe("geoapifyPlaceKind", () => {
@@ -37,7 +64,15 @@ describe("geoapifyPlaceKind", () => {
     ["commercial.food_and_drink.bakery", "food"],
     ["commercial.gift_and_souvenir", "gift"],
     ["entertainment.museum", "ticket"],
-    ["religion.place_of_worship.islam", "temple"],
+    ["religion.place_of_worship.islam", "mosque"],
+    ["religion.place_of_worship.buddhism", "temple"],
+    ["religion.place_of_worship.shinto", "temple"],
+    ["religion.place_of_worship.christianity", "pin"],
+    ["religion.place_of_worship.judaism", "pin"],
+    ["religion.place_of_worship", "pin"],
+    ["tourism.sights.place_of_worship.mosque", "mosque"],
+    ["tourism.sights.place_of_worship.cathedral", "pin"],
+    ["tourism.sights.monastery", "pin"],
     ["tourism.sights.place_of_worship.shrine", "temple"],
     ["tourism.sights.tower", "tower"],
     ["leisure.park.garden", "park"],
@@ -63,6 +98,7 @@ describe("aiPlaceKind", () => {
     ["wisata alam", "Pantai Pandawa", "pin", "beach"],
     ["wisata alam", "Ueno Zoo", "ticket", "ticket"],
     ["budaya", "Senso-ji", "temple", "temple"],
+    ["budaya", "Masjid Nabawi", "mosque", "mosque"],
     ["budaya", "Tokyo National Museum", "ticket", "ticket"],
     ["budaya", "Kota Tua Jakarta", undefined, "pin"],
     ["budaya", "Kota Tua Jakarta", "food", "pin"],
