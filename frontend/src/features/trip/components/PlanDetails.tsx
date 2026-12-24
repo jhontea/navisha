@@ -16,18 +16,20 @@ import { locationProvider, type PlaceData } from "@/features/location/provider"
 import { formatWeekdayDate } from "@/lib/calendar"
 import { addDaysISO, getInclusiveDayCount } from "../lib/dates"
 import {
+  CHILD_NEEDS,
+  EVENT_NEEDS,
   MAX_ADULTS,
   MAX_CHILDREN,
   MAX_DAYS,
   MAX_EVENT_NAME,
   TRANSPORT_MODES,
-  TRIP_NEEDS,
   travelersSummary,
   withAdults,
   withChildren,
   type PlaceField,
   type TripDetailsForm,
 } from "../lib/tripDetails"
+import type { TripNeed } from "../types"
 
 function pickedPlace(p: PlaceData): PlaceField {
   const label = p.location_name || p.address
@@ -62,21 +64,6 @@ export function PlanDetails({
     ariaDescribedBy: errorOf(id) ? `${id}-error` : undefined,
   })
   const field = (id: string) => ({ htmlFor: id, error: errorOf(id), errorId: `${id}-error` })
-
-  const needs = (forChildren: boolean) =>
-    TRIP_NEEDS.filter((need) => (need.value === "kids_playground") === forChildren).map((need) => {
-      const pressed = value.needs.includes(need.value)
-      return (
-        <Chip
-          key={need.value}
-          icon={pressed ? Check : Plus}
-          pressed={pressed}
-          onClick={() => set({ needs: pressed ? value.needs.filter((n) => n !== need.value) : [...value.needs, need.value] })}
-        >
-          {need.label}
-        </Chip>
-      )
-    })
 
   const tripDays = Array.from({ length: Math.min(getInclusiveDayCount(startDate, endDate) ?? 0, MAX_DAYS) }, (_, i) =>
     addDaysISO(startDate, i),
@@ -202,7 +189,7 @@ export function PlanDetails({
             { id: "plan-event-end-error", message: errorOf("plan-event-end") },
           ]}
         />
-        <ChipGroup label="Needs">{needs(false)}</ChipGroup>
+        <NeedChips label="Needs for the event" options={EVENT_NEEDS} value={value.needs} onChange={(needs) => set({ needs })} />
       </Section>
 
       <Section title="Who is going" note={travelersSummary(value) || "Not set"}>
@@ -246,7 +233,7 @@ export function PlanDetails({
                 </FormField>
               ))}
             </div>
-            <ChipGroup label="Needs for children">{needs(true)}</ChipGroup>
+            <NeedChips label="Needs for children" options={CHILD_NEEDS} value={value.needs} onChange={(needs) => set({ needs })} />
           </>
         )}
       </Section>
@@ -277,6 +264,37 @@ function ChipGroup({ label, children }: { label: string; children: ReactNode }) 
       <legend className="mb-2 text-sm font-extrabold text-foreground">{label}</legend>
       <div className="flex flex-wrap gap-2">{children}</div>
     </fieldset>
+  )
+}
+
+/** On/off chips for some of the trip's needs; `value` holds all of them. */
+export function NeedChips({
+  label,
+  options,
+  value,
+  onChange,
+}: {
+  label: string
+  options: { value: TripNeed; label: string }[]
+  value: TripNeed[]
+  onChange: (value: TripNeed[]) => void
+}) {
+  return (
+    <ChipGroup label={label}>
+      {options.map((need) => {
+        const pressed = value.includes(need.value)
+        return (
+          <Chip
+            key={need.value}
+            icon={pressed ? Check : Plus}
+            pressed={pressed}
+            onClick={() => onChange(pressed ? value.filter((n) => n !== need.value) : [...value, need.value])}
+          >
+            {need.label}
+          </Chip>
+        )
+      })}
+    </ChipGroup>
   )
 }
 

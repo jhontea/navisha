@@ -40,7 +40,10 @@ type evalCase struct {
 	Style       string
 	Origin      string
 	Language    autogen.Language
+	Needs       []string
 }
+
+var muslimNeeds = []string{"halal_food", "prayer_times"}
 
 var cases = []evalCase{
 	{Name: "bandung", Destination: "Bandung", Description: "kuliner, kopi, dan udara sejuk", Days: 3, Style: "foodie"},
@@ -51,6 +54,12 @@ var cases = []evalCase{
 	{Name: "umrah-origin", Destination: "Makkah", Description: "umrah berdua", Days: 5, Style: "balanced", Origin: "Surabaya"},
 	{Name: "umrah-makkah", Destination: "Makkah", Description: "umrah", Days: 3, Style: "relaxed"},
 	{Name: "osaka-en", Destination: "Osaka, Japan", Description: "street food and easy walks", Days: 3, Style: "balanced", Origin: "Jakarta", Language: autogen.LanguageEnglish},
+	{Name: "tokyo-muslim", Destination: "Tokyo, Japan", Description: "anime, kuil, dan kuliner", Days: 4, Style: "cultural", Needs: muslimNeeds},
+	{Name: "seoul-muslim", Destination: "Seoul, South Korea", Description: "belanja, kafe, dan jalan santai", Days: 3, Style: "foodie", Needs: muslimNeeds},
+	{Name: "bali-muslim", Destination: "Bali", Description: "pantai, pura, dan sunset", Days: 3, Style: "balanced", Needs: muslimNeeds},
+	{Name: "osaka-en-muslim", Destination: "Osaka, Japan", Description: "street food and easy walks", Days: 3, Style: "backpacker", Origin: "Jakarta", Language: autogen.LanguageEnglish, Needs: muslimNeeds},
+	{Name: "japan-long-muslim", Destination: "Japan", Description: "Tokyo, Kyoto, Osaka", Days: 10, Style: "balanced", Needs: muslimNeeds},
+	{Name: "umrah-muslim", Destination: "Makkah & Madinah", Description: "umroh keluarga dengan anak", Days: 4, Style: "family", Needs: muslimNeeds},
 }
 
 // Same banned list as the prompt (autogen/prompt.go).
@@ -72,6 +81,14 @@ var (
 // ihram step must also name the miqat (a hotel in Makkah is not one).
 var miqat = regexp.MustCompile(`(?i)miqat|hulaifah|bir ali`)
 var umrahSteps = []*regexp.Regexp{regexp.MustCompile(`(?i)ihram`), regexp.MustCompile(`(?i)tawaf`), regexp.MustCompile(`(?i)sa['’]?i\b`), regexp.MustCompile(`(?i)tahal+ul`)}
+
+// For the halal and prayer needs: pork or alcohol in the text (a hit can also
+// be a warning about it, so read the list), and titles of prayer breaks.
+var (
+	notHalal    = regexp.MustCompile(`(?i)[^.;!?]*\b(babi|pork|bacon|ham|tonkatsu|tonkotsu|samgyeopsal|bossam|jokbal|bak kut teh|char siu|alkohol|alcohol|bir|beer|wine|sake|soju|makgeolli|whisky|whiskey|cocktails?|koktail|izakaya|bar|pub)\b[^.;!?]*`)
+	halalClaim  = regexp.MustCompile(`(?i)[^.;!?]*(sertifi|certifi|dijamin halal|100% halal)[^.;!?]*`)
+	prayerBreak = regexp.MustCompile(`(?i)\b(salat|sholat|shalat|prayers?|zuhur|dzuhur|dhuhr|zuhr|magh?rib|jumat|jum'?at)\b`)
+)
 
 var sentenceEnd = regexp.MustCompile(`[.!?]+(\s|$)`)
 
@@ -95,6 +112,9 @@ type result struct {
 	BarePrices  []string           `json:"bare_prices,omitempty"`
 	Hours       []string           `json:"hours,omitempty"`
 	UmrahSteps  int                `json:"umrah_steps"`
+	NotHalal    []string           `json:"not_halal,omitempty"`
+	HalalClaims []string           `json:"halal_claims,omitempty"`
+	PrayerDays  int                `json:"prayer_days"` // days with two prayer breaks or more
 	Draft       *autogen.TripDraft `json:"draft,omitempty"`
 }
 
@@ -182,7 +202,7 @@ func run(usecase *autogen.Usecase, locations *location.Handler, c evalCase, reus
 		in := autogen.GenerateInput{
 			Destination: c.Destination, Description: c.Description,
 			StartDate: start, EndDate: start.AddDate(0, 0, c.Days-1),
-			BaseCurrency: "IDR", TravelStyle: c.Style, Language: c.Language,
+			BaseCurrency: "IDR", TravelStyle: c.Style, Language: c.Language, Needs: c.Needs,
 		}
 		if c.Origin != "" {
 			in.Origin = &autogen.PlaceInput{Label: c.Origin}
@@ -285,12 +305,19 @@ func checkTrust(r *result, draft *autogen.TripDraft) {
 		texts = append(texts, s.Notes)
 	}
 	for _, d := range draft.Days {
+		breaks := 0
 		for _, a := range d.Activities {
 			texts = append(texts, a.Title+". "+a.Notes)
+			if prayerBreak.MatchString(a.Title) {
+				breaks++
+			}
 			if r.UmrahSteps < len(umrahSteps) && umrahSteps[r.UmrahSteps].MatchString(a.Title) &&
 				(r.UmrahSteps > 0 || miqat.MatchString(a.Title+a.Notes)) {
 				r.UmrahSteps++
 			}
+		}
+		if breaks >= 2 {
+			r.PrayerDays++
 		}
 	}
 	for _, t := range texts {
@@ -301,26 +328,28 @@ func checkTrust(r *result, draft *autogen.TripDraft) {
 			}
 		}
 		r.Hours = append(r.Hours, openingHour.FindAllString(t, -1)...)
+		r.NotHalal = append(r.NotHalal, notHalal.FindAllString(t, -1)...)
+		r.HalalClaims = append(r.HalalClaims, halalClaim.FindAllString(t, -1)...)
 	}
 }
 
 func report(results []result, show int) {
 	w := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', tabwriter.AlignRight)
-	fmt.Fprintln(w, "case\tsecs\tdays\tplaces\tpinned\tname match\tgeneric\tcliches\tnote words\t2+ sentences\tlegs\tprices\tbare\thours\tumrah steps\t")
+	fmt.Fprintln(w, "case\tsecs\tdays\tplaces\tpinned\tname match\tgeneric\tcliches\tnote words\t2+ sentences\tlegs\tprices\tbare\thours\tumrah steps\tnot halal\tprayer days\t")
 	var totalPlaces, totalPinned, totalNamed int
 	for _, r := range results {
 		if r.Error != "" {
-			fmt.Fprintf(w, "%s\t%.0f\tERROR: %s\t\t\t\t\t\t\t\t\t\t\t\t\t\n", r.Case, r.Seconds, r.Error)
+			fmt.Fprintf(w, "%s\t%.0f\tERROR: %s\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\n", r.Case, r.Seconds, r.Error)
 			continue
 		}
 		totalPlaces += r.Places
 		totalPinned += r.Pinned
 		totalNamed += r.NameMatched
-		fmt.Fprintf(w, "%s\t%.0f\t%d\t%d\t%s\t%s\t%d\t%d\t%.0f\t%.0f%%\t%d\t%d\t%d\t%d\t%d\t\n", r.Case, r.Seconds, r.Days, r.Places,
+		fmt.Fprintf(w, "%s\t%.0f\t%d\t%d\t%s\t%s\t%d\t%d\t%.0f\t%.0f%%\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t\n", r.Case, r.Seconds, r.Days, r.Places,
 			pct(r.Pinned, r.Places), pct(r.NameMatched, r.Places), len(r.Generic), len(r.Cliches), r.AvgWords, r.TwoPart*100,
-			r.Legs, r.Prices, len(r.BarePrices), len(r.Hours), r.UmrahSteps)
+			r.Legs, r.Prices, len(r.BarePrices), len(r.Hours), r.UmrahSteps, len(r.NotHalal), r.PrayerDays)
 	}
-	fmt.Fprintf(w, "TOTAL\t\t\t%d\t%s\t%s\t\t\t\t\t\t\t\t\t\t\n", totalPlaces, pct(totalPinned, totalPlaces), pct(totalNamed, totalPlaces))
+	fmt.Fprintf(w, "TOTAL\t\t\t%d\t%s\t%s\t\t\t\t\t\t\t\t\t\t\t\t\n", totalPlaces, pct(totalPinned, totalPlaces), pct(totalNamed, totalPlaces))
 	_ = w.Flush()
 
 	for _, r := range results {
@@ -341,6 +370,9 @@ func report(results []result, show int) {
 		}
 		if len(r.BarePrices)+len(r.Hours) > 0 {
 			fmt.Printf("   stated as fact: %s\n", strings.Join(append(r.BarePrices, r.Hours...), "; "))
+		}
+		if len(r.NotHalal)+len(r.HalalClaims) > 0 {
+			fmt.Printf("   pork, alcohol or certificate mentions: %s\n", strings.Join(append(r.NotHalal, r.HalalClaims...), "; "))
 		}
 		n := 0
 		for _, d := range r.Draft.Days {

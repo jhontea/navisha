@@ -79,8 +79,9 @@ func (u *Usecase) GenerateDraft(ctx context.Context, userID string, in GenerateI
 	system, user := BuildPrompt(in)
 	temp := TemperatureForDraft(in)
 	content, err := u.llm.ChatCompletion(ctx, llm.ChatRequest{
-		Model:       u.model,
-		Temperature: &temp,
+		Model:           u.model,
+		Temperature:     &temp,
+		ReasoningEffort: in.reasoningEffort(),
 		Messages: []llm.Message{
 			{Role: "system", Content: system},
 			{Role: "user", Content: user},

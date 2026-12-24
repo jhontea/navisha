@@ -1,9 +1,12 @@
 package autogen
 
 import (
+	"context"
 	"errors"
 	"strings"
 	"testing"
+
+	"github.com/jhontea/navisha/backend/pkg/llm"
 )
 
 func ptr(f float64) *float64 { return &f }
@@ -69,6 +72,92 @@ func TestBuildPrompt_PlainTripHasNoContextSection(t *testing.T) {
 	system, user := BuildPrompt(mkInput("2026-07-01", "2026-07-03"))
 	if strings.Contains(system, "KONTEKS PERJALANAN (MENGGANTIKAN") || strings.Contains(user, "ACARA UTAMA") {
 		t.Error("a plain destination trip must not get event-trip rules")
+	}
+}
+
+// Halal food and prayer times work on a plain trip and add nothing when off.
+func TestBuildPrompt_HalalAndPrayerNeeds(t *testing.T) {
+	const halal, prayer = "MAKANAN HALAL", "WAKTU SALAT"
+	for _, tt := range []struct {
+		needs     []string
+		wantFacts string
+	}{
+		{nil, ""},
+		{[]string{"halal_food"}, "Kebutuhan: makanan halal\n"},
+		{[]string{"prayer_times"}, "Kebutuhan: waktu salat\n"},
+		{[]string{"halal_food", "prayer_times"}, "Kebutuhan: makanan halal, waktu salat\n"},
+	} {
+		in := mkInput("2026-07-01", "2026-07-03")
+		in.Needs = tt.needs
+		if err := ValidateInput(in); err != nil {
+			t.Fatalf("%v: %v", tt.needs, err)
+		}
+		system, user := BuildPrompt(in)
+		if strings.Contains(system, halal) != in.hasNeed("halal_food") || strings.Contains(system, prayer) != in.hasNeed("prayer_times") {
+			t.Errorf("%v: wrong rules in the system prompt", tt.needs)
+		}
+		if !strings.Contains(user, tt.wantFacts) || strings.Contains(user, "Kebutuhan") != (len(tt.needs) > 0) {
+			t.Errorf("%v: user prompt = %s", tt.needs, user)
+		}
+	}
+}
+
+func TestPrayerNeed_FridaysAndRoomForBreaks(t *testing.T) {
+	in := mkInput("2026-07-01", "2026-07-04") // 3 July 2026 is a Friday
+	if _, user := BuildPrompt(in); strings.Contains(user, "Hari Jumat") {
+		t.Error("Fridays are only named for prayer times")
+	}
+	in.Needs = []string{"prayer_times"}
+	system, user := BuildPrompt(in)
+	if strings.Count(user, "Hari Jumat") != 1 || !strings.Contains(user, "- Hari Jumat: 2026-07-03\n") {
+		t.Errorf("user prompt must name the one Friday:\n%s", user)
+	}
+	if !strings.Contains(system, "4 sampai 8 aktivitas") {
+		t.Error("the prompt's daily limit must leave room for two prayer breaks")
+	}
+
+	acts := []ActivityDraft{}
+	for _, h := range []string{"08", "09", "10", "11", "12", "13", "14", "15", "16"} {
+		acts = append(acts, act("location", "Tempat "+h, h+":00", h+":45"))
+	}
+	draft := &TripDraft{Days: []DayDraft{{Activities: acts}}}
+	if err := validateDraft(draft, in); err != nil {
+		t.Fatal(err)
+	}
+	if n := len(draft.Days[0].Activities); n != MaxActivitiesPerDay+2 {
+		t.Errorf("got %d activities, want %d", n, MaxActivitiesPerDay+2)
+	}
+}
+
+type recordingLLM struct{ req llm.ChatRequest }
+
+func (r *recordingLLM) ChatCompletion(_ context.Context, req llm.ChatRequest) (string, error) {
+	r.req = req
+	return "", errors.New("stop here")
+}
+
+// Halal food and prayer times think less, or a long trip runs out of tokens;
+// every other trip keeps the provider default.
+func TestGenerateDraft_ReasoningEffort(t *testing.T) {
+	for need, want := range map[string]string{"": "", "easy_parking": "", "halal_food": "low", "prayer_times": "low"} {
+		in := mkInput("2026-07-01", "2026-07-03")
+		if need != "" {
+			in.Needs = []string{need}
+		}
+		rec := &recordingLLM{}
+		_, _ = NewUsecase(rec, nil, "m").GenerateDraft(context.Background(), "u", in)
+		if rec.req.ReasoningEffort != want {
+			t.Errorf("need %q: effort = %q, want %q", need, rec.req.ReasoningEffort, want)
+		}
+	}
+}
+
+// Every accepted need must have a rule and a label, or it silently does nothing.
+func TestTripNeedsHaveRulesAndLabels(t *testing.T) {
+	for need := range TripNeeds {
+		if needRules[need] == "" || needLabels[need] == "" {
+			t.Errorf("%s has no rule or label", need)
+		}
 	}
 }
 

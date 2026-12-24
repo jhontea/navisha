@@ -6,7 +6,7 @@ import { MapPin, Plus, Sparkles } from "lucide-react"
 import { Chip } from "@/components/Chip"
 import { FormErrorSummary, useErrorSummary } from "@/components/forms/FormErrorSummary"
 import { FormField } from "@/components/forms/FormField"
-import { FormFieldError } from "@/components/forms/FormFieldState"
+import { FormFieldDescription, FormFieldError } from "@/components/forms/FormFieldState"
 import { NativeSelect } from "@/components/NativeSelect"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
@@ -19,6 +19,7 @@ import {
   MAX_DAYS,
   MAX_DESCRIPTION,
   MAX_DESTINATION,
+  TRIP_NEEDS,
   emptyPlan,
   planBudget,
   planName,
@@ -30,7 +31,7 @@ import {
 } from "../lib/tripDetails"
 import type { GenerateTripInput, TravelStyle } from "../types"
 import { DateTiles } from "./DateTiles"
-import { PlanDetails } from "./PlanDetails"
+import { NeedChips, PlanDetails } from "./PlanDetails"
 import { TravelDateRangePicker } from "./TravelDateRangePicker"
 
 /** Id of the form, for a submit button outside it ("Try again"). */
@@ -161,6 +162,18 @@ export function PlanForm({
                 </Chip>
               ))}
             </div>
+          </div>
+          <div className="flex flex-col gap-2">
+            <NeedChips
+              label="Needs"
+              options={TRIP_NEEDS}
+              value={plan.details.needs}
+              onChange={(needs) => set({ details: { ...plan.details, needs } })}
+            />
+            {/* The AI has no certificate data, so it can only suggest. */}
+            {plan.details.needs.includes("halal_food") && (
+              <FormFieldDescription>Please check halal certificates with the restaurant.</FormFieldDescription>
+            )}
           </div>
         </Card>
 

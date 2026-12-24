@@ -26,12 +26,21 @@ export const TRANSPORT_MODES: { value: TransportMode; label: string }[] = [
   { value: "bus", label: "Bus" },
 ]
 
-export const TRIP_NEEDS: { value: TripNeed; label: string }[] = [
+type NeedOption = { value: TripNeed; label: string }
+
+/** For any trip, always in view. */
+export const TRIP_NEEDS: NeedOption[] = [
+  { value: "halal_food", label: "Halal food" },
+  { value: "prayer_times", label: "Prayer times" },
+]
+
+export const EVENT_NEEDS: NeedOption[] = [
   { value: "hotel_near_venue", label: "Hotel near the venue" },
-  { value: "kids_playground", label: "Kids playground" },
   { value: "food_near_venue", label: "Food near the venue" },
   { value: "easy_parking", label: "Easy parking" },
 ]
+
+export const CHILD_NEEDS: NeedOption[] = [{ value: "kids_playground", label: "Kids playground" }]
 
 /** A typed place plus the suggestion the user picked for it, if any. */
 export interface PlaceField {

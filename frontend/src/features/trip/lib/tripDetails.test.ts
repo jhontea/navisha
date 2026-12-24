@@ -51,6 +51,11 @@ describe("tripDetailsToInput", () => {
     expect(tripDetailsToInput(emptyTripDetails(START))).toEqual({})
   })
 
+  it("sends halal food and prayer times without an event or children", () => {
+    const form: TripDetailsForm = { ...emptyTripDetails(START), needs: ["halal_food", "prayer_times"] }
+    expect(tripDetailsToInput(form)).toEqual({ needs: ["halal_food", "prayer_times"] })
+  })
+
   it("builds the event-trip fields", () => {
     expect(tripDetailsToInput(fanMeeting())).toEqual({
       origin: { label: "Majalengka", address: "Majalengka, West Java", lat: -6.83, lng: 108.22 },

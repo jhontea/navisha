@@ -286,7 +286,7 @@ func validateDraft(d *TripDraft, in GenerateInput) error {
 			a, rest := eventAnchor(in.Event, valid)
 			anchor, valid = &a, rest
 		}
-		day.Activities = normalizeDaySchedule(valid, anchor, legSlots[day.Date], in.avoidsAirports())
+		day.Activities = normalizeDaySchedule(valid, anchor, legSlots[day.Date], in.avoidsAirports(), in.maxActivities())
 	}
 	if d.Budget == 0 && in.BudgetAmount > 0 {
 		d.Budget = in.BudgetAmount
