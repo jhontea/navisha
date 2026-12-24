@@ -123,16 +123,20 @@ export function TripMap({ tripId, days }: { tripId: string; days: Day[] }) {
             {day ? (
               <DaySection tripId={tripId} day={day} shown={shown[0]} selected={selected} onPick={setPicked} single />
             ) : (
-              shown.map((d) => (
-                <DaySection
-                  key={d.dayId}
-                  tripId={tripId}
-                  day={days.find((x) => x.id === d.dayId)!}
-                  shown={d}
-                  selected={selected}
-                  onPick={setPicked}
-                />
-              ))
+              // The hotel is listed at check-in and check-out, not again for every night between.
+              shown
+                .map((d) => ({ ...d, points: d.points.filter((p) => !isNight(p)) }))
+                .filter((d) => d.points.length > 0)
+                .map((d) => (
+                  <DaySection
+                    key={d.dayId}
+                    tripId={tripId}
+                    day={days.find((x) => x.id === d.dayId)!}
+                    shown={d}
+                    selected={selected}
+                    onPick={setPicked}
+                  />
+                ))
             )}
             <UnpinnedPlaces tripId={tripId} places={day ? unpinned.filter((p) => p.dayId === day.id) : unpinned} />
           </div>
@@ -141,6 +145,9 @@ export function TripMap({ tripId, days }: { tripId: string; days: Day[] }) {
     </div>
   )
 }
+
+/** The night's hotel, where the day starts; not a plan of its own. */
+const isNight = (point: LocationPoint) => point.activityId.endsWith(":night")
 
 function DaySection({
   tripId,
@@ -155,14 +162,13 @@ function DaySection({
   shown: DayLocations
   selected: string | null
   onPick: (id: string) => void
-  /** The only day on screen: it also gets the day's directions and bookings. */
+  /** The only day on screen: it also gets the day's directions. */
   single?: boolean
 }) {
   const places = points.filter((p) => p.kind === "place")
   const onRoute = points.filter((p) => hasValidCoords(p.lat, p.lng))
   const directionsUrl = onRoute.length > 1 ? buildMapsDirectionsUrl(onRoute) : null
-  // The night's hotel is where the day starts, not a plan.
-  const empty = points.every((p) => p.activityId.endsWith(":night"))
+  const empty = points.every(isNight)
 
   return (
     <section aria-labelledby={`map-${day.id}`} className="flex flex-col gap-2">
@@ -203,7 +209,7 @@ function DaySection({
           {onRoute.length > MAX_WAYPOINTS ? `Directions for the first ${MAX_WAYPOINTS} stops` : "Directions for the whole day"}
         </a>
       )}
-      {single && <TransportNote tripId={tripId} date={day.date} />}
+      <TransportNote tripId={tripId} date={day.date} />
     </section>
   )
 }
