@@ -31,7 +31,6 @@ test.describe("accessibility", () => {
       ["/contact", "contact"],
       ["/privacy", "privacy"],
       ["/terms", "terms"],
-      ["/no-such-page", "not found"],
     ] as const) {
       await page.goto(path)
       await scan(page, label)
@@ -92,6 +91,8 @@ test.describe("accessibility", () => {
       ["/trips/new", "new trip"],
       ["/trips/generate", "generate"],
       ["/profile", "profile"],
+      // Signed-out visitors are sent to /login instead.
+      ["/no-such-page", "not found"],
       [`/share/${share.token}`, "share"],
     ] as const) {
       await page.goto(path)
