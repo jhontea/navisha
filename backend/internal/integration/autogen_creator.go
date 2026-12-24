@@ -265,6 +265,10 @@ func buildActivityPayload(a autogen.ActivityDraft) (json.RawMessage, error) {
 			LocationVerification: a.LocationVerification,
 			LocationConfidence:   a.LocationConfidence,
 		}
+		// An unknown kind is dropped rather than failing the whole trip.
+		if activity.ValidPlaceKind(a.PlaceKind) {
+			lp.PlaceKind = a.PlaceKind
+		}
 		// Check for AI-provided coordinates — if null, skip (frontend resolves).
 		if a.Lat != nil {
 			lat := *a.Lat

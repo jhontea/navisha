@@ -37,6 +37,16 @@ type Activity struct {
 	UpdatedAt  time.Time       // Last update timestamp
 }
 
+// ValidPlaceKind reports whether kind is a known kind of place; clients show it
+// as a sticker. Keep in step with frontend/src/features/location/placeKind.ts.
+func ValidPlaceKind(kind string) bool {
+	switch kind {
+	case "temple", "food", "cafe", "park", "beach", "tower", "shopping", "ticket", "gift", "pin":
+		return true
+	}
+	return false
+}
+
 // Payload shapes per type — validated in usecase layer.
 
 // LocationPayload holds data for location-type activities.
@@ -51,6 +61,7 @@ type LocationPayload struct {
 	LocationConfidence   *float64 `json:"location_confidence,omitempty"`   // resolver confidence, 0-100
 	ExternalURL          string   `json:"external_url"`                    // Optional official or booking URL
 	ImageURLs            []string `json:"image_urls"`                      // Associated image URLs
+	PlaceKind            string   `json:"place_kind,omitempty"`            // Kind of place; empty on older activities
 }
 
 // NotePayload holds data for note-type activities.

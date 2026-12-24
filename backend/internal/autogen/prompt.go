@@ -323,6 +323,9 @@ func daySpan(start, end time.Time) int {
 	return int(end.Sub(start).Hours()/24) + 1
 }
 
+// categories are the activity categories the model may return.
+var categories = []string{"kuliner", "wisata alam", "budaya", "belanja", "transportasi", "akomodasi"}
+
 // JSONSchema returns the OpenRouter json_schema object describing TripDraft.
 // strict mode is enabled so the model adheres to the structure.
 func JSONSchema() any {
@@ -334,7 +337,7 @@ func JSONSchema() any {
 		"location_name": map[string]any{"type": "string", "description": "Nama tempat untuk ditampilkan, tanpa kota"},
 		"place_query":   map[string]any{"type": "string", "description": placeQueryDescription},
 		"city":          map[string]any{"type": "string", "description": cityDescription},
-		"category":      map[string]any{"type": "string", "enum": []string{"kuliner", "wisata alam", "budaya", "belanja", "transportasi", "akomodasi"}},
+		"category":      map[string]any{"type": "string", "enum": categories},
 		"notes":         map[string]any{"type": "string"},
 		"candidate_id":  map[string]any{"type": "string", "description": candidateIDDescription},
 	}

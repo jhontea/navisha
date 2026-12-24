@@ -32,6 +32,8 @@ type Suggestion struct {
 	// ResultType is the provider's kind of result (amenity, building,
 	// street, city, ...), when known.
 	ResultType string `json:"result_type,omitempty"`
+	// Category is the Geoapify place category ("catering.cafe"), when known.
+	Category string `json:"category,omitempty"`
 	// NearCity is true when the search was limited to the place's city, so
 	// any result is at least in the right area.
 	NearCity bool `json:"near_city,omitempty"`
@@ -91,6 +93,7 @@ func NewGeoapifyClient(apiKey, baseURL string, timeout time.Duration) *GeoapifyC
 type geoapifyResponse struct {
 	Results []struct {
 		ResultType  string  `json:"result_type"`
+		Category    string  `json:"category"`
 		PlaceID     string  `json:"place_id"`
 		Name        string  `json:"name"`
 		Formatted   string  `json:"formatted"`
@@ -265,6 +268,7 @@ func (c *GeoapifyClient) fetch(ctx context.Context, endpoint *url.URL, params ur
 			Latitude:    result.Latitude,
 			Longitude:   result.Longitude,
 			ResultType:  result.ResultType,
+			Category:    result.Category,
 		})
 	}
 	return items, nil
