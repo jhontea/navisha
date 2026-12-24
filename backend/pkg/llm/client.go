@@ -45,6 +45,9 @@ type ChatRequest struct {
 	Temperature *float64 `json:"temperature,omitempty"`
 	// MaxTokens caps the length of the reply; nil leaves the provider default.
 	MaxTokens *int `json:"max_tokens,omitempty"`
+	// ReasoningEffort is how long a reasoning model thinks first ("none", "low",
+	// "high"); empty leaves the provider default.
+	ReasoningEffort string `json:"reasoning_effort,omitempty"`
 	// ResponseFormat optionally constrains the model output (e.g. JSON schema).
 	// When nil it is omitted entirely.
 	ResponseFormat *ResponseFormat `json:"response_format,omitempty"`
