@@ -44,7 +44,6 @@ import { ConfirmDialog } from "@/components/ConfirmDialog"
 import { DateCircles, type DateCircleDay } from "@/components/DateCircles"
 import { EmptyState } from "@/components/EmptyState"
 import { FactBox } from "@/components/FactBox"
-import { FloatingAddButton } from "@/components/FloatingAddButton"
 import { FloatingNav } from "@/components/FloatingNav"
 import { IconButton } from "@/components/IconButton"
 import { MoneyText } from "@/components/MoneyText"
@@ -448,8 +447,8 @@ export function UiCatalog() {
           </Card>
         </div>
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          <BoardingPass transportation={DEMO_FLIGHT} dayNumber={1} />
-          <BoardingPass transportation={DEMO_TRAIN} dayNumber={5} />
+          <BoardingPass transportation={DEMO_FLIGHT} status="Next" details={["Day 1"]} />
+          <BoardingPass transportation={DEMO_TRAIN} details={["Day 5"]} />
         </div>
         <Card>
           <SelectableRow selected={ticked} onToggle={() => setTicked(!ticked)}>
@@ -544,7 +543,6 @@ export function UiCatalog() {
         onConfirm={() => {}}
       />
 
-      <FloatingAddButton label="Add (demo)" onClick={() => toast("Add tapped.")} />
       <FloatingNav
         aria-label="Main (demo)"
         items={[

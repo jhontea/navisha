@@ -4,12 +4,13 @@ import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 import { Chip } from "@/components/Chip"
 import { useRef, useState } from "react"
-import { Clock3, Plus, X } from "lucide-react"
+import { Plus, X } from "lucide-react"
 import {
   FormFieldDescription,
   FormFieldError,
   FormFieldLabel,
 } from "@/components/forms/FormFieldState"
+import { cn } from "@/lib/utils"
 
 interface Props {
   departure: string
@@ -41,24 +42,12 @@ export function TransportationScheduleFields({
   }
 
   return (
-    <section className="rounded-xl border border-border bg-muted/20 p-4">
-      <div className="mb-4 flex items-start justify-between gap-3">
-        <div>
-          <h3 className="flex items-center gap-2 text-sm font-semibold text-foreground">
-            <Clock3 className="h-4 w-4 text-primary" aria-hidden="true" />
-            Schedule
-          </h3>
-          <FormFieldDescription className="mt-1">
-            Enter the local time shown at each station, port, or airport.
-          </FormFieldDescription>
-        </div>
-      </div>
-
-      <div className={`grid gap-4 ${showArrival ? "md:grid-cols-2" : ""}`}>
+    <fieldset className="space-y-2">
+      <legend className="sr-only">Schedule</legend>
+      <div className={cn("grid gap-4 md:gap-6", showArrival && "md:grid-cols-2")}>
         <div className="space-y-2">
           <FormFieldLabel
             required
-            className="text-sm"
             htmlFor="departure-datetime"
           >
             Departure
@@ -88,8 +77,7 @@ export function TransportationScheduleFields({
             <div className="flex items-center justify-between gap-2">
               <FormFieldLabel
                 optional
-                className="text-sm"
-                htmlFor="arrival-datetime"
+                    htmlFor="arrival-datetime"
               >
                 Arrival
               </FormFieldLabel>
@@ -101,8 +89,11 @@ export function TransportationScheduleFields({
                   setShowArrival(false)
                 }}
                 aria-label="Remove arrival time"
-variant="ghost" size="icon-xs" className="text-muted-foreground">
-                <X className="h-3.5 w-3.5" aria-hidden="true" />
+                variant="ghost"
+                size="icon"
+                className="-my-3 -mr-2"
+              >
+                <X aria-hidden="true" />
               </Button>
             </div>
             <Input
@@ -143,13 +134,16 @@ variant="ghost" size="icon-xs" className="text-muted-foreground">
             type="button"
             disabled={disabled}
             onClick={addArrival}
-variant="soft">
-            <Plus className="h-4 w-4" aria-hidden="true" />
+            variant="soft"
+            className="justify-self-start"
+          >
+            <Plus aria-hidden="true" />
             Add arrival time
           </Button>
         )}
       </div>
-    </section>
+      <FormFieldDescription>Enter the local time shown at each station, port, or airport.</FormFieldDescription>
+    </fieldset>
   )
 }
 

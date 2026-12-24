@@ -2,7 +2,6 @@
 
 import { useEffect } from "react"
 import { zodResolver } from "@hookform/resolvers/zod"
-import { Boxes, Bus, Car, Plane, Ship, Train, TramFront } from "lucide-react"
 import { Controller, useForm, useWatch } from "react-hook-form"
 
 import { Chip } from "@/components/Chip"
@@ -20,25 +19,15 @@ import {
   transportInput,
   type TransportFormValues,
 } from "../lib/transportFormValues"
+import { transportTypeLabel } from "../lib/transportType"
 import {
   TRANSPORTATION_TYPES,
   type CreateTransportationInput,
   type TransportDraft,
   type Transportation,
-  type TransportationType,
 } from "../types"
 import { TransportDetailsFields } from "./form/TransportDetailsFields"
 import { TransportationScheduleFields } from "./TransportationScheduleFields"
-
-const TYPE_META: Record<TransportationType, { label: string; Icon: typeof Plane }> = {
-  flight: { label: "Flight", Icon: Plane },
-  bus: { label: "Bus", Icon: Bus },
-  train: { label: "Train", Icon: Train },
-  ferry: { label: "Ferry", Icon: TramFront },
-  ship: { label: "Ship", Icon: Ship },
-  car: { label: "Car", Icon: Car },
-  other: { label: "Other", Icon: Boxes },
-}
 
 const validate = { shouldDirty: true, shouldValidate: true } as const
 
@@ -103,7 +92,7 @@ export function TransportationForm({
     >
       <fieldset disabled={isSubmitting} className="space-y-6">
         <div>
-          <FormFieldLabel id="transport-type-label" required className="mb-3 block">
+          <FormFieldLabel id="transport-type-label" required className="mb-2 block">
             Transport type
           </FormFieldLabel>
           <Controller
@@ -120,12 +109,11 @@ export function TransportationForm({
                   <Chip
                     key={t}
                     pressed={field.value === t}
-                    icon={TYPE_META[t].Icon}
                     onClick={() => !lockType && field.onChange(t)}
                     disabled={lockType}
                     className={cn(lockType && "disabled:opacity-100")}
                   >
-                    {TYPE_META[t].label}
+                    {t === "other" ? "Other" : transportTypeLabel(t)}
                   </Chip>
                 ))}
               </div>

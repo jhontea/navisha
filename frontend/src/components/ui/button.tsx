@@ -29,6 +29,8 @@ const variants = cva(
         /** Button floating on a trip cover (always light, both themes). */
         cover:
           "bg-cover-button text-cover-button-foreground hover:bg-cover-button/90 focus-visible:shadow-[0_0_0_3px_hsl(var(--shade))] focus-visible:outline-on-cover",
+        /** On the blue stay card (both themes). */
+        deep: "bg-cover-button-foreground text-on-cover hover:bg-shade active:bg-shade aria-expanded:bg-shade focus-visible:outline-on-cover",
         ghost: "hover:bg-primary-soft active:bg-primary-soft-hover aria-expanded:bg-primary-soft",
         destructive: "bg-destructive-bg text-destructive hover:bg-destructive/15 active:bg-destructive/25",
         /** Permanent deletion only. */
