@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { addDaysISO, formatFriendlyRange, getInclusiveDayCount } from "./dates"
+import { addDaysISO, daysOutsideRange, formatDayNumbers, formatFriendlyRange, getInclusiveDayCount } from "./dates"
 
 describe("formatFriendlyRange", () => {
   it("writes weekdays and the month once inside a month", () => {
@@ -51,5 +51,46 @@ describe("addDaysISO", () => {
 
   it("returns empty for a bad date", () => {
     expect(addDaysISO("", 3)).toBe("")
+  })
+})
+
+describe("daysOutsideRange", () => {
+  const days = ["2026-03-10", "2026-03-11", "2026-03-12", "2026-03-13"].map((date, i) => ({ date, day_number: i + 1 }))
+  const numbers = (start: string, end: string) => daysOutsideRange(days, start, end).map((d) => d.day_number)
+
+  it("finds days cut from the front, the back or both", () => {
+    expect(numbers("2026-03-11", "2026-03-13")).toEqual([1])
+    expect(numbers("2026-03-10", "2026-03-11")).toEqual([3, 4])
+    expect(numbers("2026-03-11", "2026-03-12")).toEqual([1, 4])
+  })
+
+  it("returns every day when the new dates do not overlap", () => {
+    expect(numbers("2026-04-01", "2026-04-03")).toEqual([1, 2, 3, 4])
+  })
+
+  it("returns nothing when no day is cut", () => {
+    expect(numbers("2026-03-10", "2026-03-13")).toEqual([])
+    expect(numbers("2026-03-09", "2026-03-15")).toEqual([])
+  })
+})
+
+describe("formatDayNumbers", () => {
+  it("names one day", () => {
+    expect(formatDayNumbers([9])).toBe("Day 9")
+  })
+
+  it("lists a run of two and joins a run of three or more", () => {
+    expect(formatDayNumbers([8, 9])).toBe("Day 8 and Day 9")
+    expect(formatDayNumbers([6, 7, 8, 9])).toBe("Day 6 to Day 9")
+  })
+
+  it("combines days cut from both ends", () => {
+    expect(formatDayNumbers([9, 1])).toBe("Day 1 and Day 9")
+    expect(formatDayNumbers([1, 8, 9])).toBe("Day 1, Day 8 and Day 9")
+    expect(formatDayNumbers([1, 2, 3, 7, 8, 9])).toBe("Day 1 to Day 3 and Day 7 to Day 9")
+  })
+
+  it("returns empty for no days", () => {
+    expect(formatDayNumbers([])).toBe("")
   })
 })

@@ -1,5 +1,6 @@
 "use client"
 
+import type { ComponentProps } from "react"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -21,6 +22,7 @@ interface Props {
   destructive?: boolean
   isPending?: boolean
   closeOnConfirm?: boolean
+  finalFocus?: ComponentProps<typeof AlertDialogContent>["finalFocus"]
   onConfirm: () => void
 }
 
@@ -36,11 +38,12 @@ export function ConfirmDialog({
   destructive,
   isPending,
   closeOnConfirm = true,
+  finalFocus,
   onConfirm,
 }: Props) {
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
-      <AlertDialogContent>
+      <AlertDialogContent finalFocus={finalFocus}>
         <AlertDialogHeader>
           <AlertDialogTitle>{title}</AlertDialogTitle>
           {description && (
