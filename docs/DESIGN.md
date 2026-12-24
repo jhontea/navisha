@@ -107,7 +107,7 @@ Satu huruf: **Nunito** (`font-sans`; `font-display` sama). Dua bobot: `font-bold
 | `text-4xl` | 40 | Judul halaman dari 960px |
 | `text-6xl` | 64 | Judul landing di desktop |
 
-- `text-lg`, `text-3xl`, `text-hero` hanya alias untuk halaman lama. Jangan dipakai di kode baru.
+- `text-lg`, `text-3xl` hanya alias untuk halaman lama. Jangan dipakai di kode baru.
 - Angka selalu `tabular-nums` (diset global di `body`).
 - **Judul dua nada**: bagian kedua `font-bold text-muted-foreground`, mis. "Umrah **9 Hari**".
 

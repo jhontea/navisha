@@ -344,6 +344,19 @@
     --art-blue2: #1a4fae;
   }
 }
+/* The profile scenery is one file for both themes; dark mode turns it to night. */
+@media screen {
+  .dark .scene-art img {
+    filter: brightness(.78) contrast(1.5) saturate(.7);
+  }
+  .dark .scene-art::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: #4c5a78;
+    mix-blend-mode: multiply;
+  }
+}
 @media (max-width: 59.99rem) {
   .login-art-calendar {
     transform: translate(210px, 261px) scale(.88) translate(-210px, -261px);
@@ -472,15 +485,6 @@
 .pac-matched {
   font-weight: 600;
   color: hsl(var(--primary));
-}
-
-/* ── Page entrance animation ── */
-@keyframes fadeIn {
-  from { opacity: 0; transform: translateY(8px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-.animate-fade-in {
-  animation: fadeIn 0.3s ease-out both;
 }
 
 /* Opacity-only entrance for wrappers that hold fixed/sticky children (sticky
@@ -749,7 +753,6 @@ li[data-flash] {
     animation-delay: 0s !important;
   }
   /* Even a 0.01ms run starts at opacity 0 for one frame; show these at once. */
-  .animate-fade-in,
   .animate-fade-only,
   .animate-save-error,
   [data-vt-fallback] {
