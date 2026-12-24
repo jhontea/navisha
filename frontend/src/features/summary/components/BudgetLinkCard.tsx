@@ -4,6 +4,7 @@ import { MoneyText } from "@/components/MoneyText"
 import { Card } from "@/components/ui/card"
 import { Progress } from "@/components/ui/progress"
 import { Skeleton } from "@/components/ui/skeleton"
+import { UnplannedBudget } from "@/features/expense/components/UnplannedBudget"
 import { useExpenses } from "@/features/expense/hooks/useExpenses"
 import { budgetStatus, splitPaid } from "@/features/expense/lib/budget"
 import type { TripOverviewResponse } from "@/features/trip/overview"
@@ -25,17 +26,7 @@ export function BudgetLinkCard({ overview, today }: { overview: TripOverviewResp
         <span className="block">
           <MoneyText amount={planned} currency={currency} /> not paid yet
         </span>
-        {remaining !== null && (
-          <span className={over ? "block text-destructive" : "block"}>
-            {remaining === 0 ? (
-              "The whole budget is planned"
-            ) : (
-              <>
-                <MoneyText amount={Math.abs(remaining)} currency={currency} /> {over ? "over budget" : "of the budget not planned"}
-              </>
-            )}
-          </span>
-        )}
+        {remaining !== null && <UnplannedBudget remaining={remaining} currency={currency} />}
       </Card>
     )
   }
