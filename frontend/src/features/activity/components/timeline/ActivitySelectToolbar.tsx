@@ -1,69 +1,39 @@
-import { Copy, X } from "lucide-react"
+import { CalendarArrowUp, Copy, X } from "lucide-react"
 
 import { IconButton } from "@/components/IconButton"
-import { buttonVariants, Button } from "@/components/ui/button"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
-import type { Day } from "@/features/trip/types"
+import { Button } from "@/components/ui/button"
 import type { ActivitySelection } from "../../hooks/useActivitySelection"
 
-/** Select-mode bar: count, Select all/Clear, Copy to… and exit. */
+/** Select-mode bar: count, Select all/Clear, Move to…, Copy to… and exit. */
 export function ActivitySelectToolbar({
   selection,
   activityCount,
-  dayId,
-  days,
+  onMove,
+  onCopy,
 }: {
   selection: ActivitySelection
   activityCount: number
-  dayId: string
-  days: Day[]
+  onMove: () => void
+  onCopy: () => void
 }) {
-  const { selectedIds, copying } = selection
+  const count = selection.selected.length
+  const all = count === activityCount
 
   return (
     <div className="flex flex-wrap items-center gap-2 rounded-xl bg-card py-2 pr-2 pl-4 shadow-card">
-      <span className="text-sm font-extrabold text-foreground tabular-nums">{selectedIds.size} selected</span>
-      <Button
-        type="button"
-        variant="ghost"
-        onClick={selectedIds.size === activityCount ? selection.clearSelection : selection.selectAll}
-      >
-        {selectedIds.size === activityCount ? "Clear" : "Select all"}
+      <span className="text-sm font-extrabold text-foreground tabular-nums">{count} selected</span>
+      <Button type="button" variant="ghost" onClick={all ? selection.clearSelection : selection.selectAll}>
+        {all ? "Clear" : "Select all"}
       </Button>
       <div className="ml-auto flex items-center gap-1">
-        <DropdownMenu>
-          <DropdownMenuTrigger
-            disabled={selectedIds.size === 0 || copying}
-            className={buttonVariants()}
-          >
-            <Copy aria-hidden="true" />
-            {copying ? "Copying…" : "Copy to…"}
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-48">
-            <DropdownMenuGroup>
-              <DropdownMenuLabel>Copy to day</DropdownMenuLabel>
-              <DropdownMenuSeparator />
-              {days
-                .filter((d) => d.id !== dayId)
-                .map((d) => (
-                  <DropdownMenuItem key={d.id} onClick={() => selection.copyToDay(d.id)}>
-                    Day {d.day_number}
-                    <span className="ml-auto text-xs text-muted-foreground">
-                      {new Date(d.date + "T00:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short" })}
-                    </span>
-                  </DropdownMenuItem>
-                ))}
-            </DropdownMenuGroup>
-          </DropdownMenuContent>
-        </DropdownMenu>
+        <Button type="button" disabled={count === 0} onClick={onMove}>
+          <CalendarArrowUp aria-hidden="true" />
+          Move to…
+        </Button>
+        <Button type="button" variant="soft" disabled={count === 0} onClick={onCopy}>
+          <Copy aria-hidden="true" />
+          Copy to…
+        </Button>
         <IconButton label="Exit select mode" icon={<X />} onClick={selection.exitSelectMode} />
       </div>
     </div>

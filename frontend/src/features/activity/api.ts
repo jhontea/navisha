@@ -22,6 +22,10 @@ export const activityApi = {
   createBatch: (dayId: string, items: CreateActivityInput[]) =>
     api.post<ActivityListResponse>(`/days/${dayId}/activities/batch`, { items }),
 
+  // 1-100 ids; ids already on the target day stay put. Returns the target day's full list in final order.
+  move: (targetDayId: string, ids: string[]) =>
+    api.post<ActivityListResponse>(`/days/${targetDayId}/activities/move`, { ids }),
+
   update: (id: string, input: UpdateActivityInput) =>
     api.put<Activity>(`/activities/${id}`, input),
 

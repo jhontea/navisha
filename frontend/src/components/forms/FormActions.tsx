@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from "react"
+import { useEffect, useRef, type ReactNode, type Ref } from "react"
 import { AlertCircle, Loader2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { panelActionsClass } from "@/components/ui/dialog"
@@ -59,16 +59,7 @@ export function FormActions({
 
   return (
     <div className={cn(className)}>
-      {error && (
-        <p
-          key={errorKey}
-          ref={scrollActionsIntoView}
-          role="alert"
-          className="animate-save-error mb-4 flex items-start gap-3 rounded-xl bg-destructive-bg px-4 py-3 text-sm font-extrabold text-destructive">
-          <AlertCircle className="size-5 shrink-0" aria-hidden="true" />
-          {error}
-        </p>
-      )}
+      {error && <SaveErrorAlert key={errorKey} ref={scrollActionsIntoView} message={error} className="mb-4" />}
       <div className={cn(panelActionsClass, size === "lg" && "md:*:px-6")}>
         {onCancel && (
           <Button type="button" variant="soft" size={size} onClick={onCancel} disabled={isSubmitting}>
@@ -81,5 +72,18 @@ export function FormActions({
         </Button>
       </div>
     </div>
+  )
+}
+
+/** A failed save, said inline; give it a new `key` per attempt so the shake replays. */
+export function SaveErrorAlert({ message, className, ref }: { message: string; className?: string; ref?: Ref<HTMLParagraphElement> }) {
+  return (
+    <p
+      ref={ref}
+      role="alert"
+      className={cn("animate-save-error flex items-start gap-3 rounded-xl bg-destructive-bg px-4 py-3 text-sm font-extrabold text-destructive", className)}>
+      <AlertCircle className="size-5 shrink-0" aria-hidden="true" />
+      {message}
+    </p>
   )
 }

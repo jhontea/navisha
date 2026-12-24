@@ -1,7 +1,7 @@
 import { useState, type MouseEvent } from "react"
 import { useSortable } from "@dnd-kit/sortable"
 import { CSS } from "@dnd-kit/utilities"
-import { AlertCircle, ArrowDown, ArrowUp, Check, ExternalLink, MapPin, MoreHorizontal, Pencil, Trash2 } from "lucide-react"
+import { AlertCircle, ArrowDown, ArrowUp, CalendarArrowUp, Check, ExternalLink, MapPin, MoreHorizontal, Pencil, Trash2 } from "lucide-react"
 
 import { Button, buttonVariants } from "@/components/ui/button"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
@@ -31,6 +31,7 @@ export function ActivityRow({
   onMove,
   canMoveUp,
   canMoveDown,
+  onMoveToDay,
   onToggleTodo,
   overlapTitles,
   selectMode,
@@ -48,6 +49,8 @@ export function ActivityRow({
   onMove: (step: -1 | 1) => void
   canMoveUp: boolean
   canMoveDown: boolean
+  /** Opens the day picker; left out when the trip has one day. */
+  onMoveToDay?: () => void
   onToggleTodo: (itemId: string) => void
   overlapTitles: string[]
   selectMode: boolean
@@ -161,6 +164,12 @@ export function ActivityRow({
                     <ArrowDown aria-hidden="true" />
                     Move down
                   </DropdownMenuItem>
+                  {onMoveToDay && (
+                    <DropdownMenuItem onClick={onMoveToDay}>
+                      <CalendarArrowUp aria-hidden="true" />
+                      Move to another day
+                    </DropdownMenuItem>
+                  )}
                 </>
               )}
               <DropdownMenuItem variant="destructive" onClick={onDelete}>

@@ -1,6 +1,6 @@
 "use client"
 
-import { useRef, useState, type ReactNode } from "react"
+import { useRef, useState, type ComponentProps, type ReactNode } from "react"
 
 import {
   Dialog,
@@ -22,6 +22,7 @@ export function ResponsiveSheet({
   description,
   children,
   className,
+  finalFocus,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -29,6 +30,8 @@ export function ResponsiveSheet({
   description?: string
   children: ReactNode
   className?: string
+  /** Where focus goes on close, when the opener is gone (default: back to it). */
+  finalFocus?: ComponentProps<typeof DialogContent>["finalFocus"]
 }) {
   // Callers usually clear their state when closing (title flips to "Add", children
   // become null), so keep showing the last open content until the exit animation
@@ -53,6 +56,7 @@ export function ResponsiveSheet({
         // Base UI only spares the first input on a touch-opened trigger, and these sheets are
         // controlled, so on touch focus the popup or the phone keyboard pops up on open.
         initialFocus={() => (window.matchMedia("(pointer: coarse)").matches ? popupRef.current : true)}
+        finalFocus={finalFocus}
         className={className}
       >
         <DialogHeader className="min-h-9 justify-center">

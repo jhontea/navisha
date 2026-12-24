@@ -74,6 +74,9 @@ export function DayPanel({
   const timeline = useDayTimeline(tripId, dayId, date)
   const isEmpty =
     !timeline.isLoading && timeline.staticItems.length === 0 && timeline.activities.every((a) => pendingDeletes.has(a.id))
+  const hasActivities = timeline.activities.some((a) => !pendingDeletes.has(a.id))
+  // Select mode without activities has no toolbar to leave it and hides Add, so it ends with the last one.
+  if (selectMode && !timeline.isLoading && !hasActivities) setSelectMode(false)
   const [editingTitle, setEditingTitle] = useState(false)
   const [currentTitle, setCurrentTitle] = useState(title)
   const [titleDraft, setTitleDraft] = useState(title)
@@ -148,6 +151,7 @@ export function DayPanel({
 
         <DropdownMenu>
           <DropdownMenuTrigger
+            id={`day-actions-${dayId}`}
             aria-label={`Day ${dayNumber} actions`}
             className={buttonVariants({ variant: "white", size: "icon" })}
           >
@@ -158,9 +162,9 @@ export function DayPanel({
               <Pencil aria-hidden="true" />
               {currentTitle ? "Edit day title" : "Add day title"}
             </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => setSelectMode(true)}>
+            <DropdownMenuItem disabled={!hasActivities || days.length < 2} onClick={() => setSelectMode(true)}>
               <CheckSquare aria-hidden="true" />
-              Select & copy
+              Select activities
             </DropdownMenuItem>
             <DropdownMenuItem
               disabled={!sortByTime.canSort || sortByTime.isPending}
