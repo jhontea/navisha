@@ -25,7 +25,7 @@ export function ActivitySelectToolbar({
       <Button type="button" variant="ghost" onClick={all ? selection.clearSelection : selection.selectAll}>
         {all ? "Clear" : "Select all"}
       </Button>
-      <div className="ml-auto flex items-center gap-1">
+      <div className="ml-auto flex flex-wrap items-center justify-end gap-1">
         <Button type="button" disabled={count === 0} onClick={onMove}>
           <CalendarArrowUp aria-hidden="true" />
           Move to…

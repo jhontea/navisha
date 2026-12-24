@@ -490,7 +490,7 @@ export function DayActivities({
         open={picking !== null}
         // Stays open while saving: closing would hide the outcome.
         onOpenChange={(open) => !open && !busyDayId && setSheet(null)}
-        title={pickedOne ? `${verb} to another day` : `${verb} ${picking?.ids.length ?? 0} activities`}
+        title={picking?.ids.length === 1 ? `${verb} to another day` : `${verb} ${picking?.ids.length ?? 0} activities`}
         description={pickedOne?.title}
         days={days.filter((d) => d.id !== dayId)}
         busyDayId={busyDayId}

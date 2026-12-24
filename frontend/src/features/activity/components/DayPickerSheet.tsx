@@ -50,7 +50,7 @@ export function DayPickerSheet({
                   aria-busy={busy}
                   onClick={() => busyDayId === null && onPick(day)}
                   className={cn(
-                    "h-auto w-full justify-start gap-3 rounded-xl p-2 text-left font-bold whitespace-normal text-foreground focus-visible:outline-offset-0",
+                    "h-auto w-full justify-start gap-3 rounded-xl p-2 text-left font-bold whitespace-normal text-foreground focus-visible:bg-primary-soft focus-visible:outline-offset-0",
                     "aria-disabled:scale-100 aria-disabled:cursor-progress aria-disabled:bg-transparent aria-disabled:text-foreground",
                     busy && "bg-primary-soft aria-disabled:bg-primary-soft",
                   )}
