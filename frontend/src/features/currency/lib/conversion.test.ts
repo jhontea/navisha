@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { amountToField, formatConverted, formatDay, formatRate, lastKnownRate } from "./conversion"
+import { amountToField, formatConverted, formatDay, formatRate, formatRecorded, lastKnownRate } from "./conversion"
 
 describe("formatConverted", () => {
   it("shows no decimals for yen, rupiah, won and dong, two for the others", () => {
@@ -16,6 +16,15 @@ describe("formatConverted", () => {
 
   it("keeps very large results readable", () => {
     expect(formatConverted(26_000_000_000_000, "VND")).toBe("26,000,000,000,000")
+  })
+})
+
+describe("formatRecorded", () => {
+  it("drops the decimals of whole amounts only", () => {
+    expect(formatRecorded(1000, "USD")).toBe("1,000 USD")
+    expect(formatRecorded(12.5, "USD")).toBe("12.50 USD")
+    expect(formatRecorded(18_455_000, "IDR")).toBe("18,455,000 IDR")
+    expect(formatRecorded(0.001, "USD")).toBe("Less than 0.01 USD")
   })
 })
 

@@ -37,6 +37,8 @@ export function CurrencyConverter() {
   const [from, setFrom] = useState("USD")
   const [to, setTo] = useState("IDR")
   const [amount, setAmount] = useState("1")
+  // The opening "1 USD" is not something the user converted, so it stays out of the history.
+  const [changed, setChanged] = useState(false)
   const amountRef = useRef<HTMLInputElement>(null)
   const numericAmount = Number(unformatAmountInput(amount))
 
@@ -70,19 +72,24 @@ export function CurrencyConverter() {
   // Record the conversion once input has settled for 1s, so intermediate typing isn't logged.
   // Not while a refetch runs: an older cached rate would be saved under today's date.
   useEffect(() => {
-    if (fetchStatus !== "idle" || isError || !result || numericAmount <= 0 || result.converted_amount <= 0) return
+    if (!changed || fetchStatus !== "idle" || isError || !result || numericAmount <= 0 || result.converted_amount <= 0) return
     if (result.from !== from || result.to !== to || result.amount !== numericAmount) return
     const t = setTimeout(
       () => addRecord({ from, to, amount: numericAmount, convertedAmount: result.converted_amount, rate: result.rate }),
       RECORD_DELAY_MS,
     )
     return () => clearTimeout(t)
-  }, [result, isError, fetchStatus, from, to, numericAmount, addRecord])
+  }, [changed, result, isError, fetchStatus, from, to, numericAmount, addRecord])
+
+  const editAmount = (text: string) => {
+    setChanged(true)
+    setAmount(text)
+  }
 
   const change = (nextFrom: string, nextTo: string, nextAmount = numericAmount) => {
     setFrom(nextFrom)
     setTo(nextTo)
-    setAmount(amountToField(nextAmount, nextFrom))
+    editAmount(amountToField(nextAmount, nextFrom))
   }
 
   const estimate = rateFailed
@@ -124,7 +131,7 @@ export function CurrencyConverter() {
               aria-label={`Amount in ${from}`}
               placeholder="0"
               value={amount}
-              onChange={(e) => setAmount(formatAmountInput(e.target.value, currencyDecimals(from)))}
+              onChange={(e) => editAmount(formatAmountInput(e.target.value, currencyDecimals(from)))}
               className={cn(
                 "min-h-12 flex-1 rounded-lg text-right font-extrabold tracking-[-0.03em] focus-visible:outline-solid",
                 sumSize(amount),
@@ -136,7 +143,7 @@ export function CurrencyConverter() {
               <Chip
                 key={p}
                 pressed={numericAmount === p}
-                onClick={() => setAmount(amountToField(p, from))}
+                onClick={() => editAmount(amountToField(p, from))}
                 className="justify-center px-0"
               >
                 {p.toLocaleString("en-US")}

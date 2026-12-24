@@ -7,7 +7,7 @@ import { IconButton } from "@/components/IconButton"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 
-import { formatConverted, formatDay, formatRate } from "../lib/conversion"
+import { formatDay, formatRate, formatRecorded } from "../lib/conversion"
 import type { ConversionRecord } from "../store"
 import { CurrencyBadge } from "./CurrencyBadge"
 
@@ -58,8 +58,8 @@ export function RecentConversions({
       ) : (
         <ul ref={listRef} className="divide-y">
           {records.map((r, index) => {
-            const from = `${formatConverted(r.amount, r.from)} ${r.from}`
-            const to = `${formatConverted(r.convertedAmount, r.to)} ${r.to}`
+            const from = formatRecorded(r.amount, r.from)
+            const to = formatRecorded(r.convertedAmount, r.to)
             return (
               <li key={r.id} className="flex items-center gap-3">
                 {/* eslint-disable-next-line no-restricted-syntax -- whole-row button to reuse a past conversion */}

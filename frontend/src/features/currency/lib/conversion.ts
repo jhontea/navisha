@@ -15,6 +15,10 @@ export function formatConverted(amount: number, currency: string): string {
   return formatAmountValue(amount, decimals)
 }
 
+/** An amount in the history, whole amounts without decimals: "1,000 USD", "12.50 USD". */
+export const formatRecorded = (amount: number, currency: string) =>
+  `${formatConverted(amount, currency).replace(/\.00$/, "")} ${currency}`
+
 /** Four decimals, or two significant digits for a rate too small for them: "108.5", "0.000061". */
 export function formatRate(rate: number): string {
   return rate.toLocaleString("en-US", rate < 0.01 ? { maximumSignificantDigits: 2 } : { maximumFractionDigits: 4 })
