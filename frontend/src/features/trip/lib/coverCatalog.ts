@@ -18,6 +18,7 @@ export const DEFAULT_TRIP_COVERS: TripCoverDefinition[] = [
   {
     aliases: ["jakarta", "dki jakarta", "jakarta indonesia"],
     filename: "navisha-jakarta.png",
+    version: 2,
   },
   {
     aliases: [
@@ -151,6 +152,7 @@ export const DEFAULT_TRIP_COVERS: TripCoverDefinition[] = [
     // One cover for every Korea trip until city covers exist.
     aliases: ["seoul", "seoul south korea", "south korea", "korea selatan", "republic of korea", "korea"],
     filename: "navisha-seoul.png",
+    version: 2,
   },
   // Above the country cover; a trip to both cities gets the one named first.
   {
