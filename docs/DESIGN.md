@@ -108,7 +108,7 @@ Satu huruf: **Nunito** (`font-sans`; `font-display` sama). Dua bobot: `font-bold
 | `text-4xl` | 40 | Judul halaman dari 960px |
 | `text-6xl` | 64 | Judul landing di desktop |
 
-- `text-lg`, `text-3xl`, `text-hero`, `text-5xl` hanya alias untuk halaman lama. Jangan dipakai di kode baru.
+- `text-lg`, `text-3xl`, `text-hero` hanya alias untuk halaman lama. Jangan dipakai di kode baru.
 - Angka selalu `tabular-nums` (diset global di `body`).
 - **Judul dua nada**: bagian kedua `font-bold text-muted-foreground`, mis. "Umrah **9 Hari**".
 
@@ -176,7 +176,7 @@ Pakai komponen ini; jangan membuat versi sendiri di halaman. Semuanya ada di `/d
 | **TabPills** / **FloatingNav** | Tab trip di desktop / nav mengambang di HP. Aktif = tint + `aria-current`. |
 | **DateCircles** | Pil hari di latar halaman. Aktif = biru solid. `today` membuat hari itu bertulis "Today". |
 | **TimePills** | Lompat ke jam, di dalam kartu hari. |
-| **Notice** | `warning` = catatan biru untuk hal yang masih bisa dipakai (offline, batas AI). `error` = merah untuk isi yang gagal dimuat. |
+| **Notice** | `warning` = catatan biru untuk hal yang masih bisa dipakai (offline, batas AI). `error` = merah untuk isi yang gagal dimuat. `icon` mengganti ikon bawaan. |
 | **toast()** | Kartu putih dengan ikon. Berhasil hijau, gagal merah; `action` untuk Undo. |
 | **Dialog / ResponsiveSheet / ConfirmDialog** | Dialog 32px di desktop, sheet dari bawah di HP. Latar `--shade`. |
 | **PageHeader** | Judul dua nada, keterangan, tombol kembali. |
@@ -187,7 +187,7 @@ Pakai komponen ini; jangan membuat versi sendiri di halaman. Semuanya ada di `/d
 | **BoardingPass** | Kode asal/tujuan besar, garis putus-putus, lekukan kiri/kanan. **Tanpa durasi**: waktu disimpan sebagai jam lokal tanpa zona. Kode bandara dari teks lokasi, mis. "(CGK)". |
 | **BudgetMeter** | Bar 8px bulat dengan celah 2px antar segmen kategori. |
 
-Ikon: Lucide stroke 2, ukuran 20 (16 di tag). Ilustrasi hanya untuk cover, empty state, dan layar tunggu AI yang lama (autogen 1–3 menit), dengan gaya lembut yang selaras dengan cover. Ilustrasi boleh memakai warna kategori sebagai aksen; pengecualian dari aturan warna kategori di atas.
+Ikon: Lucide stroke 2, ukuran 20 (16 di tag). Ilustrasi hanya untuk cover, empty state, dan layar tunggu AI yang lama (autogen 1–3 menit), dengan gaya lembut yang selaras dengan cover. Ilustrasi boleh memakai warna kategori sebagai aksen; pengecualian dari aturan warna kategori di atas. Gambar yang sudah disetujui untuk Landing (`TripMapArt`) dan Login (`LoginArt`, kalender dan peta bergantian tiap kunjungan) ada di `components/illustrations/`; **jangan digambar ulang**. Warnanya `.map-art` dan `.login-art` di `globals.css`.
 
 ---
 
@@ -200,7 +200,7 @@ Ikon: Lucide stroke 2, ukuran 20 (16 di tag). Ilustrasi hanya untuk cover, empty
 | View Transition 250ms `ease-soft` | `<ViewTransition>` dari `react` | pindah tab, pindah hari (crossfade) |
 | View Transition 380ms `ease-soft` | `<ViewTransition>` dari `react` | morph cover kartu trip → hero (hanya maju) |
 | Spring ringan | — | Bottom sheet peta saat ditarik |
-| Reveal landing | `.landing-hero-text` (250ms naik 8px) · `.landing-hero-pass` (400ms naik 16px, jeda 80ms) · `.landing-reveal` (naik 16px saat discroll, `animation-timeline: view()`, `--i` = indeks kolom) | hanya landing (Q6); gambar cover (LCP) diam; tanpa `view()` atau dengan reduced motion konten tampil biasa |
+| Reveal landing | `.landing-hero-text` (250ms naik 8px) · `.landing-hero-demo` (400ms naik 16px, jeda 80ms) · `.landing-reveal` (naik 16px saat discroll, `animation-timeline: view()`, `--i` = indeks kolom) | hanya landing (Q6); tanpa `view()` atau dengan reduced motion konten tampil biasa |
 | Pesan error simpan | `.animate-save-error` (fade 150ms + getar `translate` ±2px 200ms) | pesan inline di atas tombol form (`FormActions` `error`/`errorKey`); setelah gagal, fokus kembali ke tombol simpan bila sempat jatuh ke body; reduced motion: tanpa gerak, pesan tetap tampil |
 
 `--motion-fast`/`--motion-base` (di `:root`, `globals.css`) dipakai di CSS murni; di className pakai utility Tailwind (`ease-soft` dari `tailwind.config.ts`). Popover kecil (select, menu) tetap 100ms bawaan coss.
