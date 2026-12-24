@@ -66,9 +66,13 @@ const nextConfig = {
         ],
       },
       {
-        // Catch-all security headers. Cache policy stays owned by each App
-        // Router response, so public pages and map tiles can be cached while
-        // dynamic API responses remain no-store.
+        // Pages (not files or API routes). Next.js lets a CDN keep prerendered pages
+        // for a year, so visitors kept getting the old page after a deploy.
+        source: '/((?!_next/|api/|.*\\.).*)',
+        headers: [{ key: 'Cache-Control', value: 'private, no-cache' }],
+      },
+      {
+        // Catch-all security headers. API routes and files own their cache policy.
         source: '/((?!_next/static/).*)',
         headers: [
           // Prevent MIME type sniffing
