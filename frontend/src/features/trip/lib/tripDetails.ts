@@ -4,10 +4,15 @@ import type {
   GenerateTravelers,
   GenerateTripInput,
   TransportMode,
+  TravelStyle,
   TripNeed,
 } from "../types"
+import { currencyDecimals, formatAmountInput, unformatAmountInput } from "@/lib/money"
+import { getInclusiveDayCount } from "./dates"
 
 // Limits mirror backend/internal/autogen (model.go, validate.go).
+export const MAX_DAYS = 10
+export const MAX_DESTINATION = 60
 export const MAX_DESCRIPTION = 500
 export const MAX_PLACE_LABEL = 200
 export const MAX_EVENT_NAME = 100
@@ -34,7 +39,7 @@ export interface PlaceField {
   picked: GeneratePlace | null
 }
 
-/** The optional "trip details" step of the generate wizard. */
+/** The optional parts of the AI Plan form: getting there, the main event and who is going. */
 export interface TripDetailsForm {
   origin: PlaceField
   transportMode: TransportMode | ""
@@ -98,35 +103,60 @@ function hasEventInput(f: TripDetailsForm): boolean {
   return Boolean(f.eventName.trim() || f.venue.text.trim() || f.eventStart || f.eventEnd)
 }
 
+/** One field that stops the form, in page order. `id` is the id of its control. */
+export interface PlanProblem {
+  id: string
+  label: string
+  message: string
+}
+
 /**
- * Returns the first problem with the details step, or null when it can be
- * sent. The event is all-or-nothing: once any of its fields is filled, every
- * field is required and the date must fall inside the trip.
+ * Everything that is wrong with the optional parts. The event is all-or-nothing: once any of its
+ * fields is filled, every field is required and the date must fall inside the trip.
  */
-export function validateTripDetails(f: TripDetailsForm, startDate: string, endDate: string): string | null {
-  if (f.origin.text.trim().length > MAX_PLACE_LABEL) return `Starting point is too long (max ${MAX_PLACE_LABEL}).`
-  if (f.origin.text.trim() && f.departTime && !TIME_RE.test(f.departTime)) return "Enter the departure time as HH:MM."
+export function validateTripDetails(f: TripDetailsForm, startDate: string, endDate: string): PlanProblem[] {
+  const problems: PlanProblem[] = []
+  const add = (id: string, label: string, message: string) => problems.push({ id, label, message })
+
+  if (f.origin.text.trim().length > MAX_PLACE_LABEL) {
+    add("plan-origin", "Starting point", `Starting point is too long (max ${MAX_PLACE_LABEL}).`)
+  }
+  if (f.origin.text.trim() && f.departTime && !TIME_RE.test(f.departTime)) {
+    add("plan-depart", "Leave around", "Enter the departure time as HH:MM.")
+  }
   if (hasEventInput(f)) {
-    if (!f.eventName.trim()) return "Add the event name."
-    if (f.eventName.trim().length > MAX_EVENT_NAME) return `Event name is too long (max ${MAX_EVENT_NAME}).`
-    if (!f.venue.text.trim()) return "Add the event venue."
-    if (f.venue.text.trim().length > MAX_PLACE_LABEL) return `Venue is too long (max ${MAX_PLACE_LABEL}).`
-    if (!f.eventDate) return "Pick the event date."
-    if (f.eventDate < startDate || f.eventDate > endDate) return "The event date must be within your trip dates."
-    if (!TIME_RE.test(f.eventStart) || !TIME_RE.test(f.eventEnd)) return "Add the event start and end times."
-    if (f.eventEnd <= f.eventStart) return "The event must end after it starts."
+    const name = f.eventName.trim()
+    if (!name) add("plan-event-name", "Event name", "Add the event name.")
+    else if (name.length > MAX_EVENT_NAME) add("plan-event-name", "Event name", `Event name is too long (max ${MAX_EVENT_NAME}).`)
+
+    const venue = f.venue.text.trim()
+    if (!venue) add("plan-venue", "Venue", "Add the event venue.")
+    else if (venue.length > MAX_PLACE_LABEL) add("plan-venue", "Venue", `Venue is too long (max ${MAX_PLACE_LABEL}).`)
+
+    if (!f.eventDate) add("plan-event-date", "Date", "Pick the event date.")
+    else if (f.eventDate < startDate || f.eventDate > endDate) {
+      add("plan-event-date", "Date", "The event date must be within your trip dates.")
+    }
+
+    if (!TIME_RE.test(f.eventStart)) add("plan-event-start", "Starts", "Add the start time.")
+    if (!TIME_RE.test(f.eventEnd)) add("plan-event-end", "Ends", "Add the end time.")
+    else if (TIME_RE.test(f.eventStart) && f.eventEnd <= f.eventStart) {
+      add("plan-event-end", "Ends", `The event must end after it starts. Choose a time after ${f.eventStart}.`)
+    }
   }
   if (f.adults !== "" || f.children > 0) {
     const adults = Number(f.adults)
     if (!Number.isInteger(adults) || adults < 1 || adults > MAX_ADULTS) {
-      return `Number of adults must be 1–${MAX_ADULTS}.`
+      add("plan-adults", "Adults", `Number of adults must be 1–${MAX_ADULTS}.`)
     }
-    for (const age of f.childAges) {
+    f.childAges.forEach((age, i) => {
       const n = Number(age)
-      if (age === "" || !Number.isInteger(n) || n < 0 || n > 17) return "Give each child's age (0–17)."
-    }
+      if (age === "" || !Number.isInteger(n) || n < 0 || n > 17) {
+        add(`plan-child-${i}`, `Child ${i + 1} age`, "Give an age from 0 to 17.")
+      }
+    })
   }
-  return null
+  return problems
 }
 
 /** Builds the optional event-trip fields of GenerateTripInput (only the ones given). */
@@ -159,42 +189,105 @@ export function tripDetailsToInput(f: TripDetailsForm): Partial<GenerateTripInpu
   return out
 }
 
-/** One-line recap rows for the review step. */
-export function tripDetailsRecap(f: TripDetailsForm): { label: string; value: string }[] {
-  const rows: { label: string; value: string }[] = []
-  const input = tripDetailsToInput(f)
-  if (input.origin) {
-    const mode = TRANSPORT_MODES.find((m) => m.value === input.transport_mode)?.label
-    const parts = [input.origin.label, mode, input.depart_time && `leave ~${input.depart_time}`].filter(Boolean)
-    rows.push({ label: "From", value: parts.join(" · ") })
-  } else if (input.transport_mode) {
-    rows.push({ label: "Transport", value: TRANSPORT_MODES.find((m) => m.value === input.transport_mode)!.label })
-  }
-  if (input.event) {
-    const e = input.event
-    rows.push({ label: "Event", value: `${e.name} · ${e.venue.label} · ${e.date} ${e.start_time}–${e.end_time}` })
-  }
-  if (input.travelers) {
-    const t = input.travelers
-    const kids = t.children > 0 ? `, ${t.children} child${t.children > 1 ? "ren" : ""} (${t.child_ages.join(", ")} y)` : ""
-    rows.push({ label: "Travelers", value: `${t.adults} adult${t.adults > 1 ? "s" : ""}${kids}` })
-  }
-  if (input.needs) {
-    rows.push({
-      label: "Needs",
-      value: input.needs.map((n) => TRIP_NEEDS.find((x) => x.value === n)!.label).join(", "),
-    })
-  }
-  return rows
+/** "2 adults, 1 child", or "" when nobody is given. */
+export function travelersSummary(f: TripDetailsForm): string {
+  const adults = Number(f.adults)
+  return [
+    adults > 0 && `${adults} ${adults === 1 ? "adult" : "adults"}`,
+    f.children > 0 && `${f.children} ${f.children === 1 ? "child" : "children"}`,
+  ]
+    .filter(Boolean)
+    .join(", ")
 }
 
-/**
- * Parses the optional budget field. Returns undefined for blank, the amount
- * for a valid non-negative number, or null when the text is not a number.
- */
-export function parseBudget(text: string): number | undefined | null {
-  const cleaned = text.replace(/[\s.,]/g, "")
-  if (!cleaned) return undefined
-  if (!/^\d+$/.test(cleaned)) return null
-  return Number(cleaned)
+/** Everything the AI Plan form asks. */
+export interface PlanAnswers {
+  destination: string
+  description: string
+  travelStyle: TravelStyle
+  startDate: string
+  endDate: string
+  currency: string
+  /** As shown in the field, e.g. "5,000,000". */
+  budgetText: string
+  language: "id" | "en"
+  details: TripDetailsForm
+}
+
+export function emptyPlan(initial: Partial<GenerateTripInput> = {}): PlanAnswers {
+  return withPlanDates(
+    {
+      destination: initial.destination ?? "",
+      description: "",
+      travelStyle: initial.travel_style ?? "balanced",
+      startDate: "",
+      endDate: "",
+      currency: initial.base_currency ?? "IDR",
+      budgetText: "",
+      language: "id",
+      details: emptyTripDetails(),
+    },
+    initial.start_date ?? "",
+    initial.end_date ?? "",
+  )
+}
+
+/** New trip dates; the event keeps its day while that is still inside the trip, else it moves to the first. */
+export function withPlanDates(plan: PlanAnswers, startDate: string, endDate: string): PlanAnswers {
+  const { eventDate } = plan.details
+  const inside = eventDate !== "" && eventDate >= startDate && eventDate <= endDate
+  // Between the two taps of a new range there is no end yet, so leave the event alone.
+  const details = endDate && !inside ? { ...plan.details, eventDate: startDate } : plan.details
+  return { ...plan, startDate, endDate, details }
+}
+
+/** Changes the currency and re-cuts the typed budget to its decimals, like the New trip form. */
+export function withPlanCurrency(plan: PlanAnswers, currency: string): PlanAnswers {
+  return { ...plan, currency, budgetText: formatAmountInput(plan.budgetText, currencyDecimals(currency)) }
+}
+
+/** The budget as a number, exactly as the field shows it; 0 when empty. */
+export function planBudget(plan: PlanAnswers): number {
+  return Number(unformatAmountInput(plan.budgetText)) || 0
+}
+
+export function validatePlan(plan: PlanAnswers): PlanProblem[] {
+  const problems: PlanProblem[] = []
+  if (!plan.destination.trim()) {
+    problems.push({ id: "plan-destination", label: "Where to?", message: "Enter a destination first." })
+  }
+  const days = getInclusiveDayCount(plan.startDate, plan.endDate)
+  if (!days) {
+    const message = plan.startDate ? "Choose the last day of your trip." : "Choose the first and last day of your trip."
+    problems.push({ id: "plan-dates", label: "When?", message })
+  } else if (days > MAX_DAYS) {
+    problems.push({ id: "plan-dates", label: "When?", message: `Choose up to ${MAX_DAYS} days. This is ${days} days.` })
+  }
+  // Without trip dates the event has no day to choose yet; "When?" already says so.
+  const details = validateTripDetails(plan.details, plan.startDate, plan.endDate)
+  return [...problems, ...details.filter((p) => days || p.id !== "plan-event-date")]
+}
+
+export function planToInput(plan: PlanAnswers): GenerateTripInput {
+  const budget = planBudget(plan)
+  return {
+    destination: plan.destination.trim(),
+    description: plan.description.trim(),
+    start_date: plan.startDate,
+    end_date: plan.endDate,
+    base_currency: plan.currency,
+    travel_style: plan.travelStyle,
+    language: plan.language,
+    ...tripDetailsToInput(plan.details),
+    ...(budget ? { budget_amount: budget } : {}),
+  }
+}
+
+/** "3 days in Bali" from the dates and the first part of the destination; "Your trip" without either. */
+export function planName(destination: string, startDate: string, endDate: string): string {
+  const days = getInclusiveDayCount(startDate, endDate)
+  const place = destination.split(",")[0].trim()
+  if (!days) return place ? `Your trip to ${place}` : "Your trip"
+  const length = `${days} ${days === 1 ? "day" : "days"}`
+  return place ? `${length} in ${place}` : length
 }

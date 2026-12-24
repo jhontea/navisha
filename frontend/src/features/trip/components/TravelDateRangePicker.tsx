@@ -163,7 +163,7 @@ export function TravelDateRangePicker({
       {isOpen && (
         <div
           role="dialog"
-          aria-label={`Choose ${label.toLowerCase()}`}
+          aria-label="Choose dates"
           className="absolute -inset-x-pad top-full z-50 mt-2 rounded-xl bg-popover p-4 text-sm md:right-auto md:left-0 md:w-90 text-popover-foreground shadow-overlay"
         >
           <div className="mb-2 flex items-center justify-between">

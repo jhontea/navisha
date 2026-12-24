@@ -12,15 +12,9 @@ import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 
 import { pickedPlaceKind, type ActivityFormValues } from "../../lib/activityFormValues"
-import { addMinutesToTime, getDurationMinutes } from "../../lib/time"
+import { addMinutesToTime, getDurationMinutes, QUICK_DURATIONS } from "../../lib/time"
 import { LocationAutocomplete } from "../LocationAutocomplete"
 import { PLACE_KIND_LABELS, PlaceKindPicker } from "./PlaceKindPicker"
-
-const QUICK_DURATIONS = [
-  { label: "30 min", minutes: 30 },
-  { label: "1 hour", minutes: 60 },
-  { label: "2 hours", minutes: 120 },
-] as const
 
 const FOLD = "group rounded-xl bg-background"
 const FOLD_SUMMARY =

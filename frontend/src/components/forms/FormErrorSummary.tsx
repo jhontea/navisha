@@ -20,10 +20,11 @@ function focusField(id: string) {
  */
 export function useErrorSummary() {
   const [summary, setSummary] = useState<{ key: number; fields: InvalidField[] }>({ key: 0, fields: [] })
-  const report = (fields: InvalidField[]) => {
-    if (fields.length === 1) focusField(fields[0].id)
-    setSummary(({ key }) => ({ key: key + 1, fields: fields.length > 1 ? fields : [] }))
-  }
+  // In an effect, so the field already has its message when a screen reader lands on it.
+  useEffect(() => {
+    if (summary.fields.length === 1) focusField(summary.fields[0].id)
+  }, [summary])
+  const report = (fields: InvalidField[]) => setSummary(({ key }) => ({ key: key + 1, fields }))
   return { summary, report }
 }
 
@@ -31,7 +32,7 @@ export function useErrorSummary() {
 export function FormErrorSummary({ fields }: { fields: InvalidField[] }) {
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => ref.current?.focus(), [])
-  if (fields.length === 0) return null
+  if (fields.length < 2) return null
 
   return (
     <div
