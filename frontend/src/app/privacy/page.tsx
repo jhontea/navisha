@@ -8,7 +8,7 @@ export const metadata = {
 
 export default function PrivacyPage() {
   return (
-    <PublicPage title="Privacy" accent="Policy" meta="Last updated: October 27, 2026">
+    <PublicPage title="Privacy" accent="Policy" meta="Last updated: December 24, 2026">
       <LegalArticle>
           <section>
             <h2>1. Overview</h2>
@@ -25,7 +25,7 @@ export default function PrivacyPage() {
           </section>
           <section>
             <h2>3. Third-Party Services</h2>
-            <div tabIndex={0} role="region" aria-label="Third-party services" className="overflow-x-auto rounded-md focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"><table className="w-full text-sm text-muted-foreground"><thead><tr className="border-b"><th className="py-2 text-left font-medium text-foreground">Service</th><th className="py-2 text-left font-medium text-foreground">Purpose</th><th className="py-2 text-left font-medium text-foreground">Data shared</th></tr></thead><tbody><tr className="border-b"><td className="py-2">Google OAuth</td><td className="py-2">Sign-in</td><td className="py-2">Account identity</td></tr><tr className="border-b"><td className="py-2">Geoapify</td><td className="py-2">Location search</td><td className="py-2">Search text, coordinates</td></tr><tr className="border-b"><td className="py-2">OpenFreeMap</td><td className="py-2">Map tiles</td><td className="py-2">Map area being viewed</td></tr><tr className="border-b"><td className="py-2">Google Maps/Places (optional)</td><td className="py-2">Maps, location search when enabled; &quot;Open in Google Maps&quot; links</td><td className="py-2">Queries, coordinates</td></tr><tr className="border-b"><td className="py-2">DeepSeek / OpenRouter</td><td className="py-2">AI trip generation, summaries, reading pasted booking confirmations</td><td className="py-2">Trip data (destinations, dates, activities); pasted confirmation text</td></tr><tr><td className="py-2">CurrencyFreaks</td><td className="py-2">Exchange rates</td><td className="py-2">Currency codes only</td></tr></tbody></table></div>
+            <div tabIndex={0} role="region" aria-label="Third-party services" className="overflow-x-auto rounded-md focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"><table className="w-full text-sm text-muted-foreground"><thead><tr className="border-b"><th className="py-2 text-left font-medium text-foreground">Service</th><th className="py-2 text-left font-medium text-foreground">Purpose</th><th className="py-2 text-left font-medium text-foreground">Data shared</th></tr></thead><tbody><tr className="border-b"><td className="py-2">Google OAuth</td><td className="py-2">Sign-in</td><td className="py-2">Account identity</td></tr><tr className="border-b"><td className="py-2">Geoapify</td><td className="py-2">Location search</td><td className="py-2">Search text, coordinates</td></tr><tr className="border-b"><td className="py-2">OpenFreeMap</td><td className="py-2">Map tiles</td><td className="py-2">Map area being viewed</td></tr><tr className="border-b"><td className="py-2">Google Maps/Places</td><td className="py-2">Maps, location search, and &quot;Open in Google Maps&quot; links</td><td className="py-2">Queries, coordinates</td></tr><tr className="border-b"><td className="py-2">DeepSeek / OpenRouter</td><td className="py-2">AI trip generation, summaries, reading pasted booking confirmations</td><td className="py-2">Trip data (destinations, dates, activities); pasted confirmation text</td></tr><tr><td className="py-2">CurrencyFreaks</td><td className="py-2">Exchange rates</td><td className="py-2">Currency codes only</td></tr></tbody></table></div>
           </section>
           <section>
             <h2>4. AI Processing</h2>
@@ -34,15 +34,19 @@ export default function PrivacyPage() {
             <p className="mt-3 text-muted-foreground">To make the dashboard faster, selected trip and expense responses may be cached in your browser&apos;s IndexedDB for up to 30 minutes. The cache is scoped to the signed-in account and cleared on logout or session expiry.</p>
           </section>
           <section>
-            <h2>5. Storage & Security</h2>
+            <h2>5. Shared Trips</h2>
+            <p className="text-muted-foreground">When you create a share link, anyone with that link can view a read-only version of your trip until the link expires or you disable it. It shows the trip title, description, cover, dates, activities, notes you add to the itinerary, transportation, and accommodations. Notes attached to a trip, day, place, or booking, to-do lists, budget, expenses, booking references, and profile details are not included.</p>
+          </section>
+          <section>
+            <h2>6. Storage & Security</h2>
             <p className="text-muted-foreground">Data stored in PostgreSQL on servers we control. Auth tokens as HTTP-only Secure cookies. All traffic encrypted via HTTPS. Redis used for caching and rate limiting only.</p>
           </section>
           <section>
-            <h2>6. Your Rights</h2>
+            <h2>7. Your Rights</h2>
             <ul className="list-disc pl-5 text-muted-foreground space-y-1"><li>Access all your data through the app</li><li>Delete individual trips and all associated data</li><li>Request full account deletion by contacting us</li></ul>
           </section>
           <section>
-            <h2>7. Contact</h2>
+            <h2>8. Contact</h2>
             <p className="text-muted-foreground">For privacy inquiries: <Link href="/contact" className="font-semibold text-primary hover:underline">contact page</Link> or <a href="mailto:privacy@navisha.cloud" className="font-semibold text-primary hover:underline">privacy@navisha.cloud</a>.</p>
           </section>
       </LegalArticle>
