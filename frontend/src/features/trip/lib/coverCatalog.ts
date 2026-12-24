@@ -1,6 +1,8 @@
 export type TripCoverDefinition = {
   aliases: string[]
   filename: string
+  /** Raise this when the image behind `filename` is replaced, so browsers fetch the new one. */
+  version?: number
   /** Higher values win when multiple covers match the same destination. */
   priority?: number
 }
@@ -10,8 +12,8 @@ export type TripCoverDefinition = {
  * location names; the resolver handles case, accents, and punctuation.
  */
 export const DEFAULT_TRIP_COVERS: TripCoverDefinition[] = [
-  { aliases: ["tokyo", "tokyo japan"], filename: "navisha-tokyo.png" },
-  { aliases: ["osaka", "osaka japan"], filename: "navisha-osaka.png" },
+  { aliases: ["tokyo", "tokyo japan"], filename: "navisha-tokyo.png", version: 2 },
+  { aliases: ["osaka", "osaka japan"], filename: "navisha-osaka.png", version: 2 },
   { aliases: ["kyoto", "kyoto japan"], filename: "navisha-kyoto.png" },
   {
     aliases: ["jakarta", "dki jakarta", "jakarta indonesia"],
@@ -154,11 +156,13 @@ export const DEFAULT_TRIP_COVERS: TripCoverDefinition[] = [
   {
     aliases: ["madinah", "medina", "madinah al munawwarah"],
     filename: "navisha-madinah.png",
+    version: 2,
     priority: 10,
   },
   {
     aliases: ["makkah", "mecca", "mekkah", "mekah", "makkah al mukarramah"],
     filename: "navisha-makkah.png",
+    version: 2,
     priority: 10,
   },
   {

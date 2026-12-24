@@ -36,13 +36,20 @@ function stripR2ImageTransform(pathname: string): string {
   return pathname.replace(/^\/cdn-cgi\/image\/[^/]+/, "")
 }
 
-function getOptimizedR2Url(pathname: string, width: number): string {
+const COVER_VERSIONS = new Map(
+  DEFAULT_TRIP_COVERS.map(({ filename, version }) => [`/trip-covers/${filename}`, version]),
+)
+
+function getOptimizedR2Url(pathname: string, width: number, search = ""): string {
   const sourcePath = stripR2ImageTransform(pathname)
   const normalizedPath = sourcePath.startsWith("/")
     ? sourcePath
     : `/${sourcePath}`
   const transform = `/cdn-cgi/image/width=${width},fit=cover,quality=75,format=auto`
-  return `${R2_PUBLIC_URL.replace(/\/$/, "")}${transform}${normalizedPath}`
+  // Trips save the cover URL they were created with, so the current version wins over the saved one.
+  const version = COVER_VERSIONS.get(normalizedPath)
+  const query = version ? `?v=${version}` : search
+  return `${R2_PUBLIC_URL.replace(/\/$/, "")}${transform}${normalizedPath}${query}`
 }
 
 function normalizeLocation(value: string): string {
@@ -115,7 +122,7 @@ export function resolveTripCover(
   if (canRenderTripCover(coverImageUrl)) {
     const parsed = new URL(coverImageUrl)
     if (parsed.origin === R2_PUBLIC_ORIGIN) {
-      return `${getOptimizedR2Url(parsed.pathname, width)}${parsed.search}${parsed.hash}`
+      return `${getOptimizedR2Url(parsed.pathname, width, parsed.search)}${parsed.hash}`
     }
     return coverImageUrl
   }
