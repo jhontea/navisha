@@ -121,9 +121,8 @@ const config: Config = {
       },
       fontFamily: {
         sans: ["var(--font-sans)", "system-ui", "sans-serif"],
-        // One family now; the names stay because pages and coss ui titles use them.
-        display: ["var(--font-sans)", "system-ui", "sans-serif"],
-        heading: ["var(--font-sans)", "system-ui", "sans-serif"],
+        display: ["var(--font-display)", "system-ui", "sans-serif"],
+        heading: ["var(--font-display)", "system-ui", "sans-serif"],
       },
       // Two weights only (DESIGN.md §3): every lighter name is 500, the heavy ones 700.
       fontWeight: {
