@@ -1,12 +1,10 @@
 import type { ReactNode } from "react"
 
+import { PageHeader } from "@/components/PageHeader"
 import { Footer } from "./Footer"
 import { Navbar } from "./Navbar"
 
-/**
- * Shell for public text pages (Privacy, Terms, Contact): the landing navbar,
- * a dusk-navy header with a two-tone title, and the content in a soft card.
- */
+/** Shell for public text pages (Privacy, Terms, Contact): the landing header and footer around a plain title. */
 export function PublicPage({
   title,
   accent,
@@ -18,27 +16,18 @@ export function PublicPage({
   /** Muted second part of the title. */
   accent?: string
   intro?: ReactNode
-  /** Small chip, e.g. "Last updated: 14 Oct 2026". */
+  /** Small line under the title, e.g. "Last updated: 14 Oct 2026". */
   meta?: string
   children: ReactNode
 }) {
   return (
-    <div className="min-h-screen bg-background">
+    <div className="flex min-h-screen flex-col bg-background">
       <Navbar />
-      <main className="mx-auto max-w-4xl px-margin-mobile pb-16 pt-4 md:px-margin-desktop md:pt-6">
-        <header className="bg-cover-fallback rounded-3xl px-6 py-10 text-on-cover sm:px-10 md:py-14">
-          {meta && (
-            <span className="inline-block rounded-full bg-cover-button/90 px-3 py-1 text-xs font-extrabold text-cover-button-foreground">
-              {meta}
-            </span>
-          )}
-          <h1 className="mt-4 text-balance font-display text-4xl font-extrabold leading-tight">
-            {title}
-            {accent && <span className="opacity-70"> {accent}</span>}
-          </h1>
-          {intro && <p className="mt-3 max-w-2xl font-semibold text-on-cover/80">{intro}</p>}
-        </header>
-        <div className="-mt-6 px-2 sm:px-6">{children}</div>
+      <main className="mx-auto w-full max-w-4xl flex-1 px-edge pt-4 pb-8">
+        <PageHeader title={title} accent={accent} description={intro}>
+          {meta && <p className="mt-1 text-sm text-muted-foreground">{meta}</p>}
+        </PageHeader>
+        {children}
       </main>
       <Footer />
     </div>
