@@ -7,6 +7,7 @@ import { SelectableRow } from "@/components/SelectableRow"
 import { Sticker } from "@/components/Sticker"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
+import { activitySticker } from "@/features/activity/lib/activitySticker"
 import { aiPlaceKind } from "@/features/location/placeKind"
 import { TransportArt } from "@/features/transportation/components/TransportArt"
 import { formatShortRange, formatWeekdayDate } from "@/lib/calendar"
@@ -290,6 +291,9 @@ function Item({
 }
 
 function ActivityArt({ activity }: { activity: ActivityDraft }) {
-  if (activity.type === "location") return <Sticker name={aiPlaceKind(activity.category, placeNames(activity))} />
+  if (activity.type === "location") {
+    const name = placeNames(activity)
+    return <Sticker name={activitySticker({ payload: { place_kind: aiPlaceKind(activity.category, name), location_name: name } })} />
+  }
   return <Sticker name="note" />
 }
