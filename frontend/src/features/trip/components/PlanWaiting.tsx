@@ -41,7 +41,7 @@ export function PlanWaiting({
       render={<section aria-labelledby={headingId} />}
       className="mx-auto flex max-w-190 flex-col items-center gap-3 py-8 text-center md:py-10"
     >
-      <Sticker name="flight" size="lg" className="animate-drift" />
+      <Sticker name="flight" size="lg" className="size-16 animate-drift" />
       <h1
         id={headingId}
         tabIndex={-1}
@@ -52,7 +52,7 @@ export function PlanWaiting({
       <p role="timer" className="text-2xl font-extrabold text-primary tabular-nums">
         {formatElapsed(now - origin)}
       </p>
-      <p className="max-w-72 text-xs text-muted-foreground md:text-sm">
+      <p className="max-w-72 text-sm text-muted-foreground">
         This usually takes 1 to 3 minutes. You can leave this page and come back, it keeps going.
       </p>
       <Link href="/trips" className={buttonVariants({ variant: "soft", className: "mt-1" })}>

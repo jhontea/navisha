@@ -87,7 +87,7 @@ export function AIPlanLink({
     >
       <Sticker name="flight" />
       <span className="min-w-0 flex-1">
-        <span className="block text-base font-extrabold text-foreground">Prefer an AI draft?</span>
+        <span className="block font-display text-xl leading-tight font-extrabold text-foreground">Prefer an AI draft?</span>
         <span className="block text-xs text-muted-foreground md:text-sm">Use these dates and destination</span>
       </span>
       <span className="flex shrink-0 items-center gap-1 text-sm font-extrabold text-primary">

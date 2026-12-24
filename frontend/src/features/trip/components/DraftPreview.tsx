@@ -92,7 +92,7 @@ export function DraftPreview({
 
       <div className="sticky top-[calc(env(safe-area-inset-top)+4.5rem)] z-10 flex animate-fade-only flex-col gap-2 md:static">
         <div className="flex items-center justify-between gap-2 rounded-full bg-card p-1 pl-4 shadow-overlay md:shadow-card">
-          <p className="text-xs text-foreground tabular-nums" aria-live="polite">
+          <p className="text-sm text-foreground tabular-nums" aria-live="polite">
             <b className="text-xl font-extrabold">{selected.size}</b> of {allKeys.size} kept
           </p>
           <Button onClick={() => onCreate(selected)} disabled={locked || selected.size === 0}>
@@ -233,7 +233,7 @@ function Group({
         <h2 className="min-w-0 font-display text-xl font-extrabold text-foreground">
           {title}
           {date && (
-            <span className="ml-2 text-xs font-bold tracking-normal text-muted-foreground md:ml-0 md:block md:text-sm">{date}</span>
+            <span className="ml-2 text-xl font-bold tracking-normal text-muted-foreground md:ml-0 md:block md:text-sm">{date}</span>
           )}
         </h2>
         {!empty && (
@@ -276,7 +276,7 @@ function Item({
         <span className={cn("shrink-0", !kept && "opacity-50 grayscale")}>{art}</span>
         <span className="min-w-0 flex-1 wrap-anywhere">
           {when && (
-            <span className={cn("block text-xs font-extrabold tabular-nums md:text-sm", kept && !disabled && "text-primary")}>{when}</span>
+            <span className={cn("block text-sm font-extrabold tabular-nums", kept && !disabled && "text-primary")}>{when}</span>
           )}
           <span className="block text-base leading-tight font-extrabold">{name}</span>
           {details.map((detail, i) => detail && (
