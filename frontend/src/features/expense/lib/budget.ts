@@ -20,6 +20,23 @@ export function budgetStatus(spent: number, budget?: number | null): BudgetStatu
   return { spent, budget, remaining, ratio: spent / budget, over: remaining < 0 }
 }
 
+/**
+ * Splits expenses by date: up to today is paid, later is planned. People enter the whole trip
+ * budget as expenses before leaving; the AI summary uses the same rule (summary/prompt.go).
+ */
+export function splitPaid(
+  expenses: Pick<Expense, "expense_date" | "converted_amount">[],
+  today: string,
+): { paid: number; planned: number } {
+  let paid = 0
+  let planned = 0
+  for (const e of expenses) {
+    if (e.expense_date <= today) paid += e.converted_amount
+    else planned += e.converted_amount
+  }
+  return { paid, planned }
+}
+
 export interface CategoryRow {
   category: string
   spent: number
