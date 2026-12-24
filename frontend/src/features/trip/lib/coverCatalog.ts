@@ -74,6 +74,7 @@ export const DEFAULT_TRIP_COVERS: TripCoverDefinition[] = [
   {
     aliases: ["bali", "denpasar", "denpasar bali", "bali indonesia"],
     filename: "navisha-bali.png",
+    version: 2,
   },
   {
     aliases: ["bogor", "kota bogor", "kabupaten bogor", "bogor jawa barat"],
@@ -110,6 +111,7 @@ export const DEFAULT_TRIP_COVERS: TripCoverDefinition[] = [
   {
     aliases: ["bandung", "kota bandung", "bandung jawa barat"],
     filename: "navisha-bandung.png",
+    version: 2,
   },
   {
     aliases: [
