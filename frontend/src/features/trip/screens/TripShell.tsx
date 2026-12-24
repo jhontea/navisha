@@ -19,12 +19,15 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { TripHeader } from "@/features/trip/components/TripHeader"
 import { TripTabBar } from "@/features/trip/components/TripTabBar"
 import { TripMapSkeleton } from "@/features/map/components/TripMapSkeleton"
+import { daysOutsideRange, formatDayNumbers } from "@/features/trip/lib/dates"
 import { buildTripIcs, icsFileName } from "@/features/trip/lib/ics"
 import { activityApi } from "@/features/activity/api"
 import { accommodationApi } from "@/features/accommodation/api"
 import { transportationApi } from "@/features/transportation/api"
 import { tripApi } from "@/features/trip/api"
 import { useDeleteTrip, useDuplicateTrip, useTripHero, useUpdateTrip } from "@/features/trip/hooks/useTrips"
+import { tripOverviewApi } from "@/features/trip/overview"
+import type { UpdateTripInput } from "@/features/trip/types"
 import { ApiError, isOfflineError } from "@/lib/api"
 import { toast } from "@/lib/toast"
 import { cn } from "@/lib/utils"
@@ -68,6 +71,14 @@ export function TripShell({ children }: { children: ReactNode }) {
   const [duplicateOpen, setDuplicateOpen] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [exporting, setExporting] = useState(false)
+  const [checkingDays, setCheckingDays] = useState(false)
+  // Kept after closing so the dialog's text holds still while it animates out.
+  const [dropDays, setDropDays] = useState<{
+    open: boolean
+    count: number
+    names: string
+    answer: (confirmed: boolean) => void
+  } | null>(null)
   const queryClient = useQueryClient()
 
   // During persisted-query restoration there can briefly be no data while
@@ -198,6 +209,37 @@ export function TripShell({ children }: { children: ReactNode }) {
     }
   }
 
+  // Shorter dates delete the days left outside. The server refuses when one still has
+  // activities, but drops titles and notes silently, so ask before those go.
+  const confirmDroppedDays = async (input: UpdateTripInput) => {
+    if (input.start_date <= trip.start_date && input.end_date >= trip.end_date) return true
+    setCheckingDays(true)
+    let overview
+    try {
+      overview = await tripOverviewApi.get(tripId)
+    } finally {
+      setCheckingDays(false)
+    }
+    const dropped = daysOutsideRange(overview.trip.days, input.start_date, input.end_date)
+    if (dropped.some((day) => overview.activity_count_by_day[day.id] > 0)) return true
+    if (!dropped.some((day) => day.title || day.notes)) return true
+    return new Promise<boolean>((resolve) =>
+      setDropDays({
+        open: true,
+        count: dropped.length,
+        names: formatDayNumbers(dropped.map((day) => day.day_number)),
+        answer: resolve,
+      }),
+    )
+  }
+
+  // A promise settles once, so a later answer (close after confirm) changes nothing.
+  const answerDropDays = (confirmed: boolean) => {
+    if (!dropDays) return
+    dropDays.answer(confirmed)
+    setDropDays({ ...dropDays, open: false })
+  }
+
   return (
     <>
       <TripHeader
@@ -232,13 +274,19 @@ export function TripShell({ children }: { children: ReactNode }) {
         <div data-vt-fallback>{children}</div>
       </ViewTransition>
 
-      <ResponsiveSheet open={editOpen} onOpenChange={setEditOpen} title="Edit trip">
+      <ResponsiveSheet
+        open={editOpen}
+        // Stay open while checking the days, so the warning cannot appear after the form is gone.
+        onOpenChange={(open) => !checkingDays && setEditOpen(open)}
+        title="Edit trip"
+      >
         <TripForm
           initial={trip}
-          isSubmitting={isUpdating}
+          isSubmitting={isUpdating || checkingDays}
           onCancel={() => setEditOpen(false)}
           // A failure throws to TripForm, which shows it inline.
           onSubmit={async (input) => {
+            if (!(await confirmDroppedDays(input))) return
             await updateTrip(input)
             setEditOpen(false)
             toast("Trip details updated.")
@@ -280,6 +328,24 @@ export function TripShell({ children }: { children: ReactNode }) {
         isPending={isDeleting}
         closeOnConfirm={false}
         onConfirm={onDelete}
+      />
+
+      <ConfirmDialog
+        open={dropDays?.open ?? false}
+        onOpenChange={(open) => !open && answerDropDays(false)}
+        title={`Delete ${dropDays?.names ?? ""}?`}
+        description={
+          dropDays?.count === 1
+            ? "It falls outside the new dates. Its title and notes will be lost."
+            : "They fall outside the new dates. Their titles and notes will be lost."
+        }
+        confirmLabel="Delete and save"
+        cancelLabel="Keep editing"
+        destructive
+        // The confirm button does not close the dialog by itself.
+        onConfirm={() => answerDropDays(true)}
+        // The locked Save button lost focus; without this, focus can land behind the sheet.
+        finalFocus={() => document.getElementById("travel-dates")}
       />
     </>
   )

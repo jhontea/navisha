@@ -49,3 +49,22 @@ function parseISODateParts(value: string) {
     day: Number(match[3]),
   }
 }
+
+/** Days dated before `startDate` or after `endDate` (ISO dates compare as text). */
+export function daysOutsideRange<T extends { date: string }>(days: T[], startDate: string, endDate: string) {
+  return days.filter((day) => day.date < startDate || day.date > endDate)
+}
+
+/** "Day 1", "Day 8 and Day 9", "Day 1, Day 6 to Day 9": runs of 3+ numbers become a range. */
+export function formatDayNumbers(numbers: number[]) {
+  const runs: number[][] = []
+  for (const n of [...numbers].sort((a, b) => a - b)) {
+    const run = runs.at(-1)
+    if (run && run[run.length - 1] === n - 1) run.push(n)
+    else runs.push([n])
+  }
+  const parts = runs.flatMap((run) =>
+    run.length > 2 ? [`Day ${run[0]} to Day ${run[run.length - 1]}`] : run.map((n) => `Day ${n}`),
+  )
+  return new Intl.ListFormat("en-GB").format(parts)
+}
