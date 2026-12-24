@@ -336,7 +336,7 @@ func TestUsecase_Delete_Success(t *testing.T) {
 func TestUsecase_Reorder_Success(t *testing.T) {
 	repo := newMockRepo()
 	repo.dayOwners["day-1"] = "user-1"
-	repo.dayIDs["day-1"] = []string{"a", "b", "c"}
+	repo.listByDayResult = actsWithIDs("a", "b", "c")
 	u := NewUsecase(repo)
 
 	if err := u.Reorder(context.Background(), "user-1", "day-1", []string{"c", "a", "b"}); err != nil {
@@ -376,22 +376,22 @@ func TestUsecase_Reorder_Forbidden(t *testing.T) {
 func TestUsecase_Reorder_MismatchExtraID(t *testing.T) {
 	repo := newMockRepo()
 	repo.dayOwners["day-1"] = "user-1"
-	repo.dayIDs["day-1"] = []string{"a", "b"}
+	repo.listByDayResult = actsWithIDs("a", "b")
 	u := NewUsecase(repo)
 
 	err := u.Reorder(context.Background(), "user-1", "day-1", []string{"a", "b", "c"})
 	if !errors.Is(err, ErrReorderMismatch) {
 		t.Errorf("err = %v, want ErrReorderMismatch", err)
 	}
-	if repo.beginTxCalls != 0 {
-		t.Errorf("tx opened before mismatch detected (begin=%d)", repo.beginTxCalls)
+	if repo.commitCalls != 0 || len(repo.orderUpdates) != 0 {
+		t.Errorf("wrote on mismatch: commit=%d updates=%d", repo.commitCalls, len(repo.orderUpdates))
 	}
 }
 
 func TestUsecase_Reorder_MismatchMissingID(t *testing.T) {
 	repo := newMockRepo()
 	repo.dayOwners["day-1"] = "user-1"
-	repo.dayIDs["day-1"] = []string{"a", "b", "c"}
+	repo.listByDayResult = actsWithIDs("a", "b", "c")
 	u := NewUsecase(repo)
 
 	err := u.Reorder(context.Background(), "user-1", "day-1", []string{"a", "b"})
@@ -403,7 +403,7 @@ func TestUsecase_Reorder_MismatchMissingID(t *testing.T) {
 func TestUsecase_Reorder_RollbackOnError(t *testing.T) {
 	repo := newMockRepo()
 	repo.dayOwners["day-1"] = "user-1"
-	repo.dayIDs["day-1"] = []string{"a", "b"}
+	repo.listByDayResult = actsWithIDs("a", "b")
 	repo.batchUpdateErr = errors.New("db failure")
 	u := NewUsecase(repo)
 

@@ -47,5 +47,4 @@ type Repository interface {
 	UpdateOrderTx(ctx context.Context, tx pgx.Tx, activityID string, orderIndex int) error
 	// BatchUpdateOrderTx updates all order indexes in a single statement (Phase 3D).
 	BatchUpdateOrderTx(ctx context.Context, tx pgx.Tx, orderMap map[string]int) error
-	ListIDsByDay(ctx context.Context, dayID string) ([]string, error)
 }

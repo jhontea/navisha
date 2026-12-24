@@ -74,7 +74,6 @@ func seededRepo() *mockRepo {
 	r.dayOwners["day-2"] = "other-user"
 	r.activities["act-1"] = &Activity{ID: "act-1", DayID: "day-1", Type: TypeNote, Title: "Old title", Payload: json.RawMessage(`{"content":"hi"}`)}
 	r.activities["act-2"] = &Activity{ID: "act-2", DayID: "day-2", Type: TypeNote, Title: "Not mine"}
-	r.dayIDs["day-1"] = []string{"act-1", "act-3"}
 	return r
 }
 
@@ -308,6 +307,7 @@ func TestHandler_Reorder(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			repo := seededRepo()
+			repo.listByDayResult = actsWithIDs("act-1", "act-3")
 			h := NewHandler(NewUsecase(repo))
 			rec, err := callHandler(t, h.Reorder, http.MethodPut, tc.body, handlerTestUser, map[string]string{"day_id": tc.dayID})
 			if got := statusOf(t, rec, err); got != tc.want {

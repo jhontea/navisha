@@ -276,25 +276,6 @@ func (r *postgresRepository) UpdateOrderTx(ctx context.Context, tx pgx.Tx, activ
 	return nil
 }
 
-func (r *postgresRepository) ListIDsByDay(ctx context.Context, dayID string) ([]string, error) {
-	rows, err := r.db.Query(ctx,
-		`SELECT id FROM activities WHERE day_id = $1`, dayID)
-	if err != nil {
-		return nil, fmt.Errorf("activity.ListIDsByDay: %w", err)
-	}
-	defer rows.Close()
-
-	out := []string{}
-	for rows.Next() {
-		var id string
-		if err := rows.Scan(&id); err != nil {
-			return nil, fmt.Errorf("activity.ListIDsByDay scan: %w", err)
-		}
-		out = append(out, id)
-	}
-	return out, nil
-}
-
 // ListByTrip fetches every activity of a trip in a single query, grouped by
 // day ID. The JOIN on trips.user_id makes ownership part of the query, so a
 // caller can never read another user's activities.

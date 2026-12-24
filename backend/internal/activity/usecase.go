@@ -384,18 +384,11 @@ func (u *Usecase) Delete(ctx context.Context, userID, activityID string) error {
 
 // Reorder accepts the full set of activity IDs for the day in their new order.
 // Rejects if the set doesn't match exactly (catches drift between client + server).
-// Phase 3D: Uses BatchUpdateOrderTx for single-statement atomic update.
+// The set is checked after the day lock, so an activity moved to another day
+// meanwhile is not renumbered here.
 func (u *Usecase) Reorder(ctx context.Context, userID, dayID string, orderedIDs []string) error {
 	if err := u.verifyDayOwnership(ctx, userID, dayID); err != nil {
 		return err
-	}
-
-	existing, err := u.repo.ListIDsByDay(ctx, dayID)
-	if err != nil {
-		return err
-	}
-	if !sameSet(existing, orderedIDs) {
-		return ErrReorderMismatch
 	}
 
 	orderMap := make(map[string]int, len(orderedIDs))
@@ -405,6 +398,17 @@ func (u *Usecase) Reorder(ctx context.Context, userID, dayID string, orderedIDs 
 	return dbtx.WithTx(ctx, u.repo, func(tx pgx.Tx) error {
 		if err := u.repo.LockDayTx(ctx, tx, dayID); err != nil {
 			return err
+		}
+		existing, err := u.repo.ListByDayTx(ctx, tx, dayID)
+		if err != nil {
+			return err
+		}
+		ids := make([]string, len(existing))
+		for i, a := range existing {
+			ids[i] = a.ID
+		}
+		if !sameSet(ids, orderedIDs) {
+			return ErrReorderMismatch
 		}
 		return u.repo.BatchUpdateOrderTx(ctx, tx, orderMap)
 	})
