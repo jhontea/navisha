@@ -1,7 +1,7 @@
 "use client"
 
 import { useState } from "react"
-import { ChevronDown, Hash, SlidersHorizontal, Ticket } from "lucide-react"
+import { ChevronDown } from "lucide-react"
 import { Controller, type UseFormReturn } from "react-hook-form"
 
 import { FormFieldDescription, FormFieldError, FormFieldLabel } from "@/components/forms/FormFieldState"
@@ -51,49 +51,42 @@ export function TransportDetailsFields({
   }
 
   return (
-    <section className="overflow-hidden rounded-xl border border-border/70 bg-muted/10">
+    <section>
       {/* eslint-disable-next-line no-restricted-syntax -- disclosure header for the optional details section */}
       <button
         type="button"
         aria-expanded={open}
         aria-controls="transport-additional-details"
         onClick={() => setOpen((o) => !o)}
-        className="flex w-full items-center gap-3 px-4 py-3.5 text-left transition-colors hover:bg-muted/40 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
+        className="flex min-h-11 w-full items-center gap-3 rounded-lg text-left"
       >
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary-soft text-primary-soft-foreground">
-          <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
-        </span>
         <span className="min-w-0 flex-1">
-          <span className="block text-sm font-semibold text-foreground">Additional details</span>
-          <span className="mt-0.5 block text-xs text-muted-foreground">Label, operator, booking reference, cost, and notes</span>
+          <span className="block text-sm font-extrabold text-foreground">Additional details</span>
+          <span className="block text-xs text-muted-foreground md:text-sm">Label, operator, booking reference, cost, and notes</span>
         </span>
         {filledCount > 0 && (
-          <span className="rounded-full bg-primary-soft px-2 py-0.5 text-xs font-bold text-primary-soft-foreground">{filledCount}</span>
+          <span className="rounded-full bg-primary-soft px-3 py-1 text-xs font-extrabold text-primary-soft-foreground">{filledCount}</span>
         )}
         <ChevronDown
-          className={cn("h-4 w-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-180")}
+          className={cn("size-5 shrink-0 text-primary transition-[rotate] duration-150", open && "rotate-180")}
           aria-hidden="true"
         />
       </button>
 
       {open && (
-        <div id="transport-additional-details" className="space-y-5 border-t p-4">
-          <div className="grid gap-5 md:grid-cols-2">
+        <div id="transport-additional-details" className="mt-3 space-y-6">
+          <div className="grid gap-6 md:grid-cols-2">
             <div className="space-y-2">
               <FormFieldLabel htmlFor="transport-label" optional>
                 Transport label
               </FormFieldLabel>
-              <div className="relative">
-                <Ticket className="absolute left-4 top-1/2 size-5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-                <Input
-                  id="transport-label"
-                  className="pl-12"
-                  placeholder="e.g. GA 420 or Airport shuttle"
-                  aria-invalid={Boolean(errors.label)}
-                  aria-describedby={errors.label ? "transport-label-error" : undefined}
-                  {...register("label")}
-                />
-              </div>
+              <Input
+                id="transport-label"
+                placeholder="e.g. GA 420 or Airport shuttle"
+                aria-invalid={Boolean(errors.label)}
+                aria-describedby={errors.label ? "transport-label-error" : undefined}
+                {...register("label")}
+              />
               <FormFieldError id="transport-label-error">{errors.label?.message}</FormFieldError>
             </div>
 
@@ -115,33 +108,31 @@ export function TransportDetailsFields({
               <FormFieldLabel htmlFor="transport-reference" optional>
                 Booking reference
               </FormFieldLabel>
-              <div className="relative">
-                <Hash className="absolute left-4 top-1/2 size-5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-                <Input
-                  id="transport-reference"
-                  className="pl-12"
-                  placeholder="e.g. ABC123 or e-ticket number"
-                  aria-invalid={Boolean(errors.reference_number)}
-                  aria-describedby={errors.reference_number ? "transport-reference-error" : undefined}
-                  {...register("reference_number")}
-                />
-              </div>
+              <Input
+                id="transport-reference"
+                placeholder="e.g. ABC123 or e-ticket number"
+                aria-invalid={Boolean(errors.reference_number)}
+                aria-describedby={errors.reference_number ? "transport-reference-error" : undefined}
+                {...register("reference_number")}
+              />
               <FormFieldError id="transport-reference-error">{errors.reference_number?.message}</FormFieldError>
             </div>
           </div>
 
           {withCost && (
-            <div className="rounded-2xl bg-muted p-4">
-              <FormFieldLabel optional className="text-sm">
+            <div className="space-y-2">
+              <FormFieldLabel htmlFor="transport-cost" optional>
                 Cost
               </FormFieldLabel>
-              <FormFieldDescription className="mt-1">
-                {editing
-                  ? "Kept as an expense in the trip budget. Clear the amount to remove it."
-                  : "Adds an expense to the trip budget when an amount is entered."}
-              </FormFieldDescription>
-              <div className="mt-3 grid grid-cols-[1fr_7rem] gap-3">
-                <Input type="number" inputMode="decimal" placeholder="0" aria-label="Cost amount" {...register("amount")} />
+              <div className="grid grid-cols-[1fr_7rem] gap-3">
+                <Input
+                  id="transport-cost"
+                  type="number"
+                  inputMode="decimal"
+                  placeholder="0"
+                  aria-describedby="transport-cost-description"
+                  {...register("amount")}
+                />
                 <Controller
                   control={control}
                   name="currency"
@@ -161,6 +152,11 @@ export function TransportDetailsFields({
                   )}
                 />
               </div>
+              <FormFieldDescription id="transport-cost-description">
+                {editing
+                  ? "Kept as an expense in the trip budget. Clear the amount to remove it."
+                  : "Adds an expense to the trip budget when an amount is entered."}
+              </FormFieldDescription>
             </div>
           )}
 

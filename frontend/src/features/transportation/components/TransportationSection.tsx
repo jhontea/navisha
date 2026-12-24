@@ -2,15 +2,21 @@
 
 import { useState } from "react"
 import { AnimatePresence } from "motion/react"
-import { Plane, Plus } from "lucide-react"
 
 import { Collapse } from "@/components/Collapse"
 import { EmptyState } from "@/components/EmptyState"
+import { LoadError } from "@/components/LoadError"
 import { ResponsiveSheet } from "@/components/ResponsiveSheet"
+import { Sticker } from "@/components/Sticker"
 import { Button } from "@/components/ui/button"
+import { Card } from "@/components/ui/card"
+import { Skeleton } from "@/components/ui/skeleton"
+import { bookingCounts, splitTransport } from "@/features/trip/lib/bookings"
+import { toLocalISODate } from "@/features/trip/lib/status"
 import { dateSortKey } from "@/lib/calendar"
 import { linkedCost, linkedCostText } from "@/lib/linkedCost"
 import { scheduleDelete, usePendingDeletes } from "@/lib/pendingDeletes"
+import { useNow } from "@/lib/useNow"
 import { useExpenses } from "@/features/expense/hooks/useExpenses"
 import {
   useDeleteTransportation,
@@ -18,7 +24,7 @@ import {
   useUpdateTransportation,
 } from "../hooks/useTransportations"
 import type { Transportation } from "../types"
-import { AddTransportationSheet, TransportationForm } from "./AddTransportationSheet"
+import { TransportationForm } from "./AddTransportationSheet"
 import { TransportationCard } from "./TransportationCard"
 
 interface Props {
@@ -26,14 +32,16 @@ interface Props {
   tripBaseCurrency: string
   /** Trip days, to label bookings with their day number. */
   days?: { date: string; day_number: number }[]
+  onAdd: () => void
 }
 
-/** Transport list; add and edit open in a sheet (bottom sheet on phones). */
-export function TransportationSection({ tripId, tripBaseCurrency, days = [] }: Props) {
-  const { data, isLoading, isError } = useTransportations(tripId)
-  const [sheet, setSheet] = useState<{ mode: "add" } | { mode: "edit"; item: Transportation } | null>(null)
+/** Tickets still to come, then the ones that are over, folded; edit opens in a sheet. */
+export function TransportationSection({ tripId, tripBaseCurrency, days = [], onAdd }: Props) {
+  const { data, isLoading, isError, isFetching, refetch } = useTransportations(tripId)
+  const [editing, setEditing] = useState<Transportation | null>(null)
+  const now = useNow()
 
-  const updateMut = useUpdateTransportation(sheet?.mode === "edit" ? sheet.item.id : "", tripId)
+  const updateMut = useUpdateTransportation(editing?.id ?? "", tripId)
   const deleteMut = useDeleteTransportation(tripId)
   // The edit form shows the cost only once the expenses are known, so a
   // save can never clear a cost it did not load.
@@ -45,38 +53,27 @@ export function TransportationSection({ tripId, tripBaseCurrency, days = [] }: P
     dateSortKey(x.departure_datetime).localeCompare(dateSortKey(y.departure_datetime)),
   )
 
+  const at = `${toLocalISODate(now)}T${now.toTimeString().slice(0, 5)}`
+  const { ahead, earlier } = splitTransport(items, at)
+  const first = ahead.find((t) => t.departure_datetime)
+
   return (
-    <section aria-labelledby="transport-heading">
-      <div className="mb-4 flex items-center justify-between gap-3">
-        <div>
-          <h2 id="transport-heading" className="font-display text-xl font-extrabold text-foreground">
-            Transport
-          </h2>
-          {items.length > 0 && (
-            <p className="text-sm text-muted-foreground">
-              {items.length} {items.length === 1 ? "entry" : "entries"}
-            </p>
-          )}
-        </div>
-        <Button onClick={() => setSheet({ mode: "add" })}>
-          <Plus aria-hidden="true" />
-          Add transport
-        </Button>
+    <section aria-labelledby="transport-heading" className="flex min-w-0 flex-col gap-3">
+      <div className="flex items-baseline justify-between gap-3">
+        <h2 id="transport-heading" className="font-display text-xl font-extrabold text-foreground">
+          Transport
+        </h2>
+        {items.length > 0 && <p className="text-right text-xs text-muted-foreground md:text-sm">{bookingCounts(items, 0)}</p>}
       </div>
 
       {isLoading && (
-        <div className="space-y-3" aria-label="Loading transport">
-          {[1, 2].map((i) => (
-            <div key={i} className="h-24 animate-pulse rounded-xl bg-skeleton" />
-          ))}
+        <div className="space-y-3" role="status" aria-label="Loading transport">
+          <Skeleton className="h-52 rounded-xl" />
+          <Skeleton className="h-19 rounded-xl" />
         </div>
       )}
 
-      {isError && (
-        <p role="alert" className="rounded-2xl bg-destructive-bg p-6 text-center text-sm text-destructive">
-          Couldn&apos;t load transport. Check your connection and reload the page.
-        </p>
-      )}
+      {isError && <LoadError title="Couldn’t load your transport" retrying={isFetching} onRetry={() => void refetch()} />}
 
       {/* Each card pads its own bottom (pb-3) so a leaving one shrinks to 0; -mb-3 drops the last gap. */}
       {!isLoading && !isError && (
@@ -85,24 +82,28 @@ export function TransportationSection({ tripId, tripBaseCurrency, days = [] }: P
             {items.length === 0 && (
               <Collapse key="empty">
                 <div className="pb-3">
-                  <EmptyState
-                    icon={Plane}
-                    size="sm"
-                    title="No transport yet"
-                    description="Add flights, trains, buses or transfers to see them in your itinerary."
-                    className="rounded-2xl border-2 border-dashed bg-card/60"
-                  />
+                  <Card>
+                    <EmptyState
+                      illustration={<Sticker name="flight" className="size-16 md:size-16" />}
+                      size="sm"
+                      title="No transport booked"
+                      description="Add a flight, train or bus to see its times here."
+                      action={<Button onClick={onAdd}>Add transport</Button>}
+                    />
+                  </Card>
                 </div>
               </Collapse>
             )}
-            {items.map((t) => (
+            {[...ahead, ...earlier].map((t) => (
               <Collapse key={t.id}>
                 <div className="pb-3">
                   <TransportationCard
                     transportation={t}
                     days={days}
+                    status={t === first ? ((t.departure_datetime ?? "") <= at ? "Now" : "Next") : undefined}
+                    earlier={earlier.includes(t)}
                     cost={linkedCostText(expenses.data?.items, "transportation", t.id)}
-                    onEdit={() => setSheet({ mode: "edit", item: t })}
+                    onEdit={() => setEditing(t)}
                     onDelete={() =>
                       scheduleDelete({
                         id: t.id,
@@ -121,36 +122,24 @@ export function TransportationSection({ tripId, tripBaseCurrency, days = [] }: P
         </div>
       )}
 
-      <ResponsiveSheet
-        open={sheet?.mode === "edit"}
-        onOpenChange={(open) => !open && setSheet(null)}
-        title="Edit transport"
-      >
+      <ResponsiveSheet open={editing !== null} onOpenChange={(open) => !open && setEditing(null)} title="Edit transport">
         {/* Wait for the expenses: the form reads the linked cost once, and an empty cost on save deletes it. */}
-        {sheet?.mode === "edit" && !expenses.isPending && (
+        {editing && !expenses.isPending && (
           <TransportationForm
-            initial={sheet.item}
+            initial={editing}
             lockType
             tripBaseCurrency={tripBaseCurrency}
             withCost={expenses.isSuccess}
-            initialCost={linkedCost(expenses.data?.items, "transportation", sheet.item.id)}
+            initialCost={linkedCost(expenses.data?.items, "transportation", editing.id)}
             isSubmitting={updateMut.isPending}
-            onCancel={() => setSheet(null)}
+            onCancel={() => setEditing(null)}
             onSubmit={async (input) => {
               await updateMut.mutateAsync(input)
-              setSheet(null)
+              setEditing(null)
             }}
           />
         )}
       </ResponsiveSheet>
-
-      <AddTransportationSheet
-        tripId={tripId}
-        tripBaseCurrency={tripBaseCurrency}
-        open={sheet?.mode === "add"}
-        onOpenChange={(open) => !open && setSheet(null)}
-      />
-
     </section>
   )
 }

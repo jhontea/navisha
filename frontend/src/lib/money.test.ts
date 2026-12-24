@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { currencyDecimals, formatAmountInput, formatAmountValue, formatMoney, unformatAmountInput } from "./money"
+import { compactAmount, currencyDecimals, formatAmountInput, formatAmountValue, formatMoney, unformatAmountInput } from "./money"
 
 // F4: IDR totals were shown with cents ("Rp 68,340,303.69").
 describe("formatMoney", () => {
@@ -100,5 +100,11 @@ describe("unformatAmountInput", () => {
   it("drops grouping and keeps the empty string", () => {
     expect(unformatAmountInput("1,500,000")).toBe("1500000")
     expect(unformatAmountInput("")).toBe("")
+  })
+})
+
+describe("compactAmount", () => {
+  it("shortens chart labels", () => {
+    expect([0, 650_000, 3_000_000, 139_800_000, 12.5].map(compactAmount)).toEqual(["0", "650K", "3M", "139.8M", "12.5"])
   })
 })

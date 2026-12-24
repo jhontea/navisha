@@ -4,6 +4,7 @@ import { useState } from "react"
 
 import { ActionDisabledHint } from "@/components/forms/ActionDisabledHint"
 import { FormActions } from "@/components/forms/FormActions"
+import { FieldMark, FormFieldLabel } from "@/components/forms/FormFieldState"
 import { useSaveError } from "@/components/forms/useSaveError"
 import { fieldGroupClass, Input } from "@/components/ui/input"
 import { currencyDecimals, formatAmountInput, formatAmountValue, formatMoney, unformatAmountInput } from "@/lib/money"
@@ -57,12 +58,12 @@ export function BudgetForm({ currency, initialBudget, initialCategories, isSubmi
   }
 
   return (
-    <form onSubmit={submit} className="flex flex-col gap-5" aria-busy={isSubmitting}>
-      <fieldset disabled={isSubmitting} className="flex flex-col gap-5">
-        <div className="flex flex-col gap-1.5">
-          <label htmlFor="budget-total" className="text-sm font-medium text-foreground">
+    <form onSubmit={submit} className="flex flex-col gap-6" aria-busy={isSubmitting}>
+      <fieldset disabled={isSubmitting} className="flex flex-col gap-6">
+        <div className="flex flex-col gap-2">
+          <FormFieldLabel htmlFor="budget-total" required>
             Total budget ({currency})
-          </label>
+          </FormFieldLabel>
           <Input
             id="budget-total"
             inputMode="decimal"
@@ -79,10 +80,11 @@ export function BudgetForm({ currency, initialBudget, initialCategories, isSubmi
 
         <div className="flex flex-col gap-2">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <p className="text-sm font-medium text-foreground">
-              Plan by category <span className="font-normal text-muted-foreground">(optional)</span>
+            <p className="text-sm font-extrabold text-foreground">
+              Plan by category
+              <FieldMark optional />
             </p>
-            <span className={cn("text-xs tabular-nums", categoryError ? "font-medium text-destructive" : "text-muted-foreground")}>
+            <span className={cn("text-xs tabular-nums", categoryError ? "font-extrabold text-destructive" : "text-muted-foreground")}>
               {formatMoney(plannedSum, currency)} planned
             </span>
           </div>
@@ -94,7 +96,7 @@ export function BudgetForm({ currency, initialBudget, initialCategories, isSubmi
                   key={category}
                   className={cn(fieldGroupClass, "gap-3 px-4")}
                 >
-                  <cfg.Icon className={cn("h-4 w-4 shrink-0", cfg.text)} aria-hidden="true" />
+                  <span className={cn("size-2.5 shrink-0 rounded-full", cfg.bar)} aria-hidden="true" />
                   <span className="min-w-0 flex-1 truncate text-sm text-foreground">{cfg.label}</span>
                   <Input
                     variant="bare"

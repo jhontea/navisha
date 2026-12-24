@@ -61,6 +61,8 @@ const config: Config = {
         "destructive-bg": "hsl(var(--destructive-bg))",
         // Text on top of the (always dark) trip cover — DESIGN.md §2.4
         "on-cover": { DEFAULT: "hsl(var(--on-cover))", muted: "hsl(var(--on-cover-muted))" },
+        // Solid blue card with cover text on it, the same in both themes
+        "cover-blue": "hsl(var(--cover-blue))",
         // Darkens a cover under text, and the page behind a dialog
         shade: "hsl(var(--shade))",
         "cover-button": {

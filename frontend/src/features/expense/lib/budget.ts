@@ -1,3 +1,4 @@
+import { getTripDateMetrics } from "@/features/trip/lib/status"
 import { categoryRank } from "../categoryColors"
 import type { CategoryTotal, Expense } from "../types"
 
@@ -49,9 +50,25 @@ export function buildCategoryRows(
     })
 }
 
-/** Shared scale for the category bars: the largest spent or planned value. */
-export function categoryScale(rows: CategoryRow[]): number {
-  return rows.reduce((max, r) => Math.max(max, r.spent, r.planned ?? 0), 0)
+/**
+ * What is left of the budget, spread over the days left (today included). Null when over
+ * budget, without a budget, or after the trip.
+ */
+export function dailyAllowance(
+  remaining: number | null,
+  startDate: string,
+  endDate: string,
+  now: Date,
+): { perDay: number; text: string } | null {
+  if (remaining === null || remaining <= 0) return null
+  const { status, totalDays, currentDay } = getTripDateMetrics(startDate, endDate, now)
+  if (status === "past") return null
+  const days = status === "active" ? totalDays - currentDay + 1 : totalDays
+  if (status === "active" && days === 1) return { perDay: remaining, text: "for today, the last day" }
+  return {
+    perDay: remaining / days,
+    text: status === "active" ? `a day for the ${days} days left, today included` : days === 1 ? "for your 1-day trip" : `a day for ${days} days`,
+  }
 }
 
 export interface DailyTotal {

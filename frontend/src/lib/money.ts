@@ -25,6 +25,11 @@ export function formatMoney(amount: number, currency: string): string {
   return `${sign}${getCurrencySymbol(currency)} ${formatted}`
 }
 
+/** Short amount without a symbol for a chart label: 3000000 -> "3M", 650000 -> "650K". */
+export function compactAmount(amount: number): string {
+  return amount.toLocaleString("en-US", { notation: "compact", maximumFractionDigits: 1 })
+}
+
 /**
  * Live-typing format for amount inputs: digits plus one ".", fraction cut to
  * `decimals` (0 drops the dot), en-US grouping, "" when empty. "1500.756" with

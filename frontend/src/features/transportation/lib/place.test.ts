@@ -29,6 +29,11 @@ describe("parsePlace", () => {
     expect(parsePlace("Gambir (GMR)")).toEqual({ code: "GMR", name: "Gambir", detail: null })
   })
 
+  it("reads a bare code", () => {
+    expect(parsePlace("CGK")).toEqual({ code: "CGK", name: "CGK", detail: null })
+    expect(parsePlace("Ubud")?.code).toBeNull()
+  })
+
   it("returns null for empty input", () => {
     expect(parsePlace("")).toBeNull()
     expect(parsePlace("   ")).toBeNull()

@@ -198,6 +198,7 @@
     /* ── Covers are always dusk-dark, in both themes (DESIGN.md §2.4) ── */
     --on-cover: 0 0% 100%;
     --on-cover-muted: 218.3 100% 92.9%; /* #dbe8ff · second line on a cover */
+    --cover-blue: 218.6 77.7% 43.9%; /* #1957c7 · the stay card */
     --shade: 216.7 79.4% 13.3%; /* #071c3d · cover shade, dialog scrim */
     --cover-button: 0 0% 100%;
     --cover-button-foreground: 218.4 77.6% 31.6%; /* #123f8f */
@@ -484,7 +485,7 @@
   animation: fadeIn 0.3s ease-out both;
 }
 
-/* Opacity-only entrance for wrappers that hold fixed/sticky children (FAB, sticky
+/* Opacity-only entrance for wrappers that hold fixed/sticky children (sticky
    bars): tw-animate `fade-in` sets transform + filter, which re-anchors fixed
    descendants. No fill-mode, so nothing lingers after the animation. */
 @keyframes fade-only {
@@ -595,10 +596,7 @@
 ::view-transition-new(trip-day),
 ::view-transition-old(trip-days),
 ::view-transition-new(trip-days),
-::view-transition-new(trip-list),
-::view-transition-group(fab),
-::view-transition-old(fab),
-::view-transition-new(fab) {
+::view-transition-new(trip-list) {
   animation-duration: var(--motion-base);
   animation-timing-function: cubic-bezier(.2, .8, .2, 1);
 }
@@ -609,10 +607,9 @@
 ::view-transition-group(trip-days) {
   animation-name: none;
 }
-/* The sticky day bar and the phone FAB stay above the crossfading day (unchanged, so their
-   own crossfade is invisible) and below the anchors; on a tab switch they fade like content. */
-::view-transition-group(trip-days),
-::view-transition-group(fab) {
+/* The sticky day bar stays above the crossfading day (unchanged, so its own crossfade is
+   invisible) and below the anchors; on a tab switch it fades like content. */
+::view-transition-group(trip-days) {
   z-index: 99;
 }
 /* Day switch (transition type from setActiveDayId): the day bar shows live, so the new
@@ -691,10 +688,9 @@
 :root:active-view-transition-type(trip-open)::view-transition-new(trip-tabs) {
   animation: fade-only 100ms linear 200ms both;
 }
-/* Back to the list: the list fades in like a tab. The day bar and FAB (and the day bar's blur)
-   leave at once instead of lingering on top of it. */
-:root:active-view-transition-type(trip-leave)::view-transition-group(trip-days),
-:root:active-view-transition-type(trip-leave)::view-transition-group(fab) {
+/* Back to the list: the list fades in like a tab. The day bar (and its blur)
+   leaves at once instead of lingering on top of it. */
+:root:active-view-transition-type(trip-leave)::view-transition-group(trip-days) {
   display: none;
 }
 /* Phones hide the header in a trip. The old-only group would still keep the header's blur and
@@ -704,7 +700,7 @@
     backdrop-filter: none;
   }
 }
-/* No View Transitions: the remounted tab content fades in instead (opacity only, FAB-safe). */
+/* No View Transitions: the remounted tab content fades in instead (opacity only, safe for fixed children). */
 @supports not (view-transition-name: none) {
   [data-vt-fallback] {
     animation: fade-only var(--motion-base) cubic-bezier(.2, .8, .2, 1);
@@ -714,7 +710,7 @@
 /* Row tint after save or Undo (lib/rowFlash.ts): on at once, fades when set to "off".
    Unlayered so it beats the row's own bg-* and transition utilities. */
 [data-row-id] {
-  /* Its scrollIntoView stops clear of the sticky day band (top) and the phone nav + FAB (bottom). */
+  /* Its scrollIntoView stops clear of the sticky day band (top) and the phone nav (bottom). */
   scroll-margin-block: 6rem 9.5rem;
 }
 /* A faint outline keeps the tint visible on selected cards without reading as focus. */

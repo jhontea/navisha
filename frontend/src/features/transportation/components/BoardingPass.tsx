@@ -1,49 +1,51 @@
 import type { ReactNode } from "react"
 
+import { CopyCode } from "@/components/CopyCode"
 import { daysBetween, formatClock, formatWeekdayDate } from "@/lib/calendar"
 import { cn } from "@/lib/utils"
 import { parsePlace, type PlaceLabel } from "../lib/place"
 import { transportTypeLabel } from "../lib/transportType"
 import type { Transportation } from "../types"
-import { TransportIcon } from "./TransportIcon"
+import { TransportArt } from "./TransportArt"
 
-/**
- * A transport booking drawn as a boarding pass (docs/DESIGN.md §5): number and
- * operator, origin → destination, a notched tear line, then the facts.
- * Read-only; actions (edit, delete) live on the surrounding card.
- *
- * Times are wall-clock local times without a zone, so no duration is shown:
- * across time zones it would be wrong.
- */
-/** The fields the pass reads; the timeline passes a trimmed transport. */
+/** The fields the ticket reads; the timeline passes a trimmed transport. */
 export type BoardingPassData = Pick<
   Transportation,
   "label" | "operator" | "from_location" | "to_location" | "departure_datetime" | "arrival_datetime"
 > & { type: string; reference_number?: string }
 
+/**
+ * A transport booking drawn as a ticket (docs/DESIGN.md §5): name and date, origin to
+ * destination with their times, then a notched stub with the booking code and details.
+ *
+ * Times are wall-clock local times without a zone, so no duration is shown:
+ * across time zones it would be wrong.
+ */
 export function BoardingPass({
   transportation: t,
-  dayNumber,
-  cost,
+  status,
+  details,
+  notes,
   showDate = true,
   actions,
   rowId,
-  children,
+  onCard,
   className,
 }: {
   transportation: BoardingPassData
-  /** Hide the date fact when the context already shows the day (itinerary timeline). */
+  /** Before the name: "Now" or "Next". */
+  status?: string
+  /** More facts for the stub: trip day, cost. */
+  details?: string[]
+  notes?: string
+  /** False when the context already shows the day (itinerary timeline). */
   showDate?: boolean
-  /** Trip day of the departure, when known. */
-  dayNumber?: number | null
-  /** Formatted cost of the linked expense, when the booking has one. */
-  cost?: string | null
-  /** Optional slot top-right, e.g. the ⋯ menu. */
+  /** The ⋯ menu. */
   actions?: ReactNode
-  /** Lets lib/rowFlash tint this card after a save or Undo (Bookings list only). */
+  /** Lets lib/rowFlash tint this ticket after a save or Undo (Bookings list only). */
   rowId?: string
-  /** Extra content under the facts, e.g. notes. */
-  children?: ReactNode
+  /** Inside a white card: page-coloured ticket, card-coloured notches. */
+  onCard?: boolean
   className?: string
 }) {
   const typeLabel = transportTypeLabel(t.type)
@@ -52,113 +54,109 @@ export function BoardingPass({
   const depart = formatClock(t.departure_datetime)
   const arrive = formatClock(t.arrival_datetime)
   const shift = daysBetween(t.departure_datetime, t.arrival_datetime)
-  const date = formatWeekdayDate(t.departure_datetime)
-
-  const arriveValue = arrive && (
-    <>
-      {arrive}
-      {shift !== null && shift > 0 && (
-        <span className="ml-0.5 align-top text-xs text-muted-foreground">
-          +{shift}
-          <span className="sr-only"> {shift === 1 ? "day" : "days"} later</span>
-        </span>
-      )}
-    </>
-  )
-
-  // Times sit under their endpoint; the rest of the facts go below the tear line.
-  const facts: { label: string; value: ReactNode }[] = []
-  if (date && showDate) facts.push({ label: "Date", value: date })
-  if (dayNumber) facts.push({ label: "Trip day", value: `Day ${dayNumber}` })
-  if (t.reference_number) facts.push({ label: "Booking ref", value: t.reference_number })
-  if (cost) facts.push({ label: "Cost", value: cost })
-
-  const title = t.label || typeLabel
+  const date = showDate && formatWeekdayDate(t.departure_datetime)
+  const codes = Boolean(from?.code && to?.code)
+  const meta = [t.label && typeLabel, t.operator, ...(details ?? [])].filter(Boolean).join(" · ")
+  const hasStub = Boolean(t.reference_number || meta || notes || actions)
+  const notch = cn("absolute -top-3.25 size-6 rounded-full", onCard ? "bg-card" : "bg-background")
 
   return (
     <article
       data-row-id={rowId}
       aria-label={`${typeLabel}${t.label ? ` ${t.label}` : ""}${from ? ` from ${from.name}` : ""}${to ? ` to ${to.name}` : ""}`}
-      className={cn("relative rounded-2xl border bg-card p-4 shadow-card", className)}
+      className={cn("overflow-hidden rounded-xl", onCard ? "bg-background" : "bg-card shadow-card", className)}
     >
-      <header className="flex items-center gap-2">
-        <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary-soft text-primary-soft-foreground">
-          <TransportIcon type={t.type} className="h-4 w-4" aria-hidden="true" />
-        </span>
-        <p className="min-w-0 flex-1 truncate text-sm font-extrabold text-foreground">{title}</p>
-        {t.operator && (
-          <span className="max-w-[45%] truncate rounded-full bg-primary-soft px-2.5 py-0.5 text-xs font-bold text-primary-soft-foreground">
-            {t.operator}
-          </span>
-        )}
-        {actions}
-      </header>
-
-      {(from || to) && (
-        <div className="mt-3 flex items-center gap-3">
-          <Endpoint place={from} />
-          <div className="flex min-w-10 flex-1 items-center gap-1 text-muted-foreground" aria-hidden="true">
-            <span className="h-px flex-1 border-t-2 border-dotted border-current" />
-            <TransportIcon type={t.type} className="h-4 w-4 text-primary" />
-            <span className="h-px flex-1 border-t-2 border-dotted border-current" />
+      <div className="bg-primary-soft px-pad py-4">
+        <div className="flex items-center justify-between gap-3">
+          <h3 className="min-w-0 truncate rounded-full bg-card px-3 py-1 text-xs font-extrabold tracking-normal text-primary-soft-foreground">
+            {[status, t.label || typeLabel].filter(Boolean).join(" · ")}
+          </h3>
+          {date && <span className="shrink-0 text-xs text-muted-foreground tabular-nums md:text-sm">{date}</span>}
+        </div>
+        {(from || to || depart || arrive) && (
+          <div
+            className={cn(
+              "mt-2 grid items-center gap-3",
+              codes ? "grid-cols-[auto_minmax(0,1fr)_auto]" : "grid-cols-[minmax(0,1fr)_2.5rem_minmax(0,1fr)]",
+            )}
+          >
+            <Endpoint place={from} label="Departs" time={depart} />
+            <div className="relative grid place-items-center">
+              <span className="absolute inset-x-0 top-1/2 border-t-2 border-dashed border-input" aria-hidden="true" />
+              <TransportArt type={t.type} className="relative size-10 rounded-full bg-primary-soft [&_svg]:size-6" />
+              <span className="sr-only">to</span>
+            </div>
+            <Endpoint
+              place={to}
+              label="Arrives"
+              time={arrive}
+              align="end"
+              suffix={
+                shift !== null && shift > 0 ? (
+                  <span className="ml-0.5 align-top text-xs">
+                    +{shift}
+                    <span className="sr-only"> {shift === 1 ? "day" : "days"} later</span>
+                  </span>
+                ) : null
+              }
+            />
           </div>
-          <Endpoint place={to} align="end" />
-        </div>
-      )}
-      {/* Own row under the places so both names stay level when only one time is known. */}
-      {(depart || arrive) && (
-        <div className="mt-1.5 flex items-baseline justify-between gap-3 text-sm">
-          <TimeFact label="Departs" value={depart} />
-          <TimeFact label="Arrives" value={arriveValue} align="end" />
-        </div>
-      )}
-
-      {facts.length > 0 && (
-        <div className="relative mt-4 border-t-2 border-dashed pt-3">
-          {/* Notches of the tear line: the page background showing through. */}
-          <span className="absolute -left-6.75 -top-2.5 size-5 rounded-full border bg-background" aria-hidden="true" />
-          <span className="absolute -right-6.75 -top-2.5 size-5 rounded-full border bg-background" aria-hidden="true" />
-          <dl className="flex flex-wrap gap-x-6 gap-y-2">
-            {facts.map((f) => (
-              <div key={f.label} className="min-w-0">
-                <dt className="truncate text-xs text-muted-foreground">{f.label}</dt>
-                <dd className="truncate text-sm font-bold text-foreground tabular-nums">{f.value}</dd>
+        )}
+      </div>
+      {hasStub && (
+        <div className="relative flex items-start gap-2 border-t-2 border-dashed border-primary-soft-pressed px-pad py-2">
+          <span className={cn(notch, "-left-3")} aria-hidden="true" />
+          <span className={cn(notch, "-right-3")} aria-hidden="true" />
+          <div className="flex min-h-11 min-w-0 flex-1 flex-col justify-center">
+            {t.reference_number && (
+              <div className="flex min-w-0 items-center gap-2">
+                <span className="text-xs text-muted-foreground md:text-sm">Booking</span>
+                <CopyCode code={t.reference_number} name="Booking code" className="px-2" />
               </div>
-            ))}
-          </dl>
+            )}
+            {meta && <p className="text-xs text-muted-foreground tabular-nums wrap-anywhere md:text-sm">{meta}</p>}
+            {notes && <p className="mt-1 line-clamp-3 text-xs whitespace-pre-line text-foreground wrap-anywhere md:text-sm">{notes}</p>}
+          </div>
+          {actions}
         </div>
       )}
-      {children}
     </article>
   )
 }
 
-function TimeFact({ label, value, align = "start" }: { label: string; value: ReactNode; align?: "start" | "end" }) {
-  if (!value) return <span aria-hidden="true" />
+function Endpoint({
+  place,
+  label,
+  time,
+  suffix,
+  align = "start",
+}: {
+  place: PlaceLabel | null
+  label: string
+  time: string | null
+  suffix?: ReactNode
+  align?: "start" | "end"
+}) {
+  // The place behind a code: its city, else its own name.
+  const full = place?.code && place.name !== place.code ? (place.detail ?? place.name) : null
   return (
-    <p className={cn("min-w-0", align === "end" && "text-right")}>
-      <span className="text-xs text-muted-foreground">{label}</span>{" "}
-      <span className="font-bold text-foreground tabular-nums">{value}</span>
-    </p>
-  )
-}
-
-function Endpoint({ place, align = "start" }: { place: PlaceLabel | null; align?: "start" | "end" }) {
-  if (!place) return <p className={cn("shrink-0 text-sm text-muted-foreground", align === "end" && "text-right")}>—</p>
-  return (
-    <div className={cn("min-w-0 max-w-[42%]", align === "end" && "text-right")}>
-      {place.code ? (
-        <>
-          <p className="font-display text-3xl font-black leading-none tracking-tight text-foreground">{place.code}</p>
-          <p className="mt-1 truncate text-xs text-muted-foreground" title={place.name}>
-            {place.detail ?? place.name}
-          </p>
-        </>
-      ) : (
-        <>
-          <p className="line-clamp-2 font-display text-base font-extrabold leading-tight text-foreground">{place.name}</p>
-          {place.detail && <p className="mt-0.5 truncate text-xs text-muted-foreground">{place.detail}</p>}
-        </>
+    <div className={cn("min-w-0 text-foreground", align === "end" && "text-right")}>
+      <p
+        title={place?.name}
+        className={cn(
+          "font-display font-extrabold",
+          place?.code ? "text-2xl md:text-4xl" : "line-clamp-3 text-sm tracking-tight wrap-anywhere md:text-base",
+        )}
+      >
+        {place ? (place.code ?? place.name) : "—"}
+      </p>
+      {full && <p className="line-clamp-1 max-w-28 text-xs text-muted-foreground md:max-w-40">{full}</p>}
+      {time && (
+        <p className="text-xl font-extrabold text-primary-soft-foreground tabular-nums">
+          <span className="sr-only">{label} </span>
+          {time}
+          {suffix}
+        </p>
       )}
     </div>
   )

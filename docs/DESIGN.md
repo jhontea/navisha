@@ -164,7 +164,7 @@ Pakai komponen ini; jangan membuat versi sendiri di halaman. Semuanya ada di `/d
 
 | Komponen | Spesifikasi |
 |---|---|
-| **Button** | Pill 44px; `lg` 52px hanya untuk satu aksi terpenting (New trip, AI, Login, Landing). `default` = satu aksi utama per bagian. `soft` di kartu putih. `white` di latar halaman, catatan, atau cover. `ghost` = tombol teks. `destructive` = tint merah, `danger` = hapus permanen. `outline`/`secondary` dan ukuran `sm`/`xs` hanya untuk halaman lama. |
+| **Button** | Pill 44px; `lg` 52px hanya untuk satu aksi terpenting (New trip, AI, Login, Landing). `default` = satu aksi utama per bagian. `soft` di kartu putih. `white` di latar halaman, catatan, atau cover. `ghost` = tombol teks. `destructive` = tint merah, `danger` = hapus permanen. `deep` = tombol di atas kartu biru `cover-blue`. `outline`/`secondary` dan ukuran `sm`/`xs` hanya untuk halaman lama. |
 | **IconButton** | Lingkaran 44px, `label` wajib. `cover` untuk di atas cover. |
 | **Card** | `rounded-xl`, `p-pad`, `shadow-card`, tanpa border. |
 | **Field** (Input, Textarea, Select, NativeSelect) | Tinggi 48px, `rounded-lg`, garis `--input`. Error: garis merah 2px dari `aria-invalid`. Jangan menulis kelas border/latar sendiri. Ikon + input: `fieldGroupClass` + `<Input variant="bare">`. Tombol yang berbentuk kolom: `fieldClass`. |
@@ -186,8 +186,14 @@ Pakai komponen ini; jangan membuat versi sendiri di halaman. Semuanya ada di `/d
 | **Skeleton / Progress / SelectableRow / FactBox** | Lihat `/dev/ui`. |
 | **Sticker** | 14 gambar: `beach cafe flight food gift hotel mosque park pin shopping temple ticket tower train`. 32px di HP, 40px di desktop; `size="lg"` 48/64px. Hiasan (`aria-hidden`) kecuali diberi `alt`. **Jangan digambar ulang atau diwarnai ulang.** Stiker kegiatan: `activitySticker(activity)` dari `features/activity/lib/activitySticker.ts` (tanpa jenis = `pin`). |
 | **TripCover** | Gambar cover (§7). `rounded-3xl` di FeaturedTrip dan TripHeader, `rounded-lg` di kartu daftar. Tanpa cover: `--cover-fallback`. |
-| **BoardingPass** | Kode asal/tujuan besar, garis putus-putus, lekukan kiri/kanan. **Tanpa durasi**: waktu disimpan sebagai jam lokal tanpa zona. Kode bandara dari teks lokasi, mis. "(CGK)". |
-| **BudgetMeter** | Bar 8px bulat dengan celah 2px antar segmen kategori. |
+| **BoardingPass** | Tiket: bagian atas biru muda dengan kode besar (atau nama tempat), jam, dan stiker `flight`/`train` (jenis lain ikon garis, `TransportArt`); bagian bawah kode booking, operator, dan menu. `status` = "Now"/"Next". `onCard` bila tiket ada di dalam kartu putih. **Tanpa durasi**: waktu disimpan sebagai jam lokal tanpa zona. Kode bandara dari teks lokasi, mis. "(CGK)". |
+| **NightsCard** | Hari trip dengan batang hotel per malam dan transport di ujungnya. Trip panjang digeser ke samping, mulai dari hari ini. |
+| **Kartu hotel** (`AccommodationCard`) | Hotel malam ini di kartu biru `cover-blue`, teks `on-cover`. Hanya satu per layar; hotel lain memakai `Fold` ("Earlier", "Later"). |
+| **Fold** | Kartu putih yang bisa dibuka (`<details>`): stiker, satu baris kecil, satu baris tebal. |
+| **BookingActions / CopyCode** | Menu "⋯" ubah dan hapus / kode booking yang disalin saat ditekan. |
+| **BudgetMeter** | Bar bulat dengan celah 2px antar segmen kategori. Tinggi lewat `className` (`h-4` di halaman Budget). |
+| **DailySpending** | Batang per hari, sekaligus tombol untuk memilih hari di daftar pengeluaran. Terpilih = biru solid. |
+| **LoadError** | `Notice` merah dengan tombol "Try again" untuk bagian yang gagal dimuat. |
 
 Ikon: Lucide stroke 2, ukuran 20 (16 di tag). Ilustrasi hanya untuk cover, empty state, dan layar tunggu AI yang lama (autogen 1–3 menit), dengan gaya lembut yang selaras dengan cover. Ilustrasi boleh memakai warna kategori sebagai aksen; pengecualian dari aturan warna kategori di atas. Gambar yang sudah disetujui untuk Landing (`TripMapArt`) dan Login (`LoginArt`, kalender dan peta bergantian tiap kunjungan) ada di `components/illustrations/`; **jangan digambar ulang**. Warnanya `.map-art` dan `.login-art` di `globals.css`.
 
@@ -197,7 +203,7 @@ Ikon: Lucide stroke 2, ukuran 20 (16 di tag). Ilustrasi hanya untuk cover, empty
 
 | Durasi | Token | Pakai |
 |---|---|---|
-| 150ms `ease-out` | `duration-150 ease-out` · `var(--motion-fast)` | hover, tekan (skala 0.96 pada tombol dan kartu, 0.92 pada FAB; varian link tidak berskala), toggle tint, sorotan keluar |
+| 150ms `ease-out` | `duration-150 ease-out` · `var(--motion-fast)` | hover, tekan (skala 0.96 pada tombol dan kartu; varian link tidak berskala), toggle tint, sorotan keluar |
 | 250ms `cubic-bezier(.2,.8,.2,1)` | `duration-250 ease-soft` (transisi) · `animation-duration-250 ease-soft` (animasi tw-animate; `duration-*` juga mengubah durasi transisi) · `var(--motion-base)` | sheet, dialog, reveal, scroll ke kegiatan |
 | View Transition 250ms `ease-soft` | `<ViewTransition>` dari `react` | pindah tab, pindah hari (crossfade) |
 | View Transition 380ms `ease-soft` | `<ViewTransition>` dari `react` | morph cover kartu trip → hero (hanya maju) |
@@ -211,11 +217,11 @@ Tidak ada animasi dekoratif, kecuali reveal landing. Semua mengikuti `prefers-re
 
 Aturan teknis:
 - Tailwind v4 `translate-*`/`scale-*` mengubah properti CSS `translate`/`scale`, bukan `transform`. Pakai `transition-transform` atau `transition-[translate,scale,opacity]`, bukan `transition-[transform,…]`.
-- Pembungkus yang berisi elemen `fixed`/`sticky` (FAB, tombol sticky) tidak boleh punya transform/filter, bahkan sesaat. `animate-in fade-in` (tw-animate) memasang `transform` + `filter`; pakai `.animate-fade-only` (opacity saja). Stagger `fill-mode-backwards` hanya di item yang bukan/tidak berisi `fixed`/`sticky`.
+- Pembungkus yang berisi elemen `fixed`/`sticky` (tombol sticky) tidak boleh punya transform/filter, bahkan sesaat. `animate-in fade-in` (tw-animate) memasang `transform` + `filter`; pakai `.animate-fade-only` (opacity saja). Stagger `fill-mode-backwards` hanya di item yang bukan/tidak berisi `fixed`/`sticky`.
 - File coss di `components/ui/` tidak diubah (kecuali `button.tsx`, yang sudah dikustom Navisha). Durasi dialog/alert-dialog/sheet diatur dari blok `[data-slot="…dialog…"]` tak-berlayer di `globals.css` (`--tw-duration`/`--tw-ease`), jadi `duration-*` lewat className tidak bisa menimpa durasi **animasi** masuk/keluar coss; bila satu dialog perlu durasi animasi lain, pakai selector lebih spesifik di `globals.css`. Durasi **transisi** (`transition-*`) tetap dari className, mis. slide `ResponsiveSheet` memakai `duration-250 ease-soft`.
 - Animasi hanya `opacity`/`transform`/`translate`/`scale`/`background-color`; tinggi baris daftar lewat `motion`. Tidak ada perubahan layout baru (CLS).
 - Morph cover: `trip-cover-<id>` di kartu trip, FeaturedTrip, dan hero, hanya untuk link ber-transition type `trip-open` (`useOpenTripLink`). Hero harus ada di commit navigasi, jadi `TripShell` memakai `useTripHero` (data awal dari cache daftar, tanpa `days`; halaman yang butuh `days` tetap `useTrip`). Tombol kembali di hero (`trip-leave`) memudarkan daftar 250ms tanpa morph; back browser instan (React tidak memakai View Transition untuk `popstate`).
-- View Transition: konten tab (`trip-tab`, `TripShell`) dan panel hari (`trip-day`, `ItineraryScreen`; `setActiveDayId` lewat `startTransition`) crossfade 250ms ease-soft. `view-transition-name` harus unik per dokumen (nama ganda membatalkan transisi). Selama transisi, snapshot konten bernama digambar di atas seluruh halaman, jadi elemen yang harus tetap di atas dijangkar di `globals.css` (grup `animation: none; z-index: 100`, snapshot lama `display: none`): `site-header`, `trip-tabs`, `floating-nav`, `toast`, dan overlay coss (dialog, sheet, menu, select) lewat `match-element` + kelas `anchor`. Elemen `fixed`/`sticky` baru yang tampil di atas konten trip ikut dijangkar. Bar hari sticky (`trip-days`) dan FAB (`fab`) hanya diberi nama + `z-index: 99` (tetap di atas panel hari yang crossfade, tetap memudar bersama konten saat pindah tab); saat ganti hari (transition type `trip-day`) bar hari tampil langsung tanpa crossfade. React mengabaikan event DOM ±1 frame saat memulai View Transition, jadi kontrol yang bisa diklik beruntun selama transisi (pemilih hari `DateCircles`) memakai listener native. Elemen bernama tidak bisa diklik selama transisi (±250ms, cover kartu → hero 380ms). Browser tanpa View Transitions: `[data-vt-fallback]` memakai `fade-only`; reduced motion: `animation: none`.
+- View Transition: konten tab (`trip-tab`, `TripShell`) dan panel hari (`trip-day`, `ItineraryScreen`; `setActiveDayId` lewat `startTransition`) crossfade 250ms ease-soft. `view-transition-name` harus unik per dokumen (nama ganda membatalkan transisi). Selama transisi, snapshot konten bernama digambar di atas seluruh halaman, jadi elemen yang harus tetap di atas dijangkar di `globals.css` (grup `animation: none; z-index: 100`, snapshot lama `display: none`): `site-header`, `trip-tabs`, `floating-nav`, `toast`, dan overlay coss (dialog, sheet, menu, select) lewat `match-element` + kelas `anchor`. Elemen `fixed`/`sticky` baru yang tampil di atas konten trip ikut dijangkar. Bar hari sticky (`trip-days`) hanya diberi nama + `z-index: 99` (tetap di atas panel hari yang crossfade, tetap memudar bersama konten saat pindah tab); saat ganti hari (transition type `trip-day`) bar hari tampil langsung tanpa crossfade. React mengabaikan event DOM ±1 frame saat memulai View Transition, jadi kontrol yang bisa diklik beruntun selama transisi (pemilih hari `DateCircles`) memakai listener native. Elemen bernama tidak bisa diklik selama transisi (±250ms, cover kartu → hero 380ms). Browser tanpa View Transitions: `[data-vt-fallback]` memakai `fade-only`; reduced motion: `animation: none`.
 
 ## 7. Cover
 
@@ -275,7 +281,6 @@ Satu palet untuk chip, ikon, chart, dan peta, **dalam urutan tetap** (sudah diva
 - Pakai map di `features/expense/categoryColors.ts` (`CATEGORY_COLORS`, `CATEGORY_ORDER`, `categoryRank`). Jangan tulis warna kategori sendiri.
 - Chart **tidak boleh mengurutkan ulang** segmen berdasarkan jumlah. Pakai `CATEGORY_ORDER`, dengan celah 2px antar segmen.
 - Warna kategori hanya untuk **tanda** (titik, ikon, batang). Teks label dan angka tetap `foreground` / `muted-foreground`. Transport, Gift, dan Shopping kontrasnya < 3:1 di atas putih, jadi selalu ada label teks.
-- Latar lembut: `bg-cat-*/10`.
 
 ### 12.2 Larangan
 
