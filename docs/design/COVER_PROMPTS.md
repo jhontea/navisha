@@ -100,6 +100,7 @@ Alias yang disarankan: `makkah`, `mecca`, `makkah al mukarramah`, `mekkah` / `ma
 - [ ] Tetap bagus saat dipotong ke **4:3 dan 1:1 yang berpusat di 75–78% horizontal**, karena kartu HP dan thumbnail memotong ke sisi kanan.
 - [ ] Tidak ada teks, orang, atau logo.
 - [ ] Jika disandingkan dengan cover lain di grid, warnanya terasa satu keluarga.
+- [ ] Mengganti cover yang sudah ada: unggah dengan nama yang sama, lalu naikkan `version` di `coverCatalog.ts`. Tanpa itu browser masih memakai gambar lama sampai 4 jam.
 - [ ] Unggah ke R2 `trip-covers/<file>`, lalu tambahkan entri di `coverCatalog.ts`. Untuk default, lihat §7.
 
 ## 7. Integrasi (dikerjakan di fase redesign)

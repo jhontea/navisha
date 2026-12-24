@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { getDefaultTripCover } from "./cover"
+import { getDefaultTripCover, resolveTripCover } from "./cover"
 
 describe("getDefaultTripCover", () => {
   it.each([
@@ -19,5 +19,22 @@ describe("getDefaultTripCover", () => {
 
   it("returns no cover for an unknown destination", () => {
     expect(getDefaultTripCover("Reykjavik, Iceland")).toBe("")
+  })
+})
+
+describe("cover version", () => {
+  const base = "https://assets.navisha.cloud"
+  const small = `${base}/cdn-cgi/image/width=480,fit=cover,quality=75,format=auto`
+
+  it.each([
+    ["an old saved cover", `${base}/cdn-cgi/image/width=1600,fit=cover,quality=75,format=auto/trip-covers/navisha-tokyo.png`],
+    ["a cover saved with an older version", `${base}/trip-covers/navisha-tokyo.png?v=1`],
+  ])("asks for the current image of %s", (_, saved) => {
+    expect(resolveTripCover(saved, "Tokyo", 480)).toBe(`${small}/trip-covers/navisha-tokyo.png?v=2`)
+  })
+
+  it("leaves covers without a version and uploads alone", () => {
+    expect(getDefaultTripCover("Seoul", 480)).toBe(`${small}/trip-covers/navisha-seoul.png`)
+    expect(resolveTripCover(`${base}/uploads/a.jpg?x=1`, "Tokyo", 480)).toBe(`${small}/uploads/a.jpg?x=1`)
   })
 })
