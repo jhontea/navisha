@@ -38,28 +38,29 @@ func ParseLanguage(s string) (lang Language, ok bool) {
 }
 
 type TripContext struct {
-	TripID string // Phase 3E: for deterministic style variation
 	// Language of the summary to write (set by the usecase, not the provider).
 	Language      Language
 	Title         string
 	Destination   string
+	Notes         string
 	StartDate     time.Time
 	EndDate       time.Time
 	TotalDays     int
 	BaseCurrency  string
 	Budget        float64
-	TotalSpent    float64
 	TripUpdatedAt time.Time
 
-	Days              []DayContext
-	Accommodations    []AccommodationContext
-	Transportations   []TransportationContext
-	ExpenseByCategory []CategoryTotal
+	Days            []DayContext
+	Accommodations  []AccommodationContext
+	Transportations []TransportationContext
+	Expenses        []ExpenseContext
 }
 
 type DayContext struct {
 	DayNumber  int
 	Date       time.Time
+	Title      string
+	Notes      string
 	Activities []ActivityContext
 }
 
@@ -69,8 +70,8 @@ type ActivityContext struct {
 	StartTime    string
 	EndTime      string
 	LocationName string
-	// Notes is the activity's note (location notes or note content), used as
-	// concrete detail for the story; trimmed when the prompt is built.
+	// Notes is the activity's note (location notes or note content), shortened
+	// when the prompt is built if the trip has a lot of text.
 	Notes string
 }
 
@@ -80,17 +81,25 @@ type AccommodationContext struct {
 	LocationName string
 	CheckIn      time.Time
 	CheckOut     time.Time
+	CheckInTime  string // "HH:MM", "" when not set
+	CheckOutTime string // "HH:MM", "" when not set
+	Notes        string
 }
 
 type TransportationContext struct {
 	Type              string
+	Label             string
+	Operator          string
 	FromLocation      string
 	ToLocation        string
 	DepartureDatetime *time.Time
 	ArrivalDatetime   *time.Time
+	Notes             string
 }
 
-type CategoryTotal struct {
-	Category string
-	Total    float64
+type ExpenseContext struct {
+	Title  string
+	Amount float64 // in the trip's base currency
+	Date   time.Time
+	Note   string
 }

@@ -16,7 +16,6 @@ import { getTripDateMetrics, toLocalISODate } from "@/features/trip/lib/status"
 import type { Day, TripDetail } from "@/features/trip/types"
 import { useNow } from "@/lib/useNow"
 import { cn } from "@/lib/utils"
-import { daySentence } from "../lib/overview"
 import { TodaySkeleton } from "./SummarySkeleton"
 
 const MAX_STOPS = 3
@@ -41,10 +40,12 @@ export function TodayCard({ trip, day }: { trip: TripDetail; day: Day }) {
   const stops = timed.slice(from, from + MAX_STOPS)
 
   const metrics = getTripDateMetrics(trip.start_date, trip.end_date, now)
+  const more = timed.length - from - stops.length
   const text = over
     ? "That was the last plan for today."
-    : daySentence(stops.map((s) => s.row), timed.length - from - stops.length) ||
-      (items.length === 0 ? "Nothing planned for this day yet." : "Nothing planned at a set time.")
+    : items.length === 0
+      ? "Nothing planned for this day yet."
+      : "Nothing planned at a set time."
 
   return (
     <Card render={<section aria-labelledby="today-heading" />} className="overflow-hidden p-0">
@@ -53,7 +54,7 @@ export function TodayCard({ trip, day }: { trip: TripDetail; day: Day }) {
           {isToday ? `Day ${day.day_number} of ${metrics.totalDays} · Today` : `${tripTimingLabel(metrics)} · Day ${day.day_number}`}
         </span>
         {!failed && stops.length > 0 && (
-          <ol className="flex px-1 pt-4 pb-1 md:px-5 md:pb-3">
+          <ol aria-hidden="true" className="flex px-1 pt-4 pb-1 md:px-5 md:pb-3">
             {stops.map(({ entry, row }, i) => (
               <li
                 key={row.key}
@@ -70,7 +71,6 @@ export function TodayCard({ trip, day }: { trip: TripDetail; day: Day }) {
                   className="relative size-12 rounded-full bg-primary-soft md:size-16 [&_svg]:size-7 md:[&_svg]:size-8"
                 />
                 {row.start}
-                <span className="sr-only">{row.title}</span>
               </li>
             ))}
           </ol>
@@ -87,8 +87,18 @@ export function TodayCard({ trip, day }: { trip: TripDetail; day: Day }) {
         </div>
         {failed ? (
           <LoadError title="Couldn’t load the plans for this day" retrying={plans.isFetching} onRetry={() => void plans.refetch()} />
+        ) : over || stops.length === 0 ? (
+          <p className="text-base leading-relaxed text-foreground">{text}</p>
         ) : (
-          <p className="text-base leading-relaxed wrap-anywhere text-foreground">{text}</p>
+          <ol className="grid gap-1.5 text-base text-foreground">
+            {stops.map(({ row }) => (
+              <li key={row.key} className="grid grid-cols-[3.25rem_minmax(0,1fr)]">
+                <span className="font-extrabold text-primary tabular-nums">{row.start}</span>
+                <span className="line-clamp-2 wrap-anywhere">{row.title}</span>
+              </li>
+            ))}
+            {more > 0 && <li className="pl-[3.25rem] text-sm text-muted-foreground">{more} more</li>}
+          </ol>
         )}
         {isToday && (
           <div className="flex gap-1" role="img" aria-label={`Day ${metrics.currentDay} of ${metrics.totalDays}`}>

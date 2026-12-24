@@ -6,55 +6,90 @@ import (
 	"time"
 )
 
-// The curated tip pool is Indonesian (QRIS, Gojek, Alfamart...); a trip
-// abroad must not receive it.
-func TestBuildPrompt_IndonesianTipsOnlyForIndonesia(t *testing.T) {
-	ctx := newTripContext() // Bali, Indonesia
-	system, _ := BuildPrompt(*ctx)
-	if !strings.Contains(system, "TIPS LOKAL INDONESIA") {
-		t.Error("Bali trip should get Indonesian local tips")
-	}
+func date(y int, m time.Month, d int) time.Time { return time.Date(y, m, d, 0, 0, 0, 0, time.UTC) }
 
-	ctx.Destination = "Tokyo, Japan"
-	system, _ = BuildPrompt(*ctx)
-	if strings.Contains(system, "TIPS LOKAL INDONESIA") {
-		t.Error("Tokyo trip must not get Indonesian local tips")
+func setNow(t *testing.T, at time.Time) {
+	t.Helper()
+	old := now
+	now = func() time.Time { return at }
+	t.Cleanup(func() { now = old })
+}
+
+func assertContains(t *testing.T, text string, wants ...string) {
+	t.Helper()
+	for _, want := range wants {
+		if !strings.Contains(text, want) {
+			t.Errorf("prompt missing %q\n---\n%s", want, text)
+		}
 	}
 }
 
-// Amounts reach the model in the currency's own precision, so it does not
-// echo "Rp 68,340,303.69".
-func TestBuildPrompt_FormatsMoneyPerCurrency(t *testing.T) {
-	ctx := newTripContext()
-	ctx.Budget = 65_000_000
-	ctx.TotalSpent = 68_340_303.69
-	ctx.ExpenseByCategory = []CategoryTotal{{Category: "food", Total: 1_234_567.4}}
+// Expenses dated after today are plans. Counting them as spent made a fully
+// planned trip read as "no money left". Amounts keep the currency's precision.
+func TestBuildPrompt_SeparatesPaidFromPlanned(t *testing.T) {
+	setNow(t, date(2026, 6, 10))
+	ctx := newTripContext() // starts 1 July 2026
+	ctx.Budget = 10_000_000
+	ctx.Expenses = []ExpenseContext{
+		{Title: "Deposit", Amount: 2_000_000.4, Date: date(2026, 6, 10)},
+		{Title: "Final payment", Amount: 5_000_000, Date: date(2026, 6, 20), Note: "3 people"},
+		{Title: "Souvenirs", Amount: 1_000_000, Date: date(2026, 7, 3)},
+	}
 	_, user := BuildPrompt(*ctx)
+	assertContains(t, user,
+		"Paid (dated up to today): 2,000,000 IDR",
+		"Planned (dated after today, not paid yet): 6,000,000 IDR",
+		"Unallocated: 2,000,000 IDR",
+		"Due before the trip starts:\n  - 2026-06-20 Final payment: 5,000,000 IDR (note: 3 people)\nExpenses, largest first:\n  - 2026-06-20 Final payment",
+	)
+}
 
-	for _, want := range []string{
-		"Budget: 65,000,000 IDR",
-		"Total Spent: 68,340,304 IDR",
-		"Over budget by: 3,340,304 IDR",
-		"food: 1,234,567 IDR",
-	} {
-		if !strings.Contains(user, want) {
-			t.Errorf("user prompt missing %q\n---\n%s", want, user)
+func TestBuildPrompt_SendsWholeNotesAndBookingDetails(t *testing.T) {
+	ctx := newTripContext()
+	long := strings.Repeat("a", 900) + " END"
+	ctx.Notes = "trip " + long
+	ctx.Days = []DayContext{{DayNumber: 1, Date: ctx.StartDate, Title: "Arrival", Notes: "day note",
+		Activities: []ActivityContext{{Type: "note", Title: "Docs", Notes: long}}}}
+	ctx.Accommodations = []AccommodationContext{{Name: "Hotel A", CheckIn: ctx.StartDate, CheckOut: ctx.EndDate, CheckInTime: "14:00", Notes: "breakfast included"}}
+	ctx.Transportations = []TransportationContext{{Type: "train", Label: "KA 1", Operator: "KAI", FromLocation: "A", ToLocation: "B", Notes: "time is an estimate"}}
+	_, user := BuildPrompt(*ctx)
+	assertContains(t, user, "Trip notes: trip "+long, "note: "+long, "Day 1 · 1 Jul: Arrival", "day note",
+		"2026-07-01 14:00 to", "breakfast included", "[KA 1, KAI]", "time is an estimate")
+}
+
+func TestNoteLimit_ShrinksWhenNotesAreHuge(t *testing.T) {
+	day := func(n int) []DayContext {
+		var acts []ActivityContext
+		for range n {
+			acts = append(acts, ActivityContext{Notes: strings.Repeat("é", maxNote)})
 		}
+		return []DayContext{{Activities: acts}}
 	}
-	if strings.Contains(user, ".69") || strings.Contains(user, ".00 IDR") {
-		t.Errorf("IDR amounts must not have decimals\n---\n%s", user)
+	if got := noteLimit(day(2)); got != maxNote {
+		t.Errorf("small trip limit = %d, want %d", got, maxNote)
+	}
+	if got := noteLimit(day(100)); got*100 > maxNotesTotal {
+		t.Errorf("limit %d lets 100 notes exceed %d", got, maxNotesTotal)
 	}
 }
 
-func TestBuildPrompt_StorytellingVoice(t *testing.T) {
-	system, _ := BuildPrompt(*newTripContext())
-	for _, want := range []string{"Bercerita, bukan melapor", "## Gambaran besar", "## Sorotan per hari", "## Budget", "## Yang perlu disiapkan", "## Sekilas", "- [ ]", "350–550 kata", "SATU emoji yang relevan", "cakep abis", "hidden gem"} {
-		if !strings.Contains(system, want) {
-			t.Errorf("system prompt missing %q", want)
-		}
-	}
-	if strings.Contains(system, "GUNAKAN EMOJI") {
-		t.Error("system prompt still asks for emoji section headers")
+func TestBuildPrompt_PracticalBrief(t *testing.T) {
+	ctx := newTripContext()
+	system, _ := BuildPrompt(*ctx)
+	assertContains(t, system, "## Rute perjalanan", "## Momen utama", "## Yang perlu disiapkan", "## Budget",
+		"- [ ]", "sekitar 250 kata", "Tanpa emoji", "HANYA yang tertulis di data")
+
+	ctx.Language = LanguageEnglish
+	system, _ = BuildPrompt(*ctx)
+	assertContains(t, system, "## Your route", "## Highlights", "## To prepare")
+}
+
+func TestBuildPrompt_CompletedTripGetsNoBookingSuggestions(t *testing.T) {
+	ctx := newTripContext()
+	setNow(t, ctx.EndDate.AddDate(0, 0, 3))
+	_, user := BuildPrompt(*ctx)
+	if strings.Contains(user, "Required: provide") {
+		t.Errorf("a finished trip needs no booking suggestions\n---\n%s", user)
 	}
 }
 
