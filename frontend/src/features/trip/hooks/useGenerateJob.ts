@@ -9,7 +9,13 @@ import { ignoreJob, isIgnored, saveSnapshot, shouldKeepPolling, snapshotFromInpu
 
 const POLL_MS = 3000
 
-const GENERIC_ERROR = "Couldn't generate the itinerary. Your answers are kept, so try again."
+const FAILED = "Couldn't generate the itinerary."
+const KEPT = "Your answers are kept, so try again."
+
+export interface GenerateError {
+  title: string
+  message: string
+}
 
 /**
  * Trip generation as a background job: start it, poll until it is done or
@@ -81,12 +87,12 @@ export function useGenerateJob() {
           .getActiveGenerateJob()
           .then((active) => {
             if (active) setStartedId(active.job_id)
-            else setStartError(GENERIC_ERROR)
+            else setStartError(KEPT)
           })
-          .catch(() => setStartError(GENERIC_ERROR))
+          .catch(() => setStartError(KEPT))
         return
       }
-      setStartError(err instanceof ApiError ? err.message : GENERIC_ERROR)
+      setStartError(err instanceof ApiError ? err.message : KEPT)
     },
     // The quota is spent when a job starts, so refresh the badge.
     onSettled: () => qc.invalidateQueries({ queryKey: ["autogen", "quota"] }),
@@ -117,10 +123,12 @@ export function useGenerateJob() {
     startMutation.isPending ||
     (jobId !== null && !jobGone && !pollingGaveUp && (job === undefined || job.status === "running"))
 
-  let error: string | null = startError
-  if (!error && job?.status === "failed") error = job.error?.message || GENERIC_ERROR
-  if (!error && pollingGaveUp && !jobGone) error = "Couldn't check the progress. Try again."
-  if (!error && jobGone) error = "This itinerary is no longer available. Please generate it again."
+  let error: GenerateError | null = null
+  if (startError) error = { title: FAILED, message: startError }
+  // Only a job started on this visit still has its answers in the form.
+  else if (job?.status === "failed") error = { title: FAILED, message: job.error?.message || (startedId ? KEPT : "Try again.") }
+  else if (jobGone) error = { title: "This itinerary is no longer available.", message: "Generate it again." }
+  else if (pollingGaveUp) error = { title: "Couldn't check the progress.", message: "Try again." }
 
   return { jobId, job, running, error, start, dismiss }
 }

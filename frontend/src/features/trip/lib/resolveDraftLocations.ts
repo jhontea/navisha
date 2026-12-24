@@ -158,7 +158,8 @@ async function findInBatches(
   return Object.assign({}, ...results)
 }
 
-function placeNames(act: ActivityDraft) {
+/** The names a place goes by, for aiPlaceKind. */
+export function placeNames(act: ActivityDraft) {
   return `${act.location_name || act.title} ${act.place_query ?? ""}`
 }
 

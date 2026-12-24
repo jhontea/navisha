@@ -113,3 +113,8 @@ export function defaultTripDate(start?: string | null, end?: string | null, toda
   if (end && today >= start && today <= end) return today
   return start.slice(0, 10)
 }
+
+/** Clock time in WIB (UTC+7) of an ISO instant: "07:00". */
+export function formatWIB(iso: string): string {
+  return new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Jakarta" })
+}

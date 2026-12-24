@@ -17,7 +17,7 @@ export function TripCover({
   priority = false,
   muted = false,
 }: {
-  trip: Trip
+  trip: Pick<Trip, "cover_image_url" | "description">
   sizes: string
   className?: string
   priority?: boolean

@@ -20,7 +20,7 @@ export const fieldClass =
 
 /** The same field drawn by a wrapper around `variant="bare"` inputs (icon or unit + input). */
 export const fieldGroupClass =
-  "flex min-h-12 w-full min-w-0 items-center rounded-lg border border-input bg-card transition-colors hover:border-primary focus-within:border-primary focus-within:outline-3 focus-within:-outline-offset-1 focus-within:outline-primary has-aria-invalid:border-destructive has-aria-invalid:shadow-[inset_0_0_0_1px_hsl(var(--destructive))]"
+  "flex min-h-12 w-full min-w-0 items-center rounded-lg border border-input bg-card transition-colors hover:border-primary focus-within:border-primary focus-within:outline-3 focus-within:-outline-offset-1 focus-within:outline-primary has-[input:disabled]:border-border has-[input:disabled]:bg-border has-aria-invalid:border-destructive has-aria-invalid:shadow-[inset_0_0_0_1px_hsl(var(--destructive))]"
 
 const VARIANT: Record<NonNullable<InputProps["variant"]>, string> = {
   default: cn("flex", fieldClass),

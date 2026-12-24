@@ -14,7 +14,15 @@ const TripForm = dynamic(
   () => loadOrOffline(() => import("@/features/trip/components/TripForm").then((module) => module.TripForm)),
   {
     ssr: false,
-    loading: () => <div className="h-96 animate-pulse rounded-3xl bg-skeleton" aria-hidden="true" />,
+    loading: () => (
+      <div
+        className="grid animate-pulse gap-4 *:rounded-3xl *:bg-skeleton md:grid-cols-[minmax(0,1fr)_minmax(0,1.17fr)] md:gap-x-6"
+        aria-hidden="true"
+      >
+        <div className="h-28 md:h-75" />
+        <div className="h-150" />
+      </div>
+    ),
   },
 )
 
@@ -25,26 +33,21 @@ export function NewTripScreen() {
   const [isNavigating, startTransition] = useTransition()
 
   return (
-    <main className="mx-auto w-full max-w-3xl px-margin-mobile pb-28 pt-6 md:px-margin-desktop md:pt-8">
-      <PageHeader
-        title="New trip"
-        accent="from scratch"
-        description="Set the destination and dates; you get one day per date. Add activities, bookings and expenses after."
+    <main className="mx-auto w-full max-w-max-width px-edge pt-4 md:pt-6">
+      <PageHeader title="New trip from scratch" className="mb-4 md:mb-6">
+        <p className="mt-1 text-xs text-muted-foreground md:text-sm">Choose your dates to set up a page for each day.</p>
+      </PageHeader>
+      <TripForm
+        isSubmitting={isPending || isNavigating}
+        onCancel={() => router.back()}
+        onSubmit={async (input) => {
+          // A failure throws to TripForm, which shows it inline and keeps its values.
+          const trip = await mutateAsync(input)
+          toast("Trip created.")
+          startRouteProgress()
+          startTransition(() => router.push(`/trips/${trip.id}`))
+        }}
       />
-
-      <div className="rounded-3xl border bg-card p-5 shadow-card md:p-8">
-        <TripForm
-          isSubmitting={isPending || isNavigating}
-          onCancel={() => router.back()}
-          onSubmit={async (input) => {
-            // A failure throws to TripForm, which shows it inline and keeps its values.
-            const trip = await mutateAsync(input)
-            toast("Trip created.")
-            startRouteProgress()
-            startTransition(() => router.push(`/trips/${trip.id}`))
-          }}
-        />
-      </div>
     </main>
   )
 }

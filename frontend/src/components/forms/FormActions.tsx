@@ -22,6 +22,8 @@ type FormActionsProps = {
    */
   error?: string | null
   errorKey?: number
+  /** `lg` (52px) for the form of a whole page; sheets keep the default 44px. */
+  size?: "default" | "lg"
 }
 
 /** Focus fell to an ancestor of the button (body, sheet, form) because the disabled fieldset/button blurred it. */
@@ -47,6 +49,7 @@ export function FormActions({
   className,
   error,
   errorKey,
+  size = "default",
 }: FormActionsProps) {
   const submitRef = useRef<HTMLButtonElement>(null)
   // After a failed save give focus back to Save, unless the user already moved it elsewhere.
@@ -66,13 +69,13 @@ export function FormActions({
           {error}
         </p>
       )}
-      <div className={panelActionsClass}>
+      <div className={cn(panelActionsClass, size === "lg" && "md:*:px-6")}>
         {onCancel && (
-          <Button type="button" variant="soft" onClick={onCancel} disabled={isSubmitting}>
+          <Button type="button" variant="soft" size={size} onClick={onCancel} disabled={isSubmitting}>
             {cancelLabel}
           </Button>
         )}
-        <Button ref={submitRef} type={submitType} onClick={onSubmit} disabled={isSubmitting || submitDisabled} aria-describedby={submitAriaDescribedBy} className="md:min-w-32">
+        <Button ref={submitRef} type={submitType} size={size} onClick={onSubmit} disabled={isSubmitting || submitDisabled} aria-describedby={submitAriaDescribedBy} className="md:min-w-32">
           {isSubmitting ? <Loader2 className="animate-spin" aria-hidden="true" /> : submitIcon}
           {isSubmitting ? submittingLabel : submitLabel}
         </Button>

@@ -195,8 +195,13 @@ Pakai komponen ini; jangan membuat versi sendiri di halaman. Semuanya ada di `/d
 | **BudgetMeter** | Bar bulat dengan celah 2px antar segmen kategori. Tinggi lewat `className` (`h-4` di halaman Budget). |
 | **DailySpending** | Batang per hari, sekaligus tombol untuk memilih hari di daftar pengeluaran. Terpilih = biru solid. |
 | **LoadError** | `Notice` merah dengan tombol "Try again" untuk bagian yang gagal dimuat. |
+| **FormErrorSummary** (`useErrorSummary`) | Dua kesalahan atau lebih: kotak merah di atas form berisi tautan ke tiap kolom, dan fokus pindah ke kotak itu. Satu kesalahan: fokus langsung ke kolomnya. Kolom di dalam lipatan tertutup dibuka dulu. |
+| **FormActions** | Baris tombol simpan dengan pesan gagal di atasnya. `size="lg"` untuk halaman penuh (New trip), tanpa ukuran untuk dialog. |
+| **TravelDateRangePicker / DateTiles** | Pemilih rentang tanggal dengan labelnya sendiri dan tombol hari 44px / dua kotak tanggal (berangkat, pulang) di pratinjau. |
+| **TripPreview** | Pratinjau kartu trip di New trip: cover, nama, tanggal, budget, ikut berubah saat mengetik. |
+| **PlanForm / PlanDetails / PlanWaiting / DraftPreview** | Halaman AI Plan: form dengan ringkasan "Your trip", tiga lipatan opsional, layar tunggu (stiker `flight`, `.animate-drift`), dan hasil yang dicentang. Gaya perjalanan berupa pilihan teks tanpa stiker. Enter di form AI Plan tidak mengirim, karena satu kiriman memakai jatah harian. |
 
-Ikon: Lucide stroke 2, ukuran 20 (16 di tag). Ilustrasi hanya untuk cover, empty state, dan layar tunggu AI yang lama (autogen 1–3 menit), dengan gaya lembut yang selaras dengan cover. Ilustrasi boleh memakai warna kategori sebagai aksen; pengecualian dari aturan warna kategori di atas. Gambar yang sudah disetujui untuk Landing (`TripMapArt`) dan Login (`LoginArt`, kalender dan peta bergantian tiap kunjungan) ada di `components/illustrations/`; **jangan digambar ulang**. Warnanya `.map-art` dan `.login-art` di `globals.css`.
+Ikon: Lucide stroke 2, ukuran 20 (16 di tag). Ilustrasi hanya untuk cover dan empty state, dengan gaya lembut yang selaras dengan cover. Ilustrasi boleh memakai warna kategori sebagai aksen; pengecualian dari aturan warna kategori di atas. Gambar yang sudah disetujui untuk Landing (`TripMapArt`) dan Login (`LoginArt`, kalender dan peta bergantian tiap kunjungan) ada di `components/illustrations/`; **jangan digambar ulang**. Warnanya `.map-art` dan `.login-art` di `globals.css`.
 
 ---
 

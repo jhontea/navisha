@@ -2,15 +2,21 @@ import { describe, expect, it } from "vitest"
 
 import {
   MAX_DESCRIPTION,
+  emptyPlan,
   emptyTripDetails,
-  parseBudget,
+  planName,
+  planToInput,
   toPlace,
-  tripDetailsRecap,
+  travelersSummary,
   tripDetailsToInput,
+  validatePlan,
   validateTripDetails,
   withAdults,
   withChildren,
+  withPlanCurrency,
+  withPlanDates,
   MAX_ADULTS,
+  type PlanAnswers,
   type TripDetailsForm,
 } from "./tripDetails"
 
@@ -69,26 +75,29 @@ describe("tripDetailsToInput", () => {
 
 describe("validateTripDetails", () => {
   it("accepts an empty step and the full fan meeting", () => {
-    expect(validateTripDetails(emptyTripDetails(START), START, END)).toBeNull()
-    expect(validateTripDetails(fanMeeting(), START, END)).toBeNull()
+    expect(validateTripDetails(emptyTripDetails(START), START, END)).toEqual([])
+    expect(validateTripDetails(fanMeeting(), START, END)).toEqual([])
   })
 
-  it.each<[string, Partial<TripDetailsForm>, RegExp]>([
-    ["event without a venue", { venue: { text: "", picked: null } }, /venue/],
-    ["event without a name", { eventName: " " }, /event name/],
-    ["event before the trip", { eventDate: "2026-11-06" }, /within your trip dates/],
-    ["event after the trip", { eventDate: "2026-11-09" }, /within your trip dates/],
-    ["event without times", { eventStart: "" }, /start and end times/],
-    ["event ending first", { eventEnd: "13:00" }, /end after it starts/],
-    ["children without adults", { adults: "" }, /adults/],
-    ["missing child age", { childAges: [""] }, /child's age/],
-    ["adult as a child", { childAges: ["18"] }, /child's age/],
-  ])("rejects %s", (_, patch, message) => {
-    expect(validateTripDetails({ ...fanMeeting(), ...patch }, START, END)).toMatch(message)
+  it.each<[string, Partial<TripDetailsForm>, string, RegExp]>([
+    ["event without a venue", { venue: { text: "", picked: null } }, "plan-venue", /venue/],
+    ["event without a name", { eventName: " " }, "plan-event-name", /event name/],
+    ["event before the trip", { eventDate: "2026-11-06" }, "plan-event-date", /within your trip dates/],
+    ["event after the trip", { eventDate: "2026-11-09" }, "plan-event-date", /within your trip dates/],
+    ["event without times", { eventStart: "" }, "plan-event-start", /start time/],
+    ["event ending first", { eventEnd: "13:00" }, "plan-event-end", /end after it starts.*14:00/],
+    ["children without adults", { adults: "" }, "plan-adults", /adults/],
+    ["missing child age", { childAges: [""] }, "plan-child-0", /from 0 to 17/],
+    ["adult as a child", { childAges: ["18"] }, "plan-child-0", /from 0 to 17/],
+  ])("rejects %s at its field", (_, patch, id, message) => {
+    const problems = validateTripDetails({ ...fanMeeting(), ...patch }, START, END)
+    expect(problems.map((p) => p.id)).toEqual([id])
+    expect(problems[0].message).toMatch(message)
   })
 
   it("asks for the rest of the event once one field is filled", () => {
-    expect(validateTripDetails({ ...emptyTripDetails(START), eventStart: "14:00" }, START, END)).toMatch(/event name/)
+    const problems = validateTripDetails({ ...emptyTripDetails(START), eventStart: "14:00" }, START, END)
+    expect(problems.map((p) => p.id)).toEqual(["plan-event-name", "plan-venue", "plan-event-end"])
   })
 })
 
@@ -124,23 +133,70 @@ describe("withAdults", () => {
   })
 })
 
-describe("tripDetailsRecap", () => {
-  it("summarises the details for the review step", () => {
-    expect(tripDetailsRecap(fanMeeting())).toEqual([
-      { label: "From", value: "Majalengka · Car" },
-      { label: "Event", value: "Fan Meeting · Beach City International Stadium · 2026-11-07 14:00–17:00" },
-      { label: "Travelers", value: "2 adults, 1 child (5 y)" },
-      { label: "Needs", value: "Hotel near the venue, Kids playground" },
-    ])
+describe("the whole plan", () => {
+  const bali = (patch: Partial<PlanAnswers> = {}): PlanAnswers => ({
+    ...emptyPlan({ destination: " Bali, Indonesia ", start_date: START, end_date: END, base_currency: "IDR" }),
+    ...patch,
   })
-})
 
-describe("parseBudget", () => {
-  it("reads thousand separators and rejects text", () => {
-    expect(parseBudget("")).toBeUndefined()
-    expect(parseBudget("3.000.000")).toBe(3000000)
-    expect(parseBudget("3,000,000")).toBe(3000000)
-    expect(parseBudget("tiga juta")).toBeNull()
+  it("sends the same fields as before, and no budget when the field is empty", () => {
+    expect(planToInput(bali())).toEqual({
+      destination: "Bali, Indonesia",
+      description: "",
+      start_date: START,
+      end_date: END,
+      base_currency: "IDR",
+      travel_style: "balanced",
+      language: "id",
+    })
+  })
+
+  it.each([
+    ["IDR", "139,800,000", 139_800_000],
+    ["VND", "25,000,000", 25_000_000],
+    ["USD", "12.50", 12.5],
+    ["USD", "1,234.05", 1234.05],
+  ])("sends the %s budget exactly as shown: %s", (currency, budgetText, amount) => {
+    expect(planToInput(bali({ currency, budgetText })).budget_amount).toBe(amount)
+  })
+
+  it("re-cuts the budget when the currency has no decimals", () => {
+    const dollars = bali({ currency: "USD", budgetText: "1,234.50" })
+    for (const code of ["JPY", "IDR", "KRW", "VND"]) {
+      const next = withPlanCurrency(dollars, code)
+      expect(next.budgetText).toBe("1,234")
+      expect(planToInput(next).budget_amount).toBe(1234)
+    }
+    expect(withPlanCurrency(bali({ budgetText: "5,000,000" }), "USD").budgetText).toBe("5,000,000")
+  })
+
+  it("names each refused field", () => {
+    expect(validatePlan(bali())).toEqual([])
+    expect(validatePlan(emptyPlan()).map((p) => p.id)).toEqual(["plan-destination", "plan-dates"])
+    expect(validatePlan(withPlanDates(bali(), START, ""))[0].message).toBe("Choose the last day of your trip.")
+    expect(validatePlan(withPlanDates(bali(), START, "2026-11-16"))).toEqual([])
+    expect(validatePlan(withPlanDates(bali(), START, "2026-11-17"))[0].message).toBe("Choose up to 10 days. This is 11 days.")
+  })
+
+  it("does not ask for an event date before the trip has dates", () => {
+    const plan = { ...emptyPlan({ destination: "Bali" }), details: { ...fanMeeting(), eventDate: "" } }
+    expect(validatePlan(plan).map((p) => p.id)).toEqual(["plan-dates"])
+  })
+
+  it("keeps the event day only while it is inside the trip", () => {
+    const plan = bali({ details: { ...fanMeeting(), eventDate: END } })
+    expect(withPlanDates(plan, "2026-11-08", "").details.eventDate).toBe(END)
+    expect(withPlanDates(plan, "2026-11-08", "2026-11-09").details.eventDate).toBe(END)
+    expect(withPlanDates(plan, "2026-12-01", "2026-12-02").details.eventDate).toBe("2026-12-01")
+  })
+
+  it("names the trip and who is going", () => {
+    expect(planName("Bali, Indonesia", START, END)).toBe("2 days in Bali")
+    expect(planName("", START, START)).toBe("1 day")
+    expect(planName("Bali", "", "")).toBe("Your trip to Bali")
+    expect(planName("", "", "")).toBe("Your trip")
+    expect(travelersSummary(fanMeeting())).toBe("2 adults, 1 child")
+    expect(travelersSummary(emptyTripDetails())).toBe("")
   })
 })
 
@@ -149,20 +205,19 @@ it("allows a 500-character description, matching the backend", () => {
 })
 
 describe("departure time", () => {
-  it("is sent and recapped with a starting point", () => {
+  it("is sent with a starting point", () => {
     const form = { ...fanMeeting(), departTime: "07:30" }
-    expect(validateTripDetails(form, START, END)).toBeNull()
+    expect(validateTripDetails(form, START, END)).toEqual([])
     expect(tripDetailsToInput(form).depart_time).toBe("07:30")
-    expect(tripDetailsRecap(form)[0]).toEqual({ label: "From", value: "Majalengka · Car · leave ~07:30" })
   })
 
   it("is dropped without a starting point", () => {
     const form = { ...fanMeeting(), origin: { text: "", picked: null }, departTime: "07:30" }
     expect(tripDetailsToInput(form).depart_time).toBeUndefined()
-    expect(validateTripDetails(form, START, END)).toBeNull()
+    expect(validateTripDetails(form, START, END)).toEqual([])
   })
 
   it("must be HH:MM", () => {
-    expect(validateTripDetails({ ...fanMeeting(), departTime: "7:3" }, START, END)).toMatch(/HH:MM/)
+    expect(validateTripDetails({ ...fanMeeting(), departTime: "7:3" }, START, END)[0].message).toMatch(/HH:MM/)
   })
 })

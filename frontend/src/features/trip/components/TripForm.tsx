@@ -2,28 +2,27 @@
 
 import { fieldGroupClass, Input } from "@/components/ui/input"
 import { NativeSelect } from "@/components/NativeSelect"
-import { Controller, useForm, useWatch } from "react-hook-form"
+import { Controller, useForm, useWatch, type FieldErrors } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { z } from "zod"
-import { useRouter } from "next/navigation"
 import { lazyPreload } from "@/lib/lazyPreload"
-import { useState, type ReactNode } from "react"
-import { MapPin, Sparkles } from "lucide-react"
+import { useState } from "react"
+import { MapPin } from "lucide-react"
 import { useSupportedCurrencies } from "@/features/currency/hooks/useCurrency"
-import { getCurrencyLabel, getCurrencySymbol } from "@/lib/currency"
+import { getCurrencyLabel } from "@/lib/currency"
 import { currencyDecimals, formatAmountInput, formatAmountValue, unformatAmountInput } from "@/lib/money"
-import {
-  FormFieldDescription,
-  FormFieldError,
-  FormFieldLabel,
-  fieldDescriptionIds,
-} from "@/components/forms/FormFieldState"
+import { FormField } from "@/components/forms/FormField"
+import { FormFieldDescription, FormFieldError, fieldDescriptionIds } from "@/components/forms/FormFieldState"
+import { FormErrorSummary, useErrorSummary } from "@/components/forms/FormErrorSummary"
 import { FormActions } from "@/components/forms/FormActions"
 import { useSaveError } from "@/components/forms/useSaveError"
 import { Button } from "@/components/ui/button"
+import { Card } from "@/components/ui/card"
+import { cn } from "@/lib/utils"
 import { getInclusiveDayCount } from "../lib/dates"
 import type { CreateTripInput, Trip } from "../types"
 import { canRenderTripCover, getDefaultTripCover } from "../lib/cover"
+import { AIPlanLink, TripPreview } from "./TripPreview"
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
 
@@ -34,7 +33,7 @@ const DestinationAutocomplete = lazyPreload(
 
 const TravelDateRangePicker = lazyPreload(
   () => import("./TravelDateRangePicker").then((module) => module.TravelDateRangePicker),
-  () => <div className="h-20 animate-pulse rounded-xl bg-skeleton" aria-hidden="true" />,
+  () => <div className="h-20 animate-pulse rounded-lg bg-skeleton" aria-hidden="true" />,
 )
 
 /** Loads the pickers too, so a preloaded form opens complete. A failure shows up when they render. */
@@ -43,15 +42,15 @@ export const preloadTripFormPickers = () =>
 
 const schema = z
   .object({
-    title: z.string().min(1, { message: "Title is required" }).max(120),
+    title: z.string().min(1, { message: "Give this trip a name so you can find it in Trips." }).max(120),
     destination: z.string().max(200).optional(),
     start_date: z
       .string()
-      .min(1, { message: "Start date is required" })
+      .min(1, { message: "Choose the first and last day of your trip." })
       .regex(ISO_DATE, { message: "Use the date picker (YYYY-MM-DD)" }),
     end_date: z
       .string()
-      .min(1, { message: "End date is required" })
+      .min(1, { message: "Choose the last day of your trip." })
       .regex(ISO_DATE, { message: "Use the date picker (YYYY-MM-DD)" }),
     base_currency: z.string().min(1, { message: "Currency is required" }),
     budget: z
@@ -75,24 +74,12 @@ interface Props {
   submitLabel?: string
 }
 
-// Icon/prefix + divider + bare input sharing one bordered, focus-ringed shell.
-function InputGroup({ prefix, children }: { prefix: ReactNode; children: ReactNode }) {
-  return (
-    <div className={fieldGroupClass}>
-      <div className="flex shrink-0 items-center justify-center px-4">{prefix}</div>
-      <span className="h-6 w-px shrink-0 bg-border" />
-      {children}
-    </div>
-  )
-}
-
 export function TripForm({ initial, onSubmit, onCancel, isSubmitting, submitLabel }: Props) {
-  const router = useRouter()
   // Preserve an existing cover until the user explicitly removes it.
   const [coverPreview, setCoverPreview] = useState<string | null>(
     initial?.cover_image_url ?? null
   )
-
+  const isNew = !initial
 
   const { data: currencyData, isLoading: currenciesLoading } = useSupportedCurrencies()
   const currencies = currencyData?.supported ?? []
@@ -107,28 +94,32 @@ export function TripForm({ initial, onSubmit, onCancel, isSubmitting, submitLabe
     watch,
     formState: { errors },
   } = useForm<FormValues>({
-
     resolver: zodResolver(schema),
+    // useErrorSummary moves focus: the date fields are hidden, so the form cannot do it.
+    shouldFocusError: false,
     defaultValues: buildDefaults(initial),
   })
 
   const startDate = useWatch({ control, name: "start_date" })
   const endDate = useWatch({ control, name: "end_date" })
   const tripDuration = getInclusiveDayCount(startDate, endDate)
-  const destination = useWatch({ control, name: "destination" })
+  const title = useWatch({ control, name: "title" })
+  const destination = useWatch({ control, name: "destination" }) ?? ""
   const baseCurrency = useWatch({ control, name: "base_currency" })
   const { saveError, guardSave } = useSaveError(watch)
 
-  const continueWithAI = () => {
-    const params = new URLSearchParams()
-    if (destination?.trim()) params.set("destination", destination.trim())
-    if (startDate) params.set("start_date", startDate)
-    if (endDate) params.set("end_date", endDate)
-    if (baseCurrency) params.set("base_currency", baseCurrency)
+  const { summary, report } = useErrorSummary()
 
-    const query = params.toString()
-    router.push(query ? `/trips/generate?${query}` : "/trips/generate")
-  }
+  const reportInvalid = (invalid: FieldErrors<FormValues>) =>
+    report(
+      [
+        invalid.title && { id: "trip-title", label: "Title" },
+        invalid.destination && { id: "destination", label: "Destination" },
+        (invalid.start_date || invalid.end_date) && { id: "travel-dates", label: "Travel dates" },
+        invalid.base_currency && { id: "currency", label: "Base currency" },
+        invalid.budget && { id: "budget", label: "Budget" },
+      ].filter((field) => !!field),
+    )
 
   const submit = (values: FormValues) => guardSave(() =>
     onSubmit({
@@ -147,29 +138,39 @@ export function TripForm({ initial, onSubmit, onCancel, isSubmitting, submitLabe
     }),
   )
 
-  return (
-    <form onSubmit={handleSubmit(submit)} className="space-y-5" aria-busy={isSubmitting}>
-      <fieldset disabled={isSubmitting} className="space-y-5">
-        {/* Trip Title */}
-        <div className="space-y-1.5">
-          <FormFieldLabel htmlFor="trip-title" required>Title</FormFieldLabel>
+  const form = (
+    <form
+      onSubmit={handleSubmit((values) => {
+        report([])
+        return submit(values)
+      }, reportInvalid)}
+      noValidate
+      aria-busy={isSubmitting}
+    >
+      <fieldset disabled={isSubmitting} className="flex min-w-0 flex-col gap-4 md:gap-6">
+        {isNew && <p className="text-xs text-muted-foreground md:text-sm">Fields with * are required.</p>}
+        <FormErrorSummary key={summary.key} fields={summary.fields} />
+
+        <FormField label="Title" htmlFor="trip-title" required error={errors.title?.message} errorId="trip-title-error">
           <Input
             id="trip-title"
             aria-required="true"
             aria-invalid={Boolean(errors.title)}
             aria-describedby={errors.title ? "trip-title-error" : undefined}
-            placeholder="e.g., Summer in Tokyo"
+            placeholder="e.g., Bali Weekend"
             {...register("title")}
           />
-          <FormFieldError id="trip-title-error">{errors.title?.message}</FormFieldError>
-        </div>
+        </FormField>
 
-        {/* Destination */}
-        <div className="space-y-1.5">
-          <FormFieldLabel htmlFor="destination" optional>Destination</FormFieldLabel>
-          <InputGroup
-            prefix={<MapPin className="pointer-events-none h-5 w-5 text-muted-foreground" aria-hidden="true" />}
-          >
+        <FormField
+          label="Destination"
+          htmlFor="destination"
+          optional
+          error={errors.destination?.message}
+          errorId="trip-destination-error"
+        >
+          <div className={cn(fieldGroupClass, "pl-4")}>
+            <MapPin className="pointer-events-none size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
             {/* Google Places autocomplete (city/province/country only) */}
             <Controller
               name="destination"
@@ -178,7 +179,7 @@ export function TripForm({ initial, onSubmit, onCancel, isSubmitting, submitLabe
                 <DestinationAutocomplete
                   id="destination"
                   // The wrapper draws the field border; the inner input stays bare.
-                  className="flex-1 px-4"
+                  className="min-h-11 flex-1 px-3"
                   placeholder="Search city, province, or country"
                   value={field.value ?? ""}
                   onChange={field.onChange}
@@ -195,15 +196,14 @@ export function TripForm({ initial, onSubmit, onCancel, isSubmitting, submitLabe
                 />
               )}
             />
-          </InputGroup>
-          <FormFieldError id="trip-destination-error">{errors.destination?.message}</FormFieldError>
+          </div>
           <FormFieldDescription id="trip-destination-description">
-            Pick a city, province, or country from the location suggestions.
+            Pick a city, province, or country from the suggestions.
           </FormFieldDescription>
 
-          {/* Existing cover preview */}
-          {canRenderTripCover(coverPreview) && (
-            <div className="relative mt-2 h-32 w-full overflow-hidden rounded-2xl border border-border">
+          {/* A new trip shows its cover in TripPreview. */}
+          {!isNew && canRenderTripCover(coverPreview) && (
+            <div className="relative h-32 w-full overflow-hidden rounded-xl">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={coverPreview}
@@ -211,21 +211,19 @@ export function TripForm({ initial, onSubmit, onCancel, isSubmitting, submitLabe
                 className="h-full w-full object-cover"
                 onError={() => setCoverPreview(null)}
               />
-              <Button type="button" variant="secondary" size="xs" onClick={() => setCoverPreview(null)} className="absolute right-2 top-2">
+              <Button type="button" variant="cover" onClick={() => setCoverPreview(null)} className="absolute top-2 right-2">
                 Remove cover
               </Button>
             </div>
           )}
-        </div>
+        </FormField>
 
         {/* A single field opens one calendar; first click starts the range. */}
-        <div className="space-y-1.5">
+        <div className="flex min-w-0 flex-col gap-2">
           <input type="hidden" {...register("start_date")} />
           <input type="hidden" {...register("end_date")} />
-          <FormFieldLabel htmlFor="travel-dates" required>Travel dates</FormFieldLabel>
           <TravelDateRangePicker
             id="travel-dates"
-            hideLabel
             required
             startDate={startDate}
             endDate={endDate}
@@ -249,20 +247,14 @@ export function TripForm({ initial, onSubmit, onCancel, isSubmitting, submitLabe
           </FormFieldError>
         </div>
 
-        {!initial && (
-          <p className="-mt-2 flex flex-wrap items-center gap-x-1 text-sm text-muted-foreground">
-            Prefer an AI draft?
-            <Button type="button" variant="link" size="sm" className="h-auto px-0" onClick={continueWithAI}>
-              <Sparkles aria-hidden="true" />
-              Generate with AI
-            </Button>
-          </p>
-        )}
-
-        {/* Base Currency — from backend */}
-        <div className="space-y-1.5">
-          <FormFieldLabel htmlFor="currency" required>Base currency</FormFieldLabel>
-          <div className="relative">
+        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-2 md:gap-3">
+          <FormField
+            label="Base currency"
+            htmlFor="currency"
+            required
+            error={errors.base_currency?.message}
+            errorId="trip-currency-error"
+          >
             <Controller
               name="base_currency"
               control={control}
@@ -292,50 +284,64 @@ export function TripForm({ initial, onSubmit, onCancel, isSubmitting, submitLabe
                 </NativeSelect>
               )}
             />
-          </div>
-          <FormFieldError id="trip-currency-error">{errors.base_currency?.message}</FormFieldError>
+          </FormField>
+
+          <FormField label="Budget" htmlFor="budget" optional error={errors.budget?.message} errorId="trip-budget-error">
+            <div className={cn(fieldGroupClass, "pl-4")}>
+              <span className="shrink-0 text-sm font-extrabold text-muted-foreground" aria-hidden="true">
+                {baseCurrency}
+              </span>
+              <Input
+                id="budget"
+                type="text"
+                inputMode="decimal"
+                autoComplete="off"
+                aria-invalid={Boolean(errors.budget)}
+                aria-describedby={fieldDescriptionIds("trip-budget-description", "trip-budget-error", Boolean(errors.budget))}
+                variant="bare"
+                className="min-h-11 flex-1 px-3"
+                placeholder="e.g., 10,000,000"
+                {...register("budget", {
+                  onChange: (e) => {
+                    e.target.value = formatAmountInput(e.target.value, currencyDecimals(baseCurrency))
+                  },
+                  setValueAs: (v) => (v ? unformatAmountInput(String(v)) : ""),
+                })}
+              />
+            </div>
+            {isNew && (
+              <FormFieldDescription id="trip-budget-description">You can add your budget later.</FormFieldDescription>
+            )}
+          </FormField>
         </div>
 
-        {/* Budget (optional) — prefixed with the chosen base currency */}
-        <div className="space-y-1.5">
-          <FormFieldLabel htmlFor="budget" optional>Budget</FormFieldLabel>
-          <InputGroup
-            prefix={<span className="min-w-8 text-center text-sm font-semibold text-muted-foreground">{getCurrencySymbol(baseCurrency)}</span>}
-          >
-            <Input
-              id="budget"
-              type="text"
-              inputMode="decimal"
-              aria-invalid={Boolean(errors.budget)}
-              aria-describedby={errors.budget ? "trip-budget-error" : "trip-budget-description"}
-              variant="bare"
-              className="flex-1 px-4"
-              placeholder="e.g., 10,000,000"
-              {...register("budget", {
-                onChange: (e) => {
-                  e.target.value = formatAmountInput(e.target.value, currencyDecimals(baseCurrency))
-                },
-                setValueAs: (v) => (v ? unformatAmountInput(String(v)) : ""),
-              })}
-            />
-          </InputGroup>
-          <FormFieldDescription id="trip-budget-description">
-            Set a total budget to track spending vs remaining.
-          </FormFieldDescription>
-          <FormFieldError id="trip-budget-error">{errors.budget?.message}</FormFieldError>
-        </div>
-
-        {/* Form Actions */}
         <FormActions
+          size={isNew ? "lg" : "default"}
           onCancel={onCancel}
           isSubmitting={isSubmitting}
-          submittingLabel={initial ? "Saving…" : "Creating…"}
-          submitLabel={submitLabel ?? (initial ? "Save changes" : "Create trip")}
+          submittingLabel={isNew ? "Creating…" : "Saving…"}
+          submitLabel={submitLabel ?? (isNew ? "Create trip" : "Save changes")}
           error={saveError?.message}
           errorKey={saveError?.key}
         />
       </fieldset>
     </form>
+  )
+
+  if (!isNew) return form
+
+  return (
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.17fr)] md:grid-rows-[auto_1fr] md:gap-x-6">
+      <TripPreview title={title} destination={destination} startDate={startDate} endDate={endDate} />
+      <Card className="md:col-start-2 md:row-span-2 md:row-start-1 md:self-start">{form}</Card>
+      <AIPlanLink
+        destination={destination}
+        startDate={startDate}
+        endDate={endDate}
+        baseCurrency={baseCurrency}
+        inert={isSubmitting}
+      />
+    </div>
   )
 }
 
