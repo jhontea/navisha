@@ -1,68 +1,23 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { Loader2, Sparkles } from "lucide-react"
-
-const DEFAULT_MESSAGES = [
-  "Reading your itinerary…",
-  "Reviewing stays and transport…",
-  "Checking dates and timings…",
-  "Analyzing destinations…",
-  "Spotting highlights of your trip…",
-  "Finding interesting patterns…",
-  "Connecting the dots…",
-  "Calculating travel pace…",
-  "Crunching the budget…",
-  "Looking for trip insights…",
-  "Organizing key information…",
-  "Summarizing the essentials…",
-  "Preparing recommendations…",
-  "Polishing the wording…",
-  "Adding the finishing touches…",
-  "Almost there…",
-]
-
-const DEFAULT_ROTATE_INTERVAL_MS = 5000
+import { Sparkles } from "lucide-react"
 
 interface GeneratingIndicatorProps {
-  // When true, renders a compact inline variant, for example during regenerate.
-  compact?: boolean
-  helperText?: string
-  messages?: string[]
-  rotateIntervalMs?: number
+  helperText: string
+  messages: string[]
+  rotateIntervalMs: number
 }
 
-export function GeneratingIndicator({
-  compact = false,
-  helperText = "This can take up to a minute.",
-  messages = DEFAULT_MESSAGES,
-  rotateIntervalMs = DEFAULT_ROTATE_INTERVAL_MS,
-}: GeneratingIndicatorProps) {
+export function GeneratingIndicator({ helperText, messages, rotateIntervalMs }: GeneratingIndicatorProps) {
   const [index, setIndex] = useState(0)
-  const rotatingMessages = messages.length > 0 ? messages : DEFAULT_MESSAGES
 
   useEffect(() => {
-    const id = setInterval(() => {
-      setIndex((prev) => (prev + 1) % rotatingMessages.length)
-    }, rotateIntervalMs)
+    const id = setInterval(() => setIndex((prev) => (prev + 1) % messages.length), rotateIntervalMs)
     return () => clearInterval(id)
-  }, [rotatingMessages.length, rotateIntervalMs])
+  }, [messages.length, rotateIntervalMs])
 
-  const message = rotatingMessages[index % rotatingMessages.length]
-
-  if (compact) {
-    return (
-      <span
-        className="inline-flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground"
-        aria-live="polite"
-      >
-        <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />
-        <span key={message} className="animate-in fade-in truncate duration-500">
-          {message}
-        </span>
-      </span>
-    )
-  }
+  const message = messages[index % messages.length]
 
   return (
     <div
