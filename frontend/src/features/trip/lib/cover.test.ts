@@ -34,7 +34,7 @@ describe("cover version", () => {
   })
 
   it("leaves covers without a version and uploads alone", () => {
-    expect(getDefaultTripCover("Seoul", 480)).toBe(`${small}/trip-covers/navisha-seoul.png`)
+    expect(resolveTripCover(`${base}/trip-covers/unlisted.png`, "Tokyo", 480)).toBe(`${small}/trip-covers/unlisted.png`)
     expect(resolveTripCover(`${base}/uploads/a.jpg?x=1`, "Tokyo", 480)).toBe(`${small}/uploads/a.jpg?x=1`)
   })
 })
