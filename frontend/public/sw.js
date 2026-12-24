@@ -7,7 +7,7 @@ const STATIC_MAX_ENTRIES = 400
 // Logout and session expiry delete it from the page (lib/queryPersistence.ts).
 const PAGES_CACHE = "navisha-pages-v1"
 // Its own cache: logout clears saved pages, but the fallback must stay.
-const OFFLINE_CACHE = "navisha-offline-v1"
+const OFFLINE_CACHE = "navisha-offline-v2"
 const OFFLINE_URL = "/offline.html"
 // /trips, /trips/:id and its bookings/budget/summary tabs (the itinerary is /trips/:id).
 const OFFLINE_PAGE = /^\/trips(?:\/(?!new$|generate$)[^/]+(?:\/(?:bookings|budget|summary))?)?\/?$/
