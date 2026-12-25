@@ -71,3 +71,9 @@ export function stayHeading(stay: { check_in: string; check_out: string }, today
   if ((daysBetween(today, stay.check_in) ?? 1) > 0) return "Next stay"
   return stay.check_out === today ? "Checking out today" : "Tonight"
 }
+
+/** The booking a `#booking-<id>` link points at, if it is in `ids`; else null. */
+export function linkedBooking(hash: string, ids: string[]): string | null {
+  const id = hash.startsWith("#booking-") ? hash.slice("#booking-".length) : ""
+  return id && ids.includes(id) ? id : null
+}

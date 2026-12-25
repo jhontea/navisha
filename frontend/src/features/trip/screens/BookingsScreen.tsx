@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { useParams } from "next/navigation"
 import { BedDouble, Plane, Plus } from "lucide-react"
 
@@ -10,19 +10,22 @@ import { AccommodationSection } from "@/features/accommodation/components/Accomm
 import { AddStaySheet } from "@/features/accommodation/components/AddStaySheet"
 import { useAccommodations } from "@/features/accommodation/hooks/useAccommodations"
 import { PasteConfirmation } from "@/features/bookingimport/components/PasteConfirmation"
+import { useExpenses } from "@/features/expense/hooks/useExpenses"
 import { AddTransportationSheet } from "@/features/transportation/components/AddTransportationSheet"
 import { TransportationSection } from "@/features/transportation/components/TransportationSection"
 import { useTransportations } from "@/features/transportation/hooks/useTransportations"
 import { NightsCard, NightsSkeleton } from "@/features/trip/components/NightsCard"
 import { useTrip } from "@/features/trip/hooks/useTrips"
+import { linkedBooking } from "@/features/trip/lib/bookings"
 import { toLocalISODate } from "@/features/trip/lib/status"
 import { usePendingDeletes } from "@/lib/pendingDeletes"
+import { flashRow } from "@/lib/rowFlash"
 import { useNow } from "@/lib/useNow"
 
 /** Bookings = the nights at a glance, then stays and transport. */
 export function BookingsScreen() {
   const { id } = useParams<{ id: string }>()
-  const { data: trip } = useTrip(id)
+  const { data: trip, isPending: tripPending } = useTrip(id)
   const stays = useAccommodations(id)
   const transports = useTransportations(id)
   const pendingDeletes = usePendingDeletes()
@@ -33,6 +36,24 @@ export function BookingsScreen() {
   const days = trip?.days ?? []
   const kept = <T extends { id: string }>(items: T[] = []) => items.filter((x) => !pendingDeletes.has(x.id))
   const section = { tripId: id, tripBaseCurrency: baseCurrency, days }
+
+  // `#booking-<id>` (from Itinerary or Map) has no element with that id, so Next skips its
+  // scroll to top and the page would open at the Itinerary's scroll position.
+  useLayoutEffect(() => {
+    if (window.location.hash.startsWith("#booking-")) window.scrollTo(0, 0)
+  }, [])
+  // Then show that card once, when everything above it has its real height (cost lines
+  // come with the expenses), so the scroll lands. A background refetch does not repeat it.
+  const expenses = useExpenses(id)
+  const linked = useRef(false)
+  const ready = !tripPending && !stays.isPending && !transports.isPending && !expenses.isPending
+  useEffect(() => {
+    if (!ready || linked.current) return
+    linked.current = true
+    const ids = [...kept(stays.data?.items), ...kept(transports.data?.items)].map((x) => x.id)
+    const target = linkedBooking(window.location.hash, ids)
+    if (target) flashRow(target, { reveal: true })
+  })
 
   return (
     <main className="mx-auto flex w-full max-w-max-width flex-col gap-4 px-edge pt-4 md:gap-6 md:pt-6">
