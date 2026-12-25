@@ -3,6 +3,7 @@
 import type { ReactNode } from "react"
 import { useState, useTransition, ViewTransition } from "react"
 import { lazyPreload } from "@/lib/lazyPreload"
+import { usePrefetchOnIdle } from "@/lib/usePrefetchOnIdle"
 import { isGoneError } from "@/lib/queryPersistence"
 import { startRouteProgress } from "@/lib/routeProgress"
 import { useOnline } from "@/lib/useOnline"
@@ -14,7 +15,7 @@ import { ConfirmDialog } from "@/components/ConfirmDialog"
 import { EmptyState } from "@/components/EmptyState"
 import { Notice } from "@/components/Notice"
 import { ResponsiveSheet } from "@/components/ResponsiveSheet"
-import { Sticker } from "@/components/Sticker"
+import { preloadStickers, Sticker } from "@/components/Sticker"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -23,7 +24,7 @@ import { TripTabBar } from "@/features/trip/components/TripTabBar"
 import { TripMapSkeleton } from "@/features/map/components/TripMapSkeleton"
 import { droppedDays, formatDayNumbers } from "@/features/trip/lib/dates"
 import { buildTripIcs, icsFileName } from "@/features/trip/lib/ics"
-import { activityApi } from "@/features/activity/api"
+import { tripActivitiesQuery } from "@/features/activity/hooks/useActivities"
 import { accommodationApi } from "@/features/accommodation/api"
 import { transportationApi } from "@/features/transportation/api"
 import { tripApi } from "@/features/trip/api"
@@ -85,6 +86,9 @@ export function TripShell({ children }: { children: ReactNode }) {
   const online = useOnline()
   // 403 too: the trip is no longer yours, and its saved copy is dropped the same way.
   const isNotFound = isGoneError(error)
+  // Every day of the trip, saved for offline and for instant day switches (useActivities). One try only.
+  usePrefetchOnIdle(() => queryClient.prefetchQuery({ ...tripActivitiesQuery(tripId), retry: false }))
+  usePrefetchOnIdle(preloadStickers)
 
   // During persisted-query restoration there can briefly be no data while
   // isLoading is false. Keep the skeleton until data or a real error arrives.
@@ -176,10 +180,7 @@ export function TripShell({ children }: { children: ReactNode }) {
           queryKey: ["trips", "detail", tripId],
           queryFn: () => tripApi.get(tripId),
         }),
-        queryClient.fetchQuery({
-          queryKey: ["activities", "trip", tripId],
-          queryFn: ({ signal }) => activityApi.listByTrip(tripId, signal),
-        }),
+        queryClient.fetchQuery(tripActivitiesQuery(tripId)),
         queryClient.fetchQuery({
           queryKey: ["transportations", "list", tripId],
           queryFn: () => transportationApi.list(tripId),
