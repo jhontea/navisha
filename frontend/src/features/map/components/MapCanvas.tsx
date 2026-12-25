@@ -50,7 +50,7 @@ const Renderer =
     : dynamic(() => import("./MapLibreCanvas").then((m) => m.MapLibreCanvas), { ssr: false, loading })
 
 /** Stands in for the map when there is none. `page` keeps it out from under the panel and the day pills. */
-function MapMessage({ layout, alert, children }: { layout?: "page" | "card"; alert?: boolean; children: string }) {
+export function MapMessage({ layout, alert, children }: { layout?: "page" | "card"; alert?: boolean; children: string }) {
   return (
     <div
       role={alert ? "alert" : undefined}

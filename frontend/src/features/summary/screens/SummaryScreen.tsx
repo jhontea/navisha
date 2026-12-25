@@ -1,6 +1,6 @@
 "use client"
 
-import dynamic from "next/dynamic"
+import { TripSummaryCard } from "@/features/trip/components/tabParts"
 import { useParams } from "next/navigation"
 
 import { LoadError } from "@/components/LoadError"
@@ -10,13 +10,8 @@ import { useTripOverview } from "@/features/trip/overview"
 import { useNow } from "@/lib/useNow"
 import { BudgetLinkCard } from "../components/BudgetLinkCard"
 import { ComingUpCard } from "../components/ComingUpCard"
-import { ComingUpSkeleton, TodaySkeleton, TripSummarySkeleton } from "../components/SummarySkeleton"
+import { ComingUpSkeleton, TodaySkeleton } from "../components/SummarySkeleton"
 import { TodayCard } from "../components/TodayCard"
-
-const TripSummaryCard = dynamic(
-  () => import("@/features/summary/components/TripSummaryCard").then((m) => m.TripSummaryCard),
-  { ssr: false, loading: () => <TripSummarySkeleton /> },
-)
 
 /** The trip right now: today and the AI summary, then what comes next and the budget. */
 export function SummaryScreen() {

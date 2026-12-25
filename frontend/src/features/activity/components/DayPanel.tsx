@@ -2,7 +2,6 @@
 
 import { Input } from "@/components/ui/input"
 import { useState } from "react"
-import dynamic from "next/dynamic"
 import { ArrowDownUp, Check, CheckSquare, Hotel, LoaderCircle, MoreHorizontal, Pencil, Plane, StickyNote, X } from "lucide-react"
 
 import { IconButton } from "@/components/IconButton"
@@ -18,22 +17,14 @@ import {
 import { useUpdateDayTitle } from "@/features/trip/hooks/useTrips"
 import type { Day } from "@/features/trip/types"
 import { WeatherChip } from "@/features/trip/components/WeatherChip"
+import { DayActivities } from "@/features/trip/components/tabParts"
 import type { TripWeatherDay } from "@/features/trip/weather"
 import { useSortDayByTime } from "../hooks/useActivities"
 import { saveErrorMessage } from "@/lib/saveError"
 import { usePendingDeletes } from "@/lib/pendingDeletes"
 import { useDayTimeline } from "../hooks/useDayTimeline"
 import type { DaySheet } from "./DayActivities"
-import { DayActivitiesSkeleton } from "./DayActivitiesSkeleton"
 import { DayNoteSheet } from "./DayNoteSheet"
-
-const DayActivities = dynamic(
-  () => import("./DayActivities").then((module) => module.DayActivities),
-  {
-    ssr: false,
-    loading: DayActivitiesSkeleton,
-  },
-)
 
 interface Props {
   tripId: string

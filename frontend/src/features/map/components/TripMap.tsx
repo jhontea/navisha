@@ -22,6 +22,7 @@ import { toLocalISODate } from "@/features/trip/lib/status"
 import type { Day } from "@/features/trip/types"
 import { formatWeekdayDate } from "@/lib/calendar"
 import { useNow } from "@/lib/useNow"
+import { useOnline } from "@/lib/useOnline"
 import { cn } from "@/lib/utils"
 import { useTripLocations, type DayLocations, type LocationPoint, type UnpinnedPlace } from "../hooks/useTripLocations"
 import { MapCanvas } from "./MapCanvas"
@@ -35,6 +36,7 @@ import { MAP_HEIGHT, TripMapSkeleton } from "./TripMapSkeleton"
 export function TripMap({ tripId, days, destination }: { tripId: string; days: Day[]; destination?: string }) {
   const { isLoading, isError, byDay, unpinned } = useTripLocations(tripId, days)
   const today = toLocalISODate(useNow())
+  const online = useOnline()
   // `?day=` comes from the "Day map" links; without it, every day shows.
   const [pickedDay, setPickedDay] = useState(useSearchParams().get("day"))
   const [picked, setPicked] = useState<string | null>(null)
@@ -83,7 +85,7 @@ export function TripMap({ tripId, days, destination }: { tripId: string; days: D
     if (isError) {
       return (
         <Notice tone="error" title="Couldn’t load the places for this map" className="mx-edge md:mx-0">
-          Reload the page to try again.
+          {online ? "Reload the page to try again." : "They weren’t saved on this device. Connect to the internet to load them."}
         </Notice>
       )
     }

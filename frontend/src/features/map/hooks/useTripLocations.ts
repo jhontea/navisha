@@ -122,5 +122,6 @@ export function useTripLocations(tripId: string, days: Day[]): TripLocationsResu
     return { ...base, points }
   })
 
-  return { isLoading: query.isLoading, isError: query.isError && !query.data, byDay, unpinned }
+  // Offline without saved places the query waits (paused): that is no data, not an empty trip.
+  return { isLoading: query.isLoading, isError: !query.data && (query.isError || query.isPaused), byDay, unpinned }
 }

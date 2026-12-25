@@ -1,6 +1,6 @@
 "use client"
 
-import { useQuery, useQueryClient } from "@tanstack/react-query"
+import { queryOptions, useQuery } from "@tanstack/react-query"
 import { api } from "@/lib/api"
 import type { ExpenseSummary } from "@/features/expense/types"
 import type { TripDetail } from "./types"
@@ -20,22 +20,23 @@ export const tripOverviewApi = {
     api.get<TripOverviewResponse>(`/trips/${tripId}/overview`, { signal, cache: "no-cache" }),
 }
 
-export function useTripOverview(tripId: string, enabled = true) {
-  const queryClient = useQueryClient()
-
-  return useQuery({
+export function tripOverviewQuery(tripId: string) {
+  return queryOptions({
     queryKey: tripOverviewKey(tripId),
-    queryFn: async ({ signal }) => {
+    queryFn: async ({ signal, client }) => {
       const overview = await tripOverviewApi.get(tripId, signal)
 
       // The compact overview response can safely seed the shared trip and
       // expense-summary caches without retaining large domain payloads.
-      queryClient.setQueryData(["trips", "detail", tripId], overview.trip)
-      queryClient.setQueryData(["expenses", "summary", tripId], overview.expense_summary)
+      client.setQueryData(["trips", "detail", tripId], overview.trip)
+      client.setQueryData(["expenses", "summary", tripId], overview.expense_summary)
 
       return overview
     },
-    enabled: enabled && Boolean(tripId),
     staleTime: 5 * 60 * 1000,
   })
+}
+
+export function useTripOverview(tripId: string, enabled = true) {
+  return useQuery({ ...tripOverviewQuery(tripId), enabled: enabled && Boolean(tripId) })
 }

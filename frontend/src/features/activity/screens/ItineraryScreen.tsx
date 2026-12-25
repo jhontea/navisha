@@ -1,7 +1,7 @@
 "use client"
 
 import { ViewTransition } from "react"
-import dynamic from "next/dynamic"
+import { DayMap } from "@/features/trip/components/tabParts"
 import Link from "next/link"
 import { useParams } from "next/navigation"
 import { CalendarX, ChevronDown, ChevronRight } from "lucide-react"
@@ -23,13 +23,6 @@ import { Button, buttonVariants } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { MD_MEDIA_QUERY, useMediaQuery } from "@/lib/useMediaQuery"
 import { useNow } from "@/lib/useNow"
-
-// The side map only renders on wide screens; keep map libraries out of the
-// initial bundle.
-const DayMap = dynamic(() => import("@/features/map/components/DayMap").then((m) => m.DayMap), {
-  ssr: false,
-  loading: () => <div className="h-full animate-pulse bg-skeleton" aria-hidden="true" />,
-})
 
 /** The selected day on the map: the map itself on desktop, a link to the Map tab everywhere. */
 function DayMapCard({ tripId, days }: { tripId: string; days: Day[] }) {

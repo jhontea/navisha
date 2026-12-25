@@ -1,6 +1,6 @@
 "use client"
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { ApiError } from "@/lib/api"
 import { useSyncExternalStore } from "react"
 
@@ -9,11 +9,10 @@ import type { SummaryLanguage } from "../types"
 
 const summaryKey = (tripId: string) => ["summary", tripId] as const
 
-// useTripSummary fetches the cached summary. No summary yet (204, or 404 from an
-// older backend) is a normal empty state (null), so the card can show the
-// initial "generate" prompt.
-export function useTripSummary(tripId: string) {
-  return useQuery({
+// The cached summary. No summary yet (204, or 404 from an older backend) is a
+// normal empty state (null), so the card can show the initial "generate" prompt.
+export function tripSummaryQuery(tripId: string) {
+  return queryOptions({
     queryKey: summaryKey(tripId),
     queryFn: async () => {
       try {
@@ -25,8 +24,14 @@ export function useTripSummary(tripId: string) {
         throw err
       }
     },
-    enabled: !!tripId,
     retry: false,
+  })
+}
+
+export function useTripSummary(tripId: string) {
+  return useQuery({
+    ...tripSummaryQuery(tripId),
+    enabled: !!tripId,
     // Freshness is a cheap metadata comparison on the backend. Always check
     // again when returning to Overview so edits made in other trip sections
     // surface the outdated state immediately.
