@@ -22,6 +22,8 @@ const TAB_MAX_AGE_MS = 24 * 60 * 60 * 1000
 const BACKGROUND = { credentials: "same-origin", priority: "low" }
 // Trips whose tabs are being saved, so a navigation and its RSC request do not save them twice.
 const savingTrips = new Set()
+// Scripts fetched for a tab whose page is not saved yet: no saved page names them, but pruning must keep them.
+const savingStatic = new Set()
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -42,7 +44,7 @@ async function pruneStatic() {
 
   const pages = await caches.open(PAGES_CACHE)
   const html = await Promise.all((await pages.keys()).map((key) => pages.match(key).then((r) => r.text())))
-  const used = new Set(html.flatMap((text) => text.match(STATIC_REF) ?? []))
+  const used = new Set([...html.flatMap((text) => text.match(STATIC_REF) ?? []), ...[...savingStatic].flatMap((paths) => [...paths])])
   // keys() lists in insertion order, so the oldest chunks come first.
   const stale = keys.filter((key) => {
     const path = new URL(key.url).pathname
@@ -82,10 +84,12 @@ async function savePage(url, response) {
 }
 
 // Saves the /_next/static files a page loads that are not saved yet. False when one failed.
-async function saveStatic(html) {
+// `keep` collects their paths, protected from pruning until the caller is done.
+async function saveStatic(html, keep) {
   // Only browsers without modules run noModule scripts (polyfills).
   const skip = new Set((html.match(/<script[^>]*\snomodule[^>]*>/gi) ?? []).flatMap((tag) => tag.match(STATIC_REF) ?? []))
   const paths = [...new Set(html.match(STATIC_REF) ?? [])].filter((path) => !skip.has(path))
+  for (const path of paths) keep.add(path)
   const cache = await caches.open(STATIC_CACHE)
   let added = false
   try {
@@ -116,13 +120,15 @@ async function saveTrip(url) {
   const tripId = TRIP_PAGE.exec(url.pathname)?.[1]
   if (!tripId || savingTrips.has(tripId) || self.navigator.connection?.saveData) return
   savingTrips.add(tripId)
+  const keep = new Set()
+  savingStatic.add(keep)
   const page = url.origin + url.pathname
   // Logout deletes the pages cache; match() never creates it again, open() would.
   const stillSaved = () => caches.match(page, { cacheName: PAGES_CACHE })
   try {
     const saved = await stillSaved()
     if (!saved) return
-    await saveStatic(await saved.text())
+    await saveStatic(await saved.text(), keep)
 
     for (const tab of TRIP_TABS) {
       const tabUrl = `${url.origin}/trips/${tripId}${tab}`
@@ -134,7 +140,7 @@ async function saveTrip(url) {
         // Sent to login: the session ended, so the other tabs would be too.
         if (response.redirected) return
         if (!isSavable(response)) continue
-        if (!(await saveStatic(await response.clone().text()))) continue
+        if (!(await saveStatic(await response.clone().text(), keep))) continue
         // shortcut: a logout between this check and put() can still leave one page; acceptable, it is ms wide.
         if (!(await stillSaved())) return
         await (await caches.open(PAGES_CACHE)).put(tabUrl, response)
@@ -147,6 +153,7 @@ async function saveTrip(url) {
     // The page itself stays saved; the next open fills in the rest.
   } finally {
     savingTrips.delete(tripId)
+    savingStatic.delete(keep)
   }
 }
 

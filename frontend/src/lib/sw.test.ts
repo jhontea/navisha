@@ -266,4 +266,17 @@ describe("sw.js: pruning static files", () => {
     expect(statics()).toContain("/_next/static/media/sticker-0.svg")
     expect(statics()).not.toContain("/_next/static/chunks/old-0.js")
   })
+
+  it("keeps a tab's new scripts while its page is not saved yet, even with a full cache", async () => {
+    const cache = await caches.open(STATIC)
+    const old = Array.from({ length: 400 }, (_, i) => `/_next/static/chunks/old-${i}.js`)
+    for (const path of old) await cache.put(path, respond("js"))
+    // Another saved trip still loads every one of them, so none can go.
+    await (await caches.open(PAGES)).put(`${ORIGIN}/trips/t0`, respond(old.map((src) => `<script src="${src}"></script>`).join("")))
+
+    await dispatch("/trips/t1", "navigate")
+
+    expect(pages()).toEqual(["/trips/t0", ...allTabs("t1")])
+    for (const tab of ["itinerary", "map", "bookings", "budget", "summary"]) expect(statics()).toContain(`/_next/static/chunks/${tab}.js`)
+  })
 })
