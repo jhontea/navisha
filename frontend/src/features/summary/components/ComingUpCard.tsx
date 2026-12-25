@@ -28,7 +28,7 @@ export function ComingUpCard({ overview, today }: { overview: TripOverviewRespon
     stays: stays.data?.items ?? [],
   })
   if (!next) return null
-  const failed = transports.isError || stays.isError
+  const failed = (transports.isError && !transports.data) || (stays.isError && !stays.data)
 
   return (
     <Card render={<section aria-labelledby="coming-up-heading" />} className="flex flex-col gap-3">

@@ -73,10 +73,11 @@ export function TransportationSection({ tripId, tripBaseCurrency, days = [], onA
         </div>
       )}
 
-      {isError && <LoadError title="Couldn’t load your transport" retrying={isFetching} onRetry={() => void refetch()} />}
+      {isError && !data && <LoadError title="Couldn’t load your transport" retrying={isFetching} onRetry={() => void refetch()} />}
 
       {/* Each card pads its own bottom (pb-3) so a leaving one shrinks to 0; -mb-3 drops the last gap. */}
-      {!isLoading && !isError && (
+      {/* Only real data: a list paused offline without data must not read as "nothing booked". */}
+      {data && (
         <div className="-mb-3">
           <AnimatePresence initial={false}>
             {items.length === 0 && (

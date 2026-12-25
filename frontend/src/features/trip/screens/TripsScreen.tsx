@@ -5,6 +5,7 @@ import { ChevronDown } from "lucide-react"
 
 import { Notice } from "@/components/Notice"
 import { Button } from "@/components/ui/button"
+import { toast } from "@/lib/toast"
 import { FeaturedTrip } from "@/features/trip/components/FeaturedTrip"
 import { OnboardingCard } from "@/features/trip/components/OnboardingCard"
 import { TripCard } from "@/features/trip/components/TripCard"
@@ -35,10 +36,12 @@ export function TripsScreen() {
 
   if (isLoading) return <TripsSkeleton />
 
-  if (isError || allTrips.length === 0) {
+  // Saved trips stay on screen when their refresh fails.
+  const failed = isError && !data
+  if (failed || allTrips.length === 0) {
     return (
       <main className="mx-auto w-full max-w-max-width px-edge pt-6">
-        {isError ? (
+        {failed ? (
           <Notice tone="error" title="Couldn't load your trips">
             Check your connection and try again.
             <Button variant="white" className="mt-3 flex" disabled={isFetching} onClick={() => void refetch()}>
@@ -70,7 +73,7 @@ export function TripsScreen() {
           ))}
         </div>
         {hasNextPage && (
-          <Button variant="white" className="mx-auto mt-6 flex" onClick={() => fetchNextPage()} disabled={isFetchingNextPage}>
+          <Button variant="white" className="mx-auto mt-6 flex" onClick={() => void fetchNextPage().then((r) => r.isFetchNextPageError && navigator.onLine && toast("Couldn't load more trips. Try again.", "error"))} disabled={isFetchingNextPage}>
             <ChevronDown aria-hidden="true" />
             {isFetchingNextPage ? "Loading…" : "Load more trips"}
           </Button>

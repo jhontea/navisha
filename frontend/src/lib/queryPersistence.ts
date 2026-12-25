@@ -5,6 +5,8 @@ import {
   type Query,
   type QueryClient,
 } from "@tanstack/react-query"
+// api.ts imports this module too; ApiError is only read at call time, so the cycle is safe.
+import { ApiError } from "@/lib/api"
 
 const DB_NAME = "navisha-query-cache"
 const STORE_NAME = "snapshots"
@@ -42,11 +44,17 @@ const PERSISTED_PREFIXES = new Set([
   "summary",
 ])
 
+/** The server says this data is gone (deleted elsewhere) or no longer yours: never keep or restore it. */
+export function isGoneError(error: unknown): boolean {
+  return error instanceof ApiError && (error.status === 404 || error.status === 403)
+}
+
 function shouldPersistQuery(query: Query) {
   const prefix = String(query.queryKey[0] ?? "")
   // One converter query per typed amount: never worth a slot next to trip data.
   if (prefix === "currency" && query.queryKey[1] === "convert") return false
-  return query.state.status === "success" && PERSISTED_PREFIXES.has(prefix)
+  // Data whose refresh failed (offline, server error) is still the last good copy.
+  return query.state.data !== undefined && !isGoneError(query.state.error) && PERSISTED_PREFIXES.has(prefix)
 }
 
 function openDatabase(): Promise<IDBDatabase | null> {
@@ -85,6 +93,15 @@ export function createBoundedState(queryClient: QueryClient, now = Date.now()): 
   const state = dehydrate(queryClient, { shouldDehydrateQuery: shouldPersistQuery })
   const candidates = state.queries
     .filter((query) => now - query.state.dataUpdatedAt <= MAX_AGE_MS)
+    // The failed refresh is not saved: the copy restores as ordinary data and refetches once stale.
+    .map((query) =>
+      query.state.status === "error"
+        ? {
+            ...query,
+            state: { ...query.state, status: "success" as const, error: null, fetchFailureCount: 0, fetchFailureReason: null },
+          }
+        : query,
+    )
     .sort((a, b) => b.state.dataUpdatedAt - a.state.dataUpdatedAt)
     .slice(0, MAX_PERSISTED_QUERIES)
 
@@ -151,7 +168,16 @@ export async function restorePersistedQueries(queryClient: QueryClient, userID: 
     void clearPersistedQueries(userID)
     return
   }
-  hydrate(queryClient, snapshot.state)
+  hydrateSnapshot(queryClient, snapshot.state)
+}
+
+/** Restores saved queries, except one the server already answered 404/403 for before the restore ran. */
+export function hydrateSnapshot(queryClient: QueryClient, state: DehydratedState): void {
+  const cache = queryClient.getQueryCache()
+  hydrate(queryClient, {
+    ...state,
+    queries: state.queries.filter((query) => !isGoneError(cache.get(query.queryHash)?.state.error)),
+  })
 }
 
 export function subscribeToQueryPersistence(queryClient: QueryClient, userID: string): () => void {

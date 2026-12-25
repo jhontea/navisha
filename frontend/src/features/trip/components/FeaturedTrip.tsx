@@ -39,6 +39,7 @@ const COLUMNS = "md:grid md:grid-cols-[minmax(0,1.27fr)_minmax(0,1fr)] md:gap-4"
  */
 export function FeaturedTrip({ trip }: { trip: Trip }) {
   const { data: overview, isError, refetch } = useTripOverview(trip.id)
+  const failed = isError && !overview
   const today = toLocalISODate(useNow())
   const days = overview?.trip.days ?? []
   const day = days.find((d) => d.date === today) ?? days[0]
@@ -47,14 +48,14 @@ export function FeaturedTrip({ trip }: { trip: Trip }) {
   return (
     <div className={COLUMNS}>
       <TripArticle trip={trip}>
-        {isError || overview ? (
+        {failed || overview ? (
           <div className="flex flex-col gap-4">
-            <p className="text-muted-foreground">{isError ? "Couldn't load the plans for this trip." : "This trip has no days yet."}</p>
+            <p className="text-muted-foreground">{failed ? "Couldn't load the plans for this trip." : "This trip has no days yet."}</p>
             <div className="flex flex-wrap gap-2 *:flex-1">
               <OpenTripButton trip={trip} variant="default">
                 Open trip
               </OpenTripButton>
-              {isError && (
+              {failed && (
                 <Button variant="soft" onClick={() => void refetch()}>
                   Try again
                 </Button>
@@ -65,7 +66,7 @@ export function FeaturedTrip({ trip }: { trip: Trip }) {
           <FeaturedSheetSkeleton />
         )}
       </TripArticle>
-      {!isError && !overview && <FeaturedSideSkeleton />}
+      {!failed && !overview && <FeaturedSideSkeleton />}
     </div>
   )
 }

@@ -125,13 +125,14 @@ export function ItineraryScreen() {
   const params = useParams<{ id: string }>()
   const id = params.id
 
-  const { data: trip, isLoading, isError, isFetching, refetch } = useTrip(id)
+  const { data: trip, isLoading, isFetching, refetch } = useTrip(id)
 
   if (isLoading) {
     return <ItinerarySkeleton />
   }
 
-  if (isError || !trip) {
+  // Saved data whose refresh failed still shows (TripShell handles 404 and the notice).
+  if (!trip) {
     return (
       <main className="mx-auto w-full max-w-max-width px-edge pt-4 md:pt-6">
         <Notice tone="error" title="Couldn't load the itinerary">
