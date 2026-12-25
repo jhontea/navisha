@@ -11,8 +11,10 @@ import type {
   CreateActivityInput,
   ReorderInput,
   TodoPayload,
+  TripActivityListResponse,
   UpdateActivityInput,
 } from "../types"
+import { replaceTripActivity } from "../lib/tripActivities"
 import type { TripOverviewResponse } from "@/features/trip/overview"
 import { flashRow } from "@/lib/rowFlash"
 import { insertAtOrderIndex, isSortedByStartTime, sortByStartTime } from "../lib/order"
@@ -114,6 +116,8 @@ export function useUpdateActivity(id: string, dayId: string, tripId: string) {
       qc.setQueryData<ActivityListResponse>(listKey(dayId), (current) =>
         current ? { items: current.items.map((item) => item.id === updated.id ? updated : item) } : current,
       )
+      // The Map is built on the trip-wide list: a placed activity gets its pin before the refetch lands.
+      qc.setQueryData<TripActivityListResponse>(["activities", "trip", tripId], (current) => replaceTripActivity(current, dayId, updated))
       // A new start time can move the row; order_index has gaps, so refetch the day.
       // Flash after that: flashRow also scrolls to the row, so it must be in its final place.
       qc.invalidateQueries({ queryKey: listKey(dayId), refetchType: "active" }).then(() => flashRow(updated.id))
