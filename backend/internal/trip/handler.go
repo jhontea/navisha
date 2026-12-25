@@ -50,6 +50,7 @@ type tripRequest struct {
 	BudgetCategories map[string]float64 `json:"budget_categories"`
 	CoverImageURL    string             `json:"cover_image_url"`
 	Notes            string             `json:"notes"`
+	ShiftPlans       bool               `json:"shift_plans"` // update only
 }
 
 func (h *Handler) Create(c echo.Context, userID string) error {
@@ -188,6 +189,7 @@ func (h *Handler) Update(c echo.Context, userID string) error {
 		BudgetCategories: req.BudgetCategories,
 		CoverImageURL:    req.CoverImageURL,
 		Notes:            req.Notes,
+		ShiftPlans:       req.ShiftPlans,
 	})
 	if err != nil {
 		return mapErr(err)

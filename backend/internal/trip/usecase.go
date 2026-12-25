@@ -73,6 +73,9 @@ type UpdateInput struct {
 	BudgetCategories map[string]float64 // nil = leave unchanged
 	CoverImageURL    string
 	Notes            string
+	// ShiftPlans moves days, bookings and unpaid expenses by the change of the
+	// start date.
+	ShiftPlans bool
 }
 
 // ExpenseRebaser reconverts a trip's expenses into a new base currency inside
@@ -303,6 +306,11 @@ func (u *Usecase) Update(ctx context.Context, userID, tripID string, in UpdateIn
 
 		if updated, err = u.repo.UpdateTx(ctx, tx, &next); err != nil {
 			return fmt.Errorf("update trip in tx: %w", err)
+		}
+		if offset := int(next.StartDate.Sub(stored.StartDate).Round(24*time.Hour) / (24 * time.Hour)); in.ShiftPlans && offset != 0 {
+			if err := u.repo.ShiftPlansTx(ctx, tx, tripID, offset, stored.StartDate, stored.EndDate); err != nil {
+				return err
+			}
 		}
 		if datesChanged {
 			if err := u.repo.ResizeDaysTx(ctx, tx, tripID, next.StartDate, next.EndDate); err != nil {

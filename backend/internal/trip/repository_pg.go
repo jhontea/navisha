@@ -383,6 +383,34 @@ func (r *postgresRepository) ResizeDaysTx(ctx context.Context, tx pgx.Tx, tripID
 	return nil
 }
 
+// ShiftPlansTx moves a trip's days, bookings and unpaid expenses by days. The
+// caller holds LockForUpdateTx. Days move in two steps because UNIQUE (trip_id,
+// date) is checked per row; bookings move by 24-hour steps so the wall-clock
+// time stays whatever the session time zone. An expense moves when it is unpaid
+// (after today) and belongs to the old dates or to a booking.
+func (r *postgresRepository) ShiftPlansTx(ctx context.Context, tx pgx.Tx, tripID string, days int, oldStart, oldEnd time.Time) error {
+	const far = 1000000 // days: past any real date, so step one never collides
+	b := &pgx.Batch{}
+	b.Queue(`UPDATE days SET date = date + $2::int WHERE trip_id = $1`, tripID, far)
+	b.Queue(`UPDATE days SET date = date + $2::int WHERE trip_id = $1`, tripID, days-far)
+	b.Queue(`UPDATE transportations
+	            SET departure_datetime = departure_datetime + interval '24 hours' * $2::int,
+	                arrival_datetime = arrival_datetime + interval '24 hours' * $2::int, updated_at = NOW()
+	          WHERE trip_id = $1`, tripID, days)
+	b.Queue(`UPDATE accommodations
+	            SET check_in = check_in + $2::int, check_out = check_out + $2::int, updated_at = NOW()
+	          WHERE trip_id = $1`, tripID, days)
+	b.Queue(`UPDATE expenses SET expense_date = expense_date + $2::int, updated_at = NOW()
+	          WHERE trip_id = $1 AND expense_date > CURRENT_DATE
+	            AND (expense_date BETWEEN $3::date AND $4::date
+	                 OR transportation_id IS NOT NULL OR accommodation_id IS NOT NULL)`,
+		tripID, days, oldStart.Format("2006-01-02"), oldEnd.Format("2006-01-02"))
+	if err := tx.SendBatch(ctx, b).Close(); err != nil {
+		return fmt.Errorf("trip.ShiftPlansTx: %w", err)
+	}
+	return nil
+}
+
 // UpdateTx updates a trip row within an existing transaction.
 // Phase 3D / Iter 8: enables atomic trip+days updates.
 func (r *postgresRepository) UpdateTx(ctx context.Context, tx pgx.Tx, t *Trip) (*Trip, error) {

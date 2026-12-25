@@ -2,6 +2,7 @@ package trip
 
 import (
 	"context"
+	"fmt"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -17,6 +18,7 @@ type mockRepo struct {
 	resizeCalls   []string
 	ops           []string // lock / update / shift / resize, in call order
 	locked        *Trip
+	shiftCalls    []string
 	resizeErr     error
 	beginTxCalls  int
 	commitCalls   int
@@ -93,11 +95,17 @@ func (m *mockRepo) InsertDays(_ context.Context, _ pgx.Tx, days []Day) error {
 	m.insertedDays = append(m.insertedDays, days...)
 	return nil
 }
+func (m *mockRepo) ShiftPlansTx(_ context.Context, _ pgx.Tx, tripID string, days int, oldStart, oldEnd time.Time) error {
+	m.ops = append(m.ops, "shift")
+	m.shiftCalls = append(m.shiftCalls, fmt.Sprintf("%s:%+d from %s..%s", tripID, days, oldStart.Format("2006-01-02"), oldEnd.Format("2006-01-02")))
+	return nil
+}
 func (m *mockRepo) ResizeDaysTx(_ context.Context, _ pgx.Tx, tripID string, start, end time.Time) error {
 	m.ops = append(m.ops, "resize")
 	m.resizeCalls = append(m.resizeCalls, tripID+":"+start.Format("2006-01-02")+".."+end.Format("2006-01-02"))
 	return m.resizeErr
 }
+
 // LockForUpdateTx returns a copy of the stored trip, or of locked when set: a
 // row another save changed after FindByID read it.
 func (m *mockRepo) LockForUpdateTx(_ context.Context, _ pgx.Tx, id string) (*Trip, error) {

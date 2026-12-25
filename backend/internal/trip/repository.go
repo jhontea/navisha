@@ -51,6 +51,9 @@ type Repository interface {
 	// (ErrDaysHaveActivities if any still holds an activity); new dates are added
 	// and every day is renumbered by date.
 	ResizeDaysTx(ctx context.Context, tx pgx.Tx, tripID string, start, end time.Time) error
+	// ShiftPlansTx moves the days, bookings and unpaid expenses by days (after
+	// LockForUpdateTx); oldStart..oldEnd are the dates before the save.
+	ShiftPlansTx(ctx context.Context, tx pgx.Tx, tripID string, days int, oldStart, oldEnd time.Time) error
 	// LockForUpdateTx locks every row a trip save may write, in the shared lock
 	// order, and returns the trip as stored (read after the locks).
 	LockForUpdateTx(ctx context.Context, tx pgx.Tx, tripID string) (*Trip, error)

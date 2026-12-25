@@ -139,6 +139,7 @@ Domains communicate via **local interfaces** (not cross-imports):
 - `expense.LinkedExpenseCreator` interface → satisfied by `*expense.Usecase` — `SyncLinkedExpenseTx` creates, updates or removes a booking's cost expense (`expenses.transportation_id` / `accommodation_id`) inside the transport/accommodation tx
 - `summary.DataProvider` / `autogen.TripCreator` interfaces → satisfied by `*integration.Adapter` — cross-domain data assembly
 - `trip.Handler.SetOnDelete(fn)` — fire-and-forget delete hook (generic, reusable)
+- Lock order for multi-statement writes: days (by id) → activities / bookings → expenses → trips row last (every child write's trigger locks it). `trip.Update` takes all of them up front in `LockForUpdateTx`; `shift_plans` moves days, bookings and unpaid expenses in that same tx
 
 ## Checks
 - `go build ./... && go vet ./... && go test ./...`

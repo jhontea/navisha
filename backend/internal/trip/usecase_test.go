@@ -707,3 +707,59 @@ func TestUsecase_Update_OmittedDatesKeepStored(t *testing.T) {
 		t.Errorf("resize calls = %v, want none", repo.resizeCalls)
 	}
 }
+
+func TestUsecase_Update_ShiftPlans(t *testing.T) {
+	setupCurrencies()
+	tests := []struct {
+		name       string
+		start, end time.Time
+		shift      bool
+		wantShift  string // empty = no shift
+		wantOps    string
+	}{
+		{"forward 31 then resize", date(2026, 8, 1), date(2026, 8, 3), true, "t1:+31 from 2026-07-01..2026-07-03", "lock,update,shift,resize"},
+		{"back one day, longer", date(2026, 6, 30), date(2026, 7, 5), true, "t1:-1 from 2026-07-01..2026-07-03", "lock,update,shift,resize"},
+		{"only the end moves", date(2026, 7, 1), date(2026, 7, 5), true, "", "lock,update,resize"},
+		{"same dates again", date(2026, 7, 1), date(2026, 7, 3), true, "", "lock,update"},
+		{"no flag", date(2026, 8, 1), date(2026, 8, 3), false, "", "lock,update,resize"},
+		{"no dates", time.Time{}, time.Time{}, true, "", "lock,update"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			repo := newMockRepo()
+			repo.trips["t1"] = &Trip{ID: "t1", UserID: "user-1", StartDate: date(2026, 7, 1), EndDate: date(2026, 7, 3), BaseCurrency: "IDR"}
+			u := NewUsecase(repo, &mockRebaser{})
+			if _, err := u.Update(context.Background(), "user-1", "t1", UpdateInput{
+				Title: "x", StartDate: tc.start, EndDate: tc.end, BaseCurrency: "IDR", ShiftPlans: tc.shift,
+			}); err != nil {
+				t.Fatalf("Update: %v", err)
+			}
+			if got := strings.Join(repo.shiftCalls, ";"); got != tc.wantShift {
+				t.Errorf("shift = %q, want %q", got, tc.wantShift)
+			}
+			if got := strings.Join(repo.ops, ","); got != tc.wantOps {
+				t.Errorf("ops = %s, want %s", got, tc.wantOps)
+			}
+		})
+	}
+}
+
+// Shorter and shifted with activities on a dropped day: the 409 rolls back the
+// shift too.
+func TestUsecase_Update_ShiftThenRejectedResizeRollsBack(t *testing.T) {
+	setupCurrencies()
+	repo := newMockRepo()
+	repo.trips["t1"] = &Trip{ID: "t1", UserID: "user-1", StartDate: date(2026, 7, 1), EndDate: date(2026, 7, 5), BaseCurrency: "IDR"}
+	repo.resizeErr = ErrDaysHaveActivities
+	u := NewUsecase(repo, &mockRebaser{})
+
+	_, err := u.Update(context.Background(), "user-1", "t1", UpdateInput{
+		Title: "x", StartDate: date(2026, 7, 2), EndDate: date(2026, 7, 4), BaseCurrency: "IDR", ShiftPlans: true,
+	})
+	if !errors.Is(err, ErrDaysHaveActivities) {
+		t.Fatalf("err = %v, want ErrDaysHaveActivities", err)
+	}
+	if repo.commitCalls != 0 || repo.rollbackCalls == 0 {
+		t.Errorf("commit/rollback = %d/%d, want 0/>0", repo.commitCalls, repo.rollbackCalls)
+	}
+}

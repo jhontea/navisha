@@ -55,8 +55,8 @@ func TestHandler_Update_Dates(t *testing.T) {
 	if err != nil || rec.calls != 1 || !rec.got.StartDate.IsZero() || !rec.got.EndDate.IsZero() {
 		t.Errorf("no dates: err %v, calls %d, input %+v; want zero dates passed on", err, rec.calls, rec.got)
 	}
-	rec, err = putTrip(t, `{"title":"x","base_currency":"IDR","start_date":"2026-07-01","end_date":"2026-07-03"}`)
-	if err != nil || !rec.got.StartDate.Equal(date(2026, 7, 1)) || !rec.got.EndDate.Equal(date(2026, 7, 3)) {
+	rec, err = putTrip(t, `{"title":"x","base_currency":"IDR","start_date":"2026-07-01","end_date":"2026-07-03","shift_plans":true}`)
+	if err != nil || !rec.got.StartDate.Equal(date(2026, 7, 1)) || !rec.got.EndDate.Equal(date(2026, 7, 3)) || !rec.got.ShiftPlans {
 		t.Errorf("both dates: err %v, input %+v", err, rec.got)
 	}
 	for _, body := range []string{
