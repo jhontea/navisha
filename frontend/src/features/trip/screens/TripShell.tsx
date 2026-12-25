@@ -1,7 +1,7 @@
 "use client"
 
 import type { ReactNode } from "react"
-import { useState, useTransition, ViewTransition } from "react"
+import { useEffect, useState, useTransition, ViewTransition } from "react"
 import { lazyPreload } from "@/lib/lazyPreload"
 import { usePrefetchOnIdle } from "@/lib/usePrefetchOnIdle"
 import { isGoneError } from "@/lib/queryPersistence"
@@ -20,7 +20,8 @@ import { Button, buttonVariants } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
 import { TripHeader } from "@/features/trip/components/TripHeader"
-import { TripTabBar } from "@/features/trip/components/TripTabBar"
+import { preloadTabParts } from "@/features/trip/components/tabParts"
+import { prefetchTripData, TripTabBar } from "@/features/trip/components/TripTabBar"
 import { TripMapSkeleton } from "@/features/map/components/TripMapSkeleton"
 import { droppedDays, formatDayNumbers } from "@/features/trip/lib/dates"
 import { buildTripIcs, icsFileName } from "@/features/trip/lib/ics"
@@ -86,9 +87,14 @@ export function TripShell({ children }: { children: ReactNode }) {
   const online = useOnline()
   // 403 too: the trip is no longer yours, and its saved copy is dropped the same way.
   const isNotFound = isGoneError(error)
-  // Every day of the trip, saved for offline and for instant day switches (useActivities). One try only.
-  usePrefetchOnIdle(() => queryClient.prefetchQuery({ ...tripActivitiesQuery(tripId), retry: false }))
+  // The data of all five tabs (every day too, for instant day switches), saved so each opens offline.
+  usePrefetchOnIdle(() => prefetchTripData(queryClient, tripId))
+  usePrefetchOnIdle(preloadTabParts)
   usePrefetchOnIdle(preloadStickers)
+  // Offline, from the service worker's cache, so the first day switch shows icons, not placeholders.
+  useEffect(() => {
+    if (!navigator.onLine) void preloadStickers().catch(() => {})
+  }, [])
 
   // During persisted-query restoration there can briefly be no data while
   // isLoading is false. Keep the skeleton until data or a real error arrives.

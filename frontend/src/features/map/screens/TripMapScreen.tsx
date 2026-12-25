@@ -1,13 +1,10 @@
 "use client"
 
-import dynamic from "next/dynamic"
 import { useParams } from "next/navigation"
 
 import { useTrip } from "@/features/trip/hooks/useTrips"
+import { TripMap } from "@/features/trip/components/tabParts"
 import { TripMapSkeleton } from "../components/TripMapSkeleton"
-
-// Map libraries are heavy; load them only on this tab.
-const TripMap = dynamic(() => import("../components/TripMap").then((m) => m.TripMap), { ssr: false, loading: TripMapSkeleton })
 
 export function TripMapScreen() {
   const { id } = useParams<{ id: string }>()

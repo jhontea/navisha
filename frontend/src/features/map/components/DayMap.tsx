@@ -4,9 +4,10 @@ import { MapPin } from "lucide-react"
 
 import type { Day } from "@/features/trip/types"
 import { useOnceTrue } from "@/lib/useMediaQuery"
+import { useOnline } from "@/lib/useOnline"
 import { cn } from "@/lib/utils"
 import { useTripLocations } from "../hooks/useTripLocations"
-import { MAP_ENABLED, MapCanvas } from "./MapCanvas"
+import { MAP_ENABLED, MapCanvas, MapMessage } from "./MapCanvas"
 
 /**
  * Map of a single day's places, used beside the itinerary on desktop.
@@ -35,6 +36,7 @@ export function DayMap({
   // Once a map is up, keep it mounted when the day has nothing to show:
   // unmounting and coming back would load (and bill) a new map.
   const mapMounted = useOnceTrue(!isEmpty)
+  const online = useOnline()
 
   if (!MAP_ENABLED) return null
 
@@ -43,7 +45,11 @@ export function DayMap({
       {isLoading ? (
         <div className="h-full animate-pulse bg-skeleton" aria-hidden="true" />
       ) : isError ? (
-        <p className="p-pad text-sm text-destructive">Couldn’t load the places for this map. Reload the page to try again.</p>
+        online ? (
+          <p className="p-pad text-sm text-destructive">Couldn’t load the places for this map. Reload the page to try again.</p>
+        ) : (
+          <MapMessage>Map needs a connection</MapMessage>
+        )
       ) : (
         <>
           {mapMounted && (
