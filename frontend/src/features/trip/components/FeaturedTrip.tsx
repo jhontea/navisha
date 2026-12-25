@@ -13,6 +13,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { useAccommodations } from "@/features/accommodation/hooks/useAccommodations"
 import { DirectionsButton, PlanRow } from "@/features/activity/components/PlanRow"
 import { useDayTimeline } from "@/features/activity/hooks/useDayTimeline"
+import { DayLoadNotice } from "@/features/activity/components/DayLoadNotice"
 import { dayProgress, dayRow } from "@/features/activity/lib/dayRow"
 import { interleaveTimeline } from "@/features/activity/lib/timeline"
 import { UnplannedBudget } from "@/features/expense/components/UnplannedBudget"
@@ -117,9 +118,15 @@ function TripDay({ trip, overview, day }: { trip: Trip; overview: TripOverviewRe
 
   const isToday = day.date === toLocalISODate(now)
   const items = interleaveTimeline(timeline.activities, timeline.staticItems).map((entry) => ({ entry, row: dayRow(entry) }))
-  const { done, current } = dayProgress(items.map((i) => i.row), isToday ? now.toTimeString().slice(0, 5) : null)
+  // A part that did not load could be the plan going on now or the first one: no main plan then.
+  const { failure } = timeline
+  const { done, current } = dayProgress(items.map((i) => i.row), isToday && !failure ? now.toTimeString().slice(0, 5) : null)
   // Before the trip starts, its first timed plan takes the place of the next one.
-  const main = isToday ? items.find((i) => i.row.key === current?.key) : (items.find((i) => i.row.start) ?? items[0])
+  const main = failure
+    ? undefined
+    : isToday
+      ? items.find((i) => i.row.key === current?.key)
+      : (items.find((i) => i.row.start) ?? items[0])
   const rest = items.filter((i) => i !== main && !done.has(i.row.key))
   const earlier = items.filter((i) => done.has(i.row.key)).at(-1)
   const stay = featuredStay(stays?.items ?? [], day.date)
@@ -147,7 +154,7 @@ function TripDay({ trip, overview, day }: { trip: Trip; overview: TripOverviewRe
               </p>
               <h2 className="line-clamp-3 font-display text-2xl font-extrabold text-foreground">
                 {main?.row.start && <span className="text-primary tabular-nums">{main.row.start} </span>}
-                {main?.row.title ?? (items.length === 0 ? "No plans yet" : "Nothing more at a set time")}
+                {main?.row.title ?? (failure ? "Your plans" : items.length === 0 ? "No plans yet" : "Nothing more at a set time")}
               </h2>
               {main?.row.meta && (
                 <p className="flex items-start gap-1 text-xs text-muted-foreground md:text-sm">
@@ -186,10 +193,15 @@ function TripDay({ trip, overview, day }: { trip: Trip; overview: TripOverviewRe
               </h2>
               <span className="shrink-0 text-xs text-muted-foreground md:text-sm">{shortDate}</span>
             </div>
+            {failure && (
+              <div className="py-2">
+                <DayLoadNotice failure={failure} partial={items.length > 0} onRetry={timeline.retry} />
+              </div>
+            )}
             {rest.slice(0, MAX_ROWS).map((item) => (
               <PlanRow key={item.row.key} {...item} />
             ))}
-            {rest.length === 0 && (
+            {rest.length === 0 && !failure && (
               <p className="py-2 text-sm text-muted-foreground">{items.length === 0 ? "Nothing planned for this day." : "Nothing else planned."}</p>
             )}
             <div className="mt-3 flex items-center justify-between gap-3 border-t pt-3">

@@ -73,7 +73,7 @@ export function DayPanel({
   const pendingDeletes = usePendingDeletes()
   const timeline = useDayTimeline(tripId, dayId, date)
   const isEmpty =
-    !timeline.isLoading && timeline.staticItems.length === 0 && timeline.activities.every((a) => pendingDeletes.has(a.id))
+    !timeline.isLoading && !timeline.failure && timeline.staticItems.length === 0 && timeline.activities.every((a) => pendingDeletes.has(a.id))
   const hasActivities = timeline.activities.some((a) => !pendingDeletes.has(a.id))
   // Select mode without activities has no toolbar to leave it and hides Add, so it ends with the last one.
   if (selectMode && !timeline.isLoading && !hasActivities) setSelectMode(false)

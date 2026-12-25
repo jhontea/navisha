@@ -13,6 +13,7 @@ import type {
 } from "../types"
 import type { TripOverviewResponse } from "@/features/trip/overview"
 import { flashRow } from "@/lib/rowFlash"
+import { addToLoadedList } from "@/lib/listCache"
 
 const listKey = (tripId: string) =>
   ["transportations", "list", tripId] as const
@@ -40,9 +41,7 @@ export function useCreateTransportation(tripId: string) {
       transportationApi.create(tripId, input),
     onSuccess: (created) => {
       flashRow(created.id)
-      qc.setQueryData<TransportationListResponse>(listKey(tripId), (current) => ({
-        items: current ? [...current.items, created] : [created],
-      }))
+      qc.setQueryData<TransportationListResponse>(listKey(tripId), (current) => addToLoadedList(current, (items) => [...items, created]))
       updateOverviewCount(qc, tripId, 1)
       qc.invalidateQueries({ queryKey: listKey(tripId), refetchType: 'active' })
       // Backend creates a linked expense when cost is provided — keep budget in sync
