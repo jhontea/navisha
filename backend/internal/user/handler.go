@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/base64"
 	"errors"
+	"log/slog"
 	"net/http"
 	"strings"
 	"time"
@@ -69,6 +70,10 @@ func (h *Handler) RegisterTestLogin(g *echo.Group, uc TestLoginer) {
 // and the callback.
 const oauthVerifierCookie = "oauth_verifier"
 
+// oauthCookieMaxAge is how long, in seconds, the user may spend on Google's
+// pages (a verification code can take a while) before the sign-in expires.
+const oauthCookieMaxAge = 600
+
 // GoogleRedirect generates a random CSRF state and a PKCE verifier, stores both
 // in short-lived cookies, and redirects the user to Google's consent screen.
 func (h *Handler) GoogleRedirect(c echo.Context) error {
@@ -76,8 +81,8 @@ func (h *Handler) GoogleRedirect(c echo.Context) error {
 	// PKCE: Google only sees the S256 challenge, so an intercepted code cannot
 	// be exchanged without this verifier.
 	verifier := gooauth2.GenerateVerifier()
-	setOAuthCookie(c, "oauth_state", state, 300)
-	setOAuthCookie(c, oauthVerifierCookie, verifier, 300)
+	setOAuthCookie(c, "oauth_state", state, oauthCookieMaxAge)
+	setOAuthCookie(c, oauthVerifierCookie, verifier, oauthCookieMaxAge)
 	return c.Redirect(http.StatusTemporaryRedirect, h.usecase.GoogleAuthURL(state, verifier))
 }
 
@@ -98,36 +103,96 @@ func setOAuthCookie(c echo.Context, name, value string, maxAge int) {
 
 // GoogleCallback validates the OAuth state, exchanges the code for user info,
 // upserts the user, issues JWT cookies, then redirects back to the frontend.
+// Every expected failure sends the user to /login?error=<reason>: a missing or
+// mismatched state, or no code, is "expired"; Cancel on Google is "cancelled";
+// any other Google error is "failed". A server failure is returned as a 500 with
+// its cause attached, and LoginErrorHandler turns it into "failed" after Sentry
+// has seen it. The state is checked first, so a bad state never reaches
+// GoogleLogin, and the oauth cookies are kept then (another tab may be signing
+// in); once the state matches they are cleared on every outcome.
 func (h *Handler) GoogleCallback(c echo.Context) error {
 	stateCookie, err := c.Cookie("oauth_state")
-	if err != nil || stateCookie.Value != c.QueryParam("state") {
-		return echo.NewHTTPError(http.StatusBadRequest, "invalid oauth state")
+	if err != nil || stateCookie.Value == "" || stateCookie.Value != c.QueryParam("state") {
+		return h.loginError(c, "expired")
 	}
 	verifierCookie, err := c.Cookie(oauthVerifierCookie)
 	if err != nil || verifierCookie.Value == "" {
-		return echo.NewHTTPError(http.StatusBadRequest, "invalid oauth state")
+		return h.loginError(c, "expired")
 	}
 	setOAuthCookie(c, "oauth_state", "", -1)
 	setOAuthCookie(c, oauthVerifierCookie, "", -1)
 
+	if googleErr := c.QueryParam("error"); googleErr != "" {
+		if googleErr == "access_denied" {
+			return h.loginError(c, "cancelled")
+		}
+		slog.Warn("google sign-in returned an error", "google_error", truncate(googleErr, 64))
+		return h.loginError(c, "failed")
+	}
 	code := c.QueryParam("code")
 	if code == "" {
-		return echo.NewHTTPError(http.StatusBadRequest, "missing code")
+		return h.loginError(c, "expired")
 	}
 
 	_, tokens, err := h.usecase.GoogleLogin(c.Request().Context(), code, verifierCookie.Value)
 	if err != nil {
 		if errors.Is(err, ErrNotAllowed) {
-			return c.Redirect(http.StatusTemporaryRedirect, h.frontendURL+"/login?error=not_allowed")
+			return h.loginError(c, "not_allowed")
 		}
 		if errors.Is(err, ErrEmailUnverified) {
-			return c.Redirect(http.StatusTemporaryRedirect, h.frontendURL+"/login?error=email_unverified")
+			return h.loginError(c, "email_unverified")
 		}
-		return echo.NewHTTPError(http.StatusInternalServerError, "login failed")
+		return echo.NewHTTPError(http.StatusInternalServerError, "login failed").SetInternal(err)
 	}
 
 	h.setTokenCookies(c, tokens.AccessToken, tokens.RefreshToken)
 	return c.Redirect(http.StatusTemporaryRedirect, h.frontendURL+"/auth/callback")
+}
+
+// loginError sends the browser back to the Sign in page with a fixed reason
+// code; nothing from the request is copied into the address.
+func (h *Handler) loginError(c echo.Context, reason string) error {
+	return c.Redirect(http.StatusTemporaryRedirect, h.frontendURL+"/login?error="+reason)
+}
+
+// LoginErrorHandler wraps the Echo error handler so any error left on the two
+// Google sign-in routes (rate limit, timeout, panic, failed login) redirects
+// to /login?error=failed instead of answering JSON to a browser navigation.
+// Install it before Sentry's handler so Sentry, the outer layer, still sees
+// the 5xx and its cause first. Every other route keeps the JSON answer.
+func LoginErrorHandler(next echo.HTTPErrorHandler, frontendURL string) echo.HTTPErrorHandler {
+	return func(err error, c echo.Context) {
+		path := c.Path()
+		isLogin := strings.HasSuffix(path, "/auth/google") || strings.HasSuffix(path, "/auth/google/callback")
+		// Only a browser navigation (GET) is redirected; a 405 on POST stays as it is.
+		if !isLogin || c.Request().Method != http.MethodGet || c.Response().Committed {
+			next(err, c)
+			return
+		}
+		code, cause := http.StatusInternalServerError, err
+		var he *echo.HTTPError
+		if errors.As(err, &he) {
+			code = he.Code
+			if he.Internal != nil {
+				cause = he.Internal
+			}
+		}
+		level := slog.LevelWarn
+		if code >= http.StatusInternalServerError {
+			level = slog.LevelError
+		}
+		slog.Log(c.Request().Context(), level, "google sign-in failed", "route", path, "status", code, "error", cause)
+		if rerr := c.Redirect(http.StatusTemporaryRedirect, frontendURL+"/login?error=failed"); rerr != nil {
+			next(err, c)
+		}
+	}
+}
+
+func truncate(s string, n int) string {
+	if r := []rune(s); len(r) > n {
+		return string(r[:n])
+	}
+	return s
 }
 
 // Logout clears auth cookies.
