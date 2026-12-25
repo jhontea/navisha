@@ -1,9 +1,11 @@
 "use client"
 
 import {
+  queryOptions,
   useMutation,
   useQuery,
   useQueryClient,
+  type QueryClient,
 } from "@tanstack/react-query"
 import { activityApi } from "../api"
 import type {
@@ -14,30 +16,88 @@ import type {
   TripActivityListResponse,
   UpdateActivityInput,
 } from "../types"
-import { replaceTripActivity } from "../lib/tripActivities"
+import { removeTripActivities, replaceTripActivity } from "../lib/tripActivities"
 import type { TripOverviewResponse } from "@/features/trip/overview"
+import type { TripDetail } from "@/features/trip/types"
 import { flashRow } from "@/lib/rowFlash"
 import { insertAtOrderIndex, isSortedByStartTime, sortByStartTime } from "../lib/order"
 import { addToLoadedList } from "@/lib/listCache"
+import { isGoneError } from "@/lib/queryPersistence"
 
 const listKey = (dayId: string) => ["activities", "list", dayId] as const
+const tripKey = (tripId: string) => ["activities", "trip", tripId] as const
 
-export function useActivities(dayId: string, enabled = true) {
+/**
+ * A day starts from the trip-wide list when it has none of its own, so it shows at once and offline.
+ * Days without activities are absent from items_by_day: there the day is empty, not missing.
+ */
+export function useActivities(dayId: string, tripId: string) {
+  const qc = useQueryClient()
   return useQuery({
     queryKey: listKey(dayId),
     queryFn: ({ signal }) => activityApi.list(dayId, signal),
-    enabled: enabled && !!dayId,
+    enabled: !!dayId,
+    initialData: () => {
+      // The day was deleted elsewhere: the trip-wide copy would bring it back.
+      if (isGoneError(qc.getQueryState(listKey(dayId))?.error)) return undefined
+      const trip = qc.getQueryData<TripActivityListResponse>(tripKey(tripId))
+      return trip && { items: trip.items_by_day?.[dayId] ?? [] }
+    },
+    initialDataUpdatedAt: () => qc.getQueryState(tripKey(tripId))?.dataUpdatedAt,
     staleTime: 0, // always refetch — activities mutate frequently (reorder, add, delete)
     structuralSharing: false, // reorder changes item order; structuralSharing may suppress re-render
   })
 }
 
-export function useTripActivities(tripId: string) {
-  return useQuery({
-    queryKey: ["activities", "trip", tripId],
-    queryFn: ({ signal }) => activityApi.listByTrip(tripId, signal),
+export function tripActivitiesQuery(tripId: string) {
+  return queryOptions({
+    queryKey: tripKey(tripId),
+    queryFn: async ({ signal, client }) => {
+      const startedAt = Date.now()
+      const data = await activityApi.listByTrip(tripId, signal)
+      dropOlderDayLists(client, tripId, data, startedAt)
+      return data
+    },
     enabled: !!tripId,
   })
+}
+
+/**
+ * Day lists saved before this trip-wide list was asked for are older than it: drop the unused ones,
+ * so a day changed on another device reads the new version (initialData above), also offline.
+ */
+export function dropOlderDayLists(qc: QueryClient, tripId: string, data: TripActivityListResponse, startedAt: number) {
+  const days = new Set([
+    ...Object.keys(data.items_by_day ?? {}),
+    // Empty days are only in the trip's day list.
+    ...(qc.getQueryData<TripDetail>(["trips", "detail", tripId])?.days ?? []).map((day) => day.id),
+  ])
+  const cache = qc.getQueryCache()
+  for (const query of cache.findAll({ queryKey: ["activities", "list"] })) {
+    if (
+      days.has(String(query.queryKey[2])) &&
+      query.getObserversCount() === 0 &&
+      query.state.fetchStatus === "idle" &&
+      query.state.dataUpdatedAt < startedAt
+    ) cache.remove(query)
+  }
+}
+
+/**
+ * Asks for the trip-wide list again after a change its response did not return, even with nothing on
+ * screen: days start from it (useActivities), offline too. A GET already running has the list from
+ * before the change, so wait for it rather than cancel it (others may await it).
+ */
+export function refreshTripActivities(qc: QueryClient, tripId: string) {
+  const options = tripActivitiesQuery(tripId)
+  const state = qc.getQueryState(options.queryKey)
+  if (!state) return
+  const running = state.fetchStatus === "fetching" ? qc.fetchQuery(options).catch(() => {}) : Promise.resolve()
+  void running.then(() => qc.fetchQuery({ ...options, staleTime: 0 })).catch(() => {})
+}
+
+export function useTripActivities(tripId: string) {
+  return useQuery(tripActivitiesQuery(tripId))
 }
 
 function invalidateActivityViews(
@@ -45,7 +105,7 @@ function invalidateActivityViews(
   dayId: string,
   tripId: string,
 ) {
-  qc.invalidateQueries({ queryKey: ["activities", "trip", tripId], refetchType: "active" })
+  qc.invalidateQueries({ queryKey: tripKey(tripId), refetchType: "active" })
   qc.invalidateQueries({ queryKey: ["trips", "overview", tripId], refetchType: "none" })
   // The first pinned activity of a day can set its forecast location.
   qc.invalidateQueries({ queryKey: ["trips", "weather", tripId] })
@@ -117,7 +177,7 @@ export function useUpdateActivity(id: string, dayId: string, tripId: string) {
         current ? { items: current.items.map((item) => item.id === updated.id ? updated : item) } : current,
       )
       // The Map is built on the trip-wide list: a placed activity gets its pin before the refetch lands.
-      qc.setQueryData<TripActivityListResponse>(["activities", "trip", tripId], (current) => replaceTripActivity(current, dayId, updated))
+      qc.setQueryData<TripActivityListResponse>(tripKey(tripId), (current) => replaceTripActivity(current, dayId, updated))
       // A new start time can move the row; order_index has gaps, so refetch the day.
       // Flash after that: flashRow also scrolls to the row, so it must be in its final place.
       qc.invalidateQueries({ queryKey: listKey(dayId), refetchType: "active" }).then(() => flashRow(updated.id))
@@ -185,6 +245,9 @@ export function useDeleteActivity(dayId: string, tripId: string) {
       qc.setQueryData<ActivityListResponse>(listKey(dayId), (current) =>
         current ? { items: current.items.filter((item) => item.id !== deletedId) } : current,
       )
+      // The day list may be gone (dropped while waiting on Undo); its next start must not bring the row back.
+      qc.setQueryData<TripActivityListResponse>(tripKey(tripId), (current) => removeTripActivities(current, dayId, [deletedId]))
+      if (qc.getQueryState(tripKey(tripId))?.fetchStatus === "fetching") refreshTripActivities(qc, tripId)
       updateOverviewActivityCount(qc, tripId, dayId, -1)
       invalidateActivityViews(qc, dayId, tripId)
     },
@@ -207,7 +270,7 @@ export function useReorderActivities(dayId: string, tripId: string) {
 /** "Sort by time" for a day: reorders its activities by start time. */
 export function useSortDayByTime(dayId: string, tripId: string) {
   const qc = useQueryClient()
-  const { data } = useActivities(dayId)
+  const { data } = useActivities(dayId, tripId)
   const reorder = useReorderActivities(dayId, tripId)
   const items = data?.items ?? []
   return {

@@ -4,6 +4,7 @@ import { useQueryClient } from "@tanstack/react-query"
 import { toast } from "@/lib/toast"
 import type { Day } from "@/features/trip/types"
 import { activityApi } from "../api"
+import { refreshTripActivities } from "./useActivities"
 import type { Activity } from "../types"
 
 /**
@@ -67,7 +68,7 @@ export function useActivitySelection(
 
     // Refresh the target day, the map pins and the "has plans" dots on the day circles.
     qc.invalidateQueries({ queryKey: ["activities", "list", target.id], refetchType: "active" })
-    qc.invalidateQueries({ queryKey: ["activities", "trip", target.trip_id], refetchType: "active" })
+    refreshTripActivities(qc, target.trip_id)
     qc.invalidateQueries({ queryKey: ["trips", "overview", target.trip_id], refetchType: "active" })
     qc.invalidateQueries({ queryKey: ["trips", "weather", target.trip_id] })
     qc.invalidateQueries({ queryKey: ["trips", "travel", target.trip_id] })

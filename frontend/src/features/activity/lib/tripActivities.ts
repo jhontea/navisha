@@ -10,3 +10,14 @@ export function replaceTripActivity(
   if (!current || !day) return current
   return { items_by_day: { ...current.items_by_day, [dayId]: day.map((a) => (a.id === updated.id ? updated : a)) } }
 }
+
+/** The trip-wide list without the given activities of one day. */
+export function removeTripActivities(
+  current: TripActivityListResponse | undefined,
+  dayId: string,
+  ids: string[],
+): TripActivityListResponse | undefined {
+  const day = current?.items_by_day[dayId]
+  if (!current || !day) return current
+  return { items_by_day: { ...current.items_by_day, [dayId]: day.filter((a) => !ids.includes(a.id)) } }
+}

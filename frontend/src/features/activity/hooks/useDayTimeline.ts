@@ -13,7 +13,7 @@ import { findActivityOverlaps } from "../lib/time"
  * list is not read as an empty day; `retry` fetches only the missing parts.
  */
 export function useDayTimeline(tripId: string, dayId: string, date: string) {
-  const activitiesQuery = useActivities(dayId)
+  const activitiesQuery = useActivities(dayId, tripId)
   const transQuery = useTransportations(tripId)
   const accomQuery = useAccommodations(tripId)
   const queries = [activitiesQuery, transQuery, accomQuery]
