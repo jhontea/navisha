@@ -276,7 +276,7 @@ export function DayActivities({
           selectActivity(null)
           setActiveDayId(target.id)
           // flashRow also scrolls and the last call wins, so end on the topmost row.
-          ;[...ids].sort((a, b) => (order.get(b) ?? 0) - (order.get(a) ?? 0)).forEach(flashRow)
+          ;[...ids].sort((a, b) => (order.get(b) ?? 0) - (order.get(a) ?? 0)).forEach((id) => flashRow(id))
         },
       },
     ).dismiss

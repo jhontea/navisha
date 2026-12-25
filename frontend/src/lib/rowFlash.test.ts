@@ -2,9 +2,19 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { FLASH_FADE_MS, FLASH_ON_MS, flashRow } from "./rowFlash"
 
-function fakeRow(exiting = false) {
+function fakeRow(exiting = false, tagName = "ARTICLE") {
   const attrs = new Map<string, string>()
+  const summary = { focus: vi.fn() }
+  let blur: (() => void) | undefined
   return {
+    tagName,
+    open: false,
+    summary,
+    querySelector: (sel: string) => (sel === "summary" ? summary : null),
+    focus: vi.fn(),
+    addEventListener: (type: string, fn: () => void) => type === "blur" && (blur = fn),
+    blur: () => blur?.(),
+    attr: (k: string) => attrs.get(k),
     closest: (sel: string) => (exiting && sel === "[data-exiting]" ? {} : null),
     setAttribute: (k: string, v: string) => attrs.set(k, v),
     removeAttribute: (k: string) => attrs.delete(k),
@@ -18,6 +28,8 @@ describe("flashRow", () => {
   // Copies earlier in the DOM than rows[id], e.g. one animating out.
   let before: Record<string, ReturnType<typeof fakeRow>[]>
 
+  const body = {}
+
   beforeEach(() => {
     vi.useFakeTimers()
     rows = {}
@@ -25,6 +37,8 @@ describe("flashRow", () => {
     vi.stubGlobal("requestAnimationFrame", (cb: () => void) => setTimeout(cb, 16))
     vi.stubGlobal("window", { matchMedia: () => ({ matches: false }) })
     vi.stubGlobal("document", {
+      body,
+      activeElement: body as unknown,
       querySelectorAll: (sel: string) => {
         const id = /data-row-id="(.+)"/.exec(sel)![1]
         return [...(before[id] ?? []), ...(rows[id] ? [rows[id]] : [])]
@@ -95,5 +109,42 @@ describe("flashRow", () => {
     flashRow("a")
     vi.advanceTimersByTime(16)
     expect(row.scrollIntoView).toHaveBeenCalledWith({ block: "nearest", behavior: "auto" })
+  })
+
+  it("reveal opens a folded card and focuses its summary", () => {
+    const row = (rows.a = fakeRow(false, "DETAILS"))
+    flashRow("a", { reveal: true })
+    vi.advanceTimersByTime(16)
+    expect(row.open).toBe(true)
+    expect(row.summary.focus).toHaveBeenCalledWith({ preventScroll: true })
+    expect(row.flash()).toBe("on")
+  })
+
+  it("reveal focuses a full card through tabindex -1", () => {
+    const row = (rows.a = fakeRow())
+    flashRow("a", { reveal: true })
+    vi.advanceTimersByTime(16)
+    expect(row.attr("tabindex")).toBe("-1")
+    expect(row.focus).toHaveBeenCalledWith({ preventScroll: true })
+    row.blur()
+    expect(row.attr("tabindex")).toBeUndefined()
+  })
+
+  it("reveal opens but leaves focus alone when the user already moved it", () => {
+    ;(document as unknown as { activeElement: unknown }).activeElement = { button: true }
+    const row = (rows.a = fakeRow(false, "DETAILS"))
+    flashRow("a", { reveal: true })
+    vi.advanceTimersByTime(16)
+    expect(row.open).toBe(true)
+    expect(row.summary.focus).not.toHaveBeenCalled()
+  })
+
+  it("a save or Undo flash neither opens nor focuses", () => {
+    const row = (rows.a = fakeRow(false, "DETAILS"))
+    flashRow("a")
+    vi.advanceTimersByTime(16)
+    expect(row.open).toBe(false)
+    expect(row.summary.focus).not.toHaveBeenCalled()
+    expect(row.flash()).toBe("on")
   })
 })

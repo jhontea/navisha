@@ -28,7 +28,7 @@ export function BookingRow({
       art={<EntryArt entry={entry} row={row} className={nowLabel && "size-12 md:size-12"} />}
       action={
         <Link
-          href={`/trips/${tripId}/bookings`}
+          href={`/trips/${tripId}/bookings#booking-${entry.data.id}`}
           aria-label={`Open ${row.title} in Bookings`}
           title="Open in Bookings"
           className={buttonVariants({ variant: "ghost", size: "icon" })}

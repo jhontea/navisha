@@ -268,12 +268,14 @@ function PlaceRow({
 
 /** Flights and other transport are the lines between places, so they only get a pointer. */
 function TransportNote({ tripId, date }: { tripId: string; date: string }) {
-  const rows = buildStaticItems(useTransportations(tripId).data?.items ?? [], [], date).map((entry) => dayRow(entry))
-  if (rows.length === 0) return null
+  const entries = buildStaticItems(useTransportations(tripId).data?.items ?? [], [], date)
+  if (entries.length === 0) return null
+  const rows = entries.map((entry) => dayRow(entry))
   const [{ title, start }] = rows
   return (
     <Link
-      href={`/trips/${tripId}/bookings`}
+      // One ticket that day: straight to it; more: the Bookings page.
+      href={`/trips/${tripId}/bookings${entries.length === 1 ? `#booking-${entries[0].data.id}` : ""}`}
       className="flex min-h-11 items-center gap-3 rounded-xl bg-primary-soft px-4 py-3 text-sm text-primary-soft-foreground transition-colors hover:bg-primary-soft-hover"
     >
       <Ticket className="size-5 shrink-0 text-primary" aria-hidden="true" />

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { bookingCounts, nightRuns, nightsHeading, splitTransport, stayHeading } from "./bookings"
+import { bookingCounts, linkedBooking, nightRuns, nightsHeading, splitTransport, stayHeading } from "./bookings"
 
 const days = ["21", "22", "23", "24", "25"].map((d) => ({ date: `2026-12-${d}` }))
 const stay = (id: string, from: string, to: string) => ({ id, name: id, check_in: `2026-12-${from}`, check_out: `2026-12-${to}` })
@@ -64,5 +64,17 @@ describe("stayHeading", () => {
     expect(stayHeading(s, "2026-12-20")).toBe("Next stay")
     expect(stayHeading(s, "2026-12-21")).toBe("Tonight")
     expect(stayHeading(s, "2026-12-25")).toBe("Checking out today")
+  })
+})
+
+describe("linkedBooking", () => {
+  it("returns the id a #booking- link points at, when that booking is listed", () => {
+    expect(linkedBooking("#booking-a", ["a", "b"])).toBe("a")
+  })
+  it("ignores a missing, deleted or foreign hash", () => {
+    expect(linkedBooking("", ["a"])).toBeNull()
+    expect(linkedBooking("#booking-", ["a"])).toBeNull()
+    expect(linkedBooking("#booking-gone", ["a"])).toBeNull()
+    expect(linkedBooking("#day-a", ["a"])).toBeNull()
   })
 })
