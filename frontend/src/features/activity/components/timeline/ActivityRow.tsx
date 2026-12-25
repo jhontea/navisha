@@ -236,10 +236,12 @@ function activityLinks(p: LocationPayload | null): { mapsUrl: string | null; lin
   }
 }
 
-function hasBody(activity: Activity): boolean {
+/** False when there is nothing to show under the title; payloads saved through the API can be `{}`. */
+export function hasBody(activity: Pick<Activity, "type" | "payload">): boolean {
   if (!activity.payload) return false
   if (activity.type === "location") return Boolean((activity.payload as LocationPayload).notes)
-  return true
+  if (activity.type === "note") return Boolean((activity.payload as NotePayload).content)
+  return Boolean((activity.payload as Partial<TodoPayload>).items?.length)
 }
 
 function ActivityBody({ activity, onToggleTodo }: { activity: Activity; onToggleTodo?: (itemId: string) => void }) {
