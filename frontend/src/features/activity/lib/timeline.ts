@@ -207,6 +207,8 @@ export function dayLoadFailure(
   queries: { data: unknown; isError: boolean; fetchStatus: string }[],
   online: boolean,
 ): DayLoadFailure {
-  const missing = queries.some((q) => q.data === undefined && (q.isError || q.fetchStatus === "paused"))
-  return missing ? (online ? "error" : "offline") : null
+  const missing = queries.filter((q) => q.data === undefined)
+  // Paused means waiting for a connection, even if navigator.onLine is already back (no red flash).
+  if (missing.some((q) => q.fetchStatus === "paused")) return "offline"
+  return missing.some((q) => q.isError) ? (online ? "error" : "offline") : null
 }

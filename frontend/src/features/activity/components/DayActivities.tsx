@@ -330,7 +330,7 @@ export function DayActivities({
       )}
 
       {/* One wrapper, so the gap is not added to a leaving copy (it would jump at unmount). */}
-      <div>
+      <div className="empty:hidden">
         <AnimatePresence initial={false}>
           {failure && entries.length === 0 ? null : entries.length === 0 ? (
             <Collapse key="empty">

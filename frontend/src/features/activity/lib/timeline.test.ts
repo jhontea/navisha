@@ -208,6 +208,8 @@ describe("dayLoadFailure", () => {
     expect(dayLoadFailure([failed, loaded, loaded], true)).toBe("error")
     expect(dayLoadFailure([failed, loaded, loaded], false)).toBe("offline")
     expect(dayLoadFailure([paused, loaded, loaded], false)).toBe("offline")
+    expect(dayLoadFailure([paused, loaded, loaded], true)).toBe("offline")
+    expect(dayLoadFailure([failed, paused, loaded], true)).toBe("offline")
     expect(dayLoadFailure([loaded, failed, loaded], true)).toBe("error")
   })
 })
