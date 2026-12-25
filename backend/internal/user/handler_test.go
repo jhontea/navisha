@@ -48,8 +48,8 @@ func TestGoogleRedirect_SetsStateCookieAndRedirects(t *testing.T) {
 	if !cookie.HttpOnly {
 		t.Error("oauth_state cookie should be HttpOnly")
 	}
-	if cookie.MaxAge != 300 {
-		t.Errorf("oauth_state MaxAge = %d, want 300", cookie.MaxAge)
+	if cookie.MaxAge != 600 {
+		t.Errorf("oauth_state MaxAge = %d, want 600", cookie.MaxAge)
 	}
 	// State value should also appear in redirect URL.
 	if !strings.Contains(loc, cookie.Value) {
@@ -128,84 +128,251 @@ func TestGoogleCallback_AuthCookiesUseConfiguredDomain(t *testing.T) {
 	}
 }
 
+// callback runs GoogleCallback with the given query and oauth cookies
+// (empty values are left out).
+func callback(t *testing.T, mu *mockUsecase, query, state, verifier string) (*httptest.ResponseRecorder, error) {
+	t.Helper()
+	req := httptest.NewRequest(http.MethodGet, "/auth/google/callback?"+query, nil)
+	if state != "" {
+		req.AddCookie(&http.Cookie{Name: "oauth_state", Value: state})
+	}
+	if verifier != "" {
+		req.AddCookie(&http.Cookie{Name: "oauth_verifier", Value: verifier})
+	}
+	rec := httptest.NewRecorder()
+	return rec, newHandler(mu).GoogleCallback(echo.New().NewContext(req, rec))
+}
+
+func assertLoginRedirect(t *testing.T, rec *httptest.ResponseRecorder, err error, reason string) {
+	t.Helper()
+	if err != nil {
+		t.Fatalf("err = %v, want redirect", err)
+	}
+	want := testFrontendURL + "/login?error=" + reason
+	if rec.Code != http.StatusTemporaryRedirect || rec.Header().Get("Location") != want {
+		t.Fatalf("got %d %q, want 307 %q", rec.Code, rec.Header().Get("Location"), want)
+	}
+}
+
 func TestGoogleCallback_InvalidState(t *testing.T) {
 	tests := []struct {
-		name        string
-		cookieValue string
-		queryState  string
+		name, query, state, verifier string
 	}{
-		{"missing cookie", "", "xyz"},
-		{"mismatch", "abc", "xyz"},
+		{"missing cookie", "state=xyz&code=c", "", "v"},
+		{"mismatch", "state=xyz&code=c", "abc", "v"},
+		{"missing verifier", "state=xyz&code=c", "xyz", ""},
+		{"bad state wins over cancel", "state=xyz&error=access_denied", "abc", "v"},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			mu := &mockUsecase{}
-			h := newHandler(mu)
-
-			req := httptest.NewRequest(
-				http.MethodGet,
-				"/auth/google/callback?state="+tc.queryState+"&code=c",
-				nil,
-			)
-			if tc.cookieValue != "" {
-				req.AddCookie(&http.Cookie{Name: "oauth_state", Value: tc.cookieValue})
-			}
-			rec := httptest.NewRecorder()
-			c := echo.New().NewContext(req, rec)
-
-			err := h.GoogleCallback(c)
-			httpErr, ok := err.(*echo.HTTPError)
-			if !ok {
-				t.Fatalf("err = %v, want *echo.HTTPError", err)
-			}
-			if httpErr.Code != http.StatusBadRequest {
-				t.Errorf("status = %d, want 400", httpErr.Code)
-			}
+			rec, err := callback(t, mu, tc.query, tc.state, tc.verifier)
+			assertLoginRedirect(t, rec, err, "expired")
 			if mu.loginCalls != 0 {
 				t.Errorf("loginCalls = %d, want 0 (state check failed first)", mu.loginCalls)
+			}
+			// Another tab may be mid sign-in: no cookie is touched or created.
+			if cookies := rec.Result().Cookies(); len(cookies) != 0 {
+				t.Errorf("cookies = %+v, want none", cookies)
 			}
 		})
 	}
 }
 
+func TestGoogleCallback_EmptyStateNeverMatches(t *testing.T) {
+	mu := &mockUsecase{}
+	req := httptest.NewRequest(http.MethodGet, "/auth/google/callback?state=&code=c", nil)
+	req.AddCookie(&http.Cookie{Name: "oauth_state", Value: ""})
+	req.AddCookie(&http.Cookie{Name: "oauth_verifier", Value: "v"})
+	rec := httptest.NewRecorder()
+	err := newHandler(mu).GoogleCallback(echo.New().NewContext(req, rec))
+	assertLoginRedirect(t, rec, err, "expired")
+	if mu.loginCalls != 0 {
+		t.Error("an empty state must not reach GoogleLogin")
+	}
+}
+
+func assertOAuthCleared(t *testing.T, rec *httptest.ResponseRecorder) {
+	t.Helper()
+	cookies := rec.Result().Cookies()
+	for _, name := range []string{"oauth_state", "oauth_verifier"} {
+		if c := findCookie(cookies, name); c == nil || c.MaxAge >= 0 {
+			t.Errorf("%s should be cleared, got %+v", name, c)
+		}
+	}
+	for _, name := range []string{"access_token", "refresh_token"} {
+		if c := findCookie(cookies, name); c != nil {
+			t.Errorf("%s must not be set, got %+v", name, c)
+		}
+	}
+}
+
 func TestGoogleCallback_MissingCode(t *testing.T) {
 	mu := &mockUsecase{}
-	h := newHandler(mu)
-
-	req := httptest.NewRequest(http.MethodGet, "/auth/google/callback?state=xyz", nil)
-	req.AddCookie(&http.Cookie{Name: "oauth_state", Value: "xyz"})
-	req.AddCookie(&http.Cookie{Name: "oauth_verifier", Value: "test-verifier"})
-	rec := httptest.NewRecorder()
-	c := echo.New().NewContext(req, rec)
-
-	err := h.GoogleCallback(c)
-	httpErr, ok := err.(*echo.HTTPError)
-	if !ok || httpErr.Code != http.StatusBadRequest {
-		t.Fatalf("err = %v, want 400", err)
-	}
+	rec, err := callback(t, mu, "state=xyz", "xyz", "v")
+	assertLoginRedirect(t, rec, err, "expired")
+	assertOAuthCleared(t, rec)
 	if mu.loginCalls != 0 {
 		t.Error("loginCalls should be 0 without code")
 	}
 }
 
+func TestGoogleCallback_Cancelled(t *testing.T) {
+	mu := &mockUsecase{}
+	rec, err := callback(t, mu, "state=xyz&error=access_denied", "xyz", "v")
+	assertLoginRedirect(t, rec, err, "cancelled")
+	assertOAuthCleared(t, rec)
+	if mu.loginCalls != 0 {
+		t.Error("GoogleLogin must not run after Cancel")
+	}
+}
+
+func TestGoogleCallback_OtherGoogleError(t *testing.T) {
+	mu := &mockUsecase{}
+	rec, err := callback(t, mu, "state=xyz&error=server_error&error_description=%3Cb%3Eboom%3C%2Fb%3E&code=c", "xyz", "v")
+	assertLoginRedirect(t, rec, err, "failed")
+	assertOAuthCleared(t, rec)
+	if mu.loginCalls != 0 {
+		t.Error("GoogleLogin must not run when Google reported an error")
+	}
+}
+
 func TestGoogleCallback_LoginFails(t *testing.T) {
 	mu := &mockUsecase{loginErr: errors.New("oauth boom")}
-	h := newHandler(mu)
-
-	req := httptest.NewRequest(
-		http.MethodGet,
-		"/auth/google/callback?state=xyz&code=c",
-		nil,
-	)
-	req.AddCookie(&http.Cookie{Name: "oauth_state", Value: "xyz"})
-	req.AddCookie(&http.Cookie{Name: "oauth_verifier", Value: "test-verifier"})
-	rec := httptest.NewRecorder()
-	c := echo.New().NewContext(req, rec)
-
-	err := h.GoogleCallback(c)
+	rec, err := callback(t, mu, "state=xyz&code=c", "xyz", "v")
 	httpErr, ok := err.(*echo.HTTPError)
 	if !ok || httpErr.Code != http.StatusInternalServerError {
 		t.Fatalf("err = %v, want 500", err)
+	}
+	if httpErr.Internal == nil || httpErr.Internal.Error() != "oauth boom" {
+		t.Errorf("Internal = %v, want the GoogleLogin cause", httpErr.Internal)
+	}
+	assertOAuthCleared(t, rec)
+}
+
+func TestGoogleCallback_NotAllowedAndUnverifiedUnchanged(t *testing.T) {
+	for reason, loginErr := range map[string]error{"not_allowed": ErrNotAllowed, "email_unverified": ErrEmailUnverified} {
+		rec, err := callback(t, &mockUsecase{loginErr: loginErr}, "state=xyz&code=c", "xyz", "v")
+		assertLoginRedirect(t, rec, err, reason)
+	}
+}
+
+// loginServer mirrors newServer: the login error handler is installed first,
+// then a stand-in for Sentry's handler wraps it, and /api/v1 gets a
+// group middleware that can answer 429 before any handler runs.
+func loginServer(mu *mockUsecase, captured *[]error) *echo.Echo {
+	e := echo.New()
+	e.HTTPErrorHandler = LoginErrorHandler(e.HTTPErrorHandler, testFrontendURL)
+	inner := e.HTTPErrorHandler
+	e.HTTPErrorHandler = func(err error, c echo.Context) {
+		code := http.StatusInternalServerError
+		cause := err
+		var he *echo.HTTPError
+		if errors.As(err, &he) {
+			code = he.Code
+			if he.Internal != nil {
+				cause = he.Internal
+			}
+		}
+		if code >= http.StatusInternalServerError {
+			*captured = append(*captured, cause)
+		}
+		inner(err, c)
+	}
+	api := e.Group("/api/v1")
+	api.Use(func(next echo.HandlerFunc) echo.HandlerFunc {
+		return func(c echo.Context) error {
+			if c.Request().Header.Get("X-Limit") != "" {
+				return echo.NewHTTPError(http.StatusTooManyRequests, "rate limit exceeded")
+			}
+			return next(c)
+		}
+	})
+	newHandler(mu).RegisterRoutes(api, func(next echo.HandlerFunc) echo.HandlerFunc { return next })
+	return e
+}
+
+func serve(e *echo.Echo, target string, limited bool, cookies ...*http.Cookie) *httptest.ResponseRecorder {
+	req := httptest.NewRequest(http.MethodGet, target, nil)
+	if limited {
+		req.Header.Set("X-Limit", "1")
+	}
+	for _, c := range cookies {
+		req.AddCookie(c)
+	}
+	rec := httptest.NewRecorder()
+	e.ServeHTTP(rec, req)
+	return rec
+}
+
+func TestLoginErrorHandler_RateLimitedLoginRoutesRedirect(t *testing.T) {
+	var captured []error
+	e := loginServer(&mockUsecase{}, &captured)
+	for _, target := range []string{"/api/v1/auth/google", "/api/v1/auth/google/callback?state=x&code=c"} {
+		rec := serve(e, target, true)
+		if rec.Code != http.StatusTemporaryRedirect || rec.Header().Get("Location") != testFrontendURL+"/login?error=failed" {
+			t.Errorf("%s: got %d %q, want redirect to failed", target, rec.Code, rec.Header().Get("Location"))
+		}
+	}
+	if len(captured) != 0 {
+		t.Errorf("429 must not reach Sentry, got %v", captured)
+	}
+}
+
+func TestLoginErrorHandler_OtherRoutesKeepJSON(t *testing.T) {
+	var captured []error
+	e := loginServer(&mockUsecase{}, &captured)
+	rec := serve(e, "/api/v1/auth/me", true)
+	if rec.Code != http.StatusTooManyRequests || !strings.Contains(rec.Body.String(), "rate limit exceeded") {
+		t.Errorf("got %d %q, want 429 JSON", rec.Code, rec.Body.String())
+	}
+	// A non-GET on a login path is not a browser navigation: keep the error.
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/google", nil)
+	rec = httptest.NewRecorder()
+	e.ServeHTTP(rec, req)
+	if rec.Code < 400 || rec.Header().Get("Location") != "" {
+		t.Errorf("POST got %d %q, want an error without redirect", rec.Code, rec.Header().Get("Location"))
+	}
+}
+
+func TestLoginErrorHandler_LoginFailureReachesSentryThenRedirects(t *testing.T) {
+	var captured []error
+	e := loginServer(&mockUsecase{loginErr: errors.New("oauth boom")}, &captured)
+	rec := serve(e, "/api/v1/auth/google/callback?state=xyz&code=c", false,
+		&http.Cookie{Name: "oauth_state", Value: "xyz"}, &http.Cookie{Name: "oauth_verifier", Value: "v"})
+	if rec.Code != http.StatusTemporaryRedirect || rec.Header().Get("Location") != testFrontendURL+"/login?error=failed" {
+		t.Fatalf("got %d %q, want redirect to failed", rec.Code, rec.Header().Get("Location"))
+	}
+	if len(captured) != 1 || captured[0].Error() != "oauth boom" {
+		t.Errorf("Sentry captured %v, want the GoogleLogin cause", captured)
+	}
+	assertOAuthCleared(t, rec)
+}
+
+func TestLoginErrorHandler_SuccessUnchanged(t *testing.T) {
+	var captured []error
+	e := loginServer(&mockUsecase{loginUser: &User{ID: "u1"}, loginTokens: &Tokens{AccessToken: "a", RefreshToken: "r"}}, &captured)
+	rec := serve(e, "/api/v1/auth/google/callback?state=xyz&code=c", false,
+		&http.Cookie{Name: "oauth_state", Value: "xyz"}, &http.Cookie{Name: "oauth_verifier", Value: "v"})
+	if rec.Code != http.StatusTemporaryRedirect || rec.Header().Get("Location") != testFrontendURL+"/auth/callback" {
+		t.Fatalf("got %d %q, want redirect to /auth/callback", rec.Code, rec.Header().Get("Location"))
+	}
+	if findCookie(rec.Result().Cookies(), "access_token") == nil {
+		t.Error("access_token should be set")
+	}
+}
+
+func TestLoginErrorHandler_CommittedResponseUntouched(t *testing.T) {
+	var captured []error
+	e := loginServer(&mockUsecase{}, &captured)
+	// Same path suffix check, but a committed response must not be rewritten.
+	e.GET("/x/auth/google", func(c echo.Context) error {
+		_ = c.String(http.StatusOK, "partial")
+		return errors.New("late failure")
+	})
+	rec := serve(e, "/x/auth/google", false)
+	if rec.Code != http.StatusOK || rec.Body.String() != "partial" || rec.Header().Get("Location") != "" {
+		t.Errorf("got %d %q %q, want the committed 200 untouched", rec.Code, rec.Body.String(), rec.Header().Get("Location"))
 	}
 }
 
@@ -451,8 +618,8 @@ func TestGoogleOAuth_PKCE(t *testing.T) {
 	}
 	verifier := findCookie(rec.Result().Cookies(), "oauth_verifier")
 	if verifier == nil || verifier.Value == "" || !verifier.HttpOnly || !verifier.Secure ||
-		verifier.SameSite != http.SameSiteLaxMode || verifier.MaxAge != 300 {
-		t.Fatalf("oauth_verifier = %+v, want HttpOnly, Secure, Lax, 300s", verifier)
+		verifier.SameSite != http.SameSiteLaxMode || verifier.MaxAge != 600 {
+		t.Fatalf("oauth_verifier = %+v, want HttpOnly, Secure, Lax, 600s", verifier)
 	}
 	if mu.authVerifier != verifier.Value {
 		t.Errorf("GoogleAuthURL got verifier %q, cookie has %q", mu.authVerifier, verifier.Value)
@@ -470,21 +637,5 @@ func TestGoogleOAuth_PKCE(t *testing.T) {
 	}
 	if cleared := findCookie(rec.Result().Cookies(), "oauth_verifier"); cleared == nil || cleared.MaxAge >= 0 {
 		t.Errorf("oauth_verifier should be cleared after the callback, got %+v", cleared)
-	}
-}
-
-func TestGoogleCallback_MissingVerifier(t *testing.T) {
-	mu := &mockUsecase{}
-	h := newHandler(mu)
-	req := httptest.NewRequest(http.MethodGet, "/auth/google/callback?state=xyz&code=c", nil)
-	req.AddCookie(&http.Cookie{Name: "oauth_state", Value: "xyz"})
-
-	err := h.GoogleCallback(echo.New().NewContext(req, httptest.NewRecorder()))
-	httpErr, ok := err.(*echo.HTTPError)
-	if !ok || httpErr.Code != http.StatusBadRequest {
-		t.Fatalf("err = %v, want 400", err)
-	}
-	if mu.loginCalls != 0 {
-		t.Error("GoogleLogin must not run without a PKCE verifier")
 	}
 }

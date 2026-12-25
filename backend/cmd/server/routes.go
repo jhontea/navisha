@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/jhontea/navisha/backend/config"
 	appMiddleware "github.com/jhontea/navisha/backend/internal/middleware"
+	"github.com/jhontea/navisha/backend/internal/user"
 	"github.com/labstack/echo/v4"
 	echomw "github.com/labstack/echo/v4/middleware"
 	"github.com/redis/go-redis/v9"
@@ -20,6 +21,9 @@ func newServer(cfg *config.Config, db *pgxpool.Pool, rdb *redis.Client, a *app) 
 	// Echo
 	e := echo.New()
 	e.HideBanner = true
+	// Before useSentry: Sentry's handler wraps this one, so it reports a failed
+	// sign-in's 5xx and cause before this one turns it into a redirect.
+	e.HTTPErrorHandler = user.LoginErrorHandler(e.HTTPErrorHandler, cfg.App.FrontendURL)
 	if cfg.Server.TrustProxy {
 		// The first untrusted X-Forwarded-For hop is treated as the client.
 		e.IPExtractor = echo.ExtractIPFromXFFHeader()

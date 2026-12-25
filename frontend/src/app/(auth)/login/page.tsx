@@ -52,6 +52,21 @@ export default async function LoginPage({ searchParams }: Props) {
                 Verify the email address in your Google account, then sign in again.
               </Notice>
             )}
+            {error === "cancelled" && (
+              <Notice tone="warning" title="Sign-in was cancelled." className="mb-0">
+                Continue with Google whenever you’re ready.
+              </Notice>
+            )}
+            {error === "expired" && (
+              <Notice tone="warning" title="That sign-in expired." className="mb-0">
+                Continue with Google to start again.
+              </Notice>
+            )}
+            {error === "failed" && (
+              <Notice tone="error" title="Google sign-in didn’t work." className="mb-0">
+                Wait a moment, then try again.
+              </Notice>
+            )}
             {reason === "session-expired" && (
               <Notice tone="warning" title="Your session expired." icon={Clock3} className="mb-0">
                 Sign in again to pick up where you left off.
