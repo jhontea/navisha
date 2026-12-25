@@ -24,7 +24,6 @@ import {
   type Expense,
   type ExpenseCategory,
 } from "../types"
-import { defaultTripDate } from "@/lib/calendar"
 import { getCategoryColor } from "../categoryColors"
 import { isCategoryTitle, titleToSave } from "../lib/expenseForm"
 
@@ -48,9 +47,8 @@ type FormValues = z.infer<typeof schema>
 interface Props {
   initial?: Expense
   tripBaseCurrency: string
-  /** Trip dates, so a new expense starts on a trip day instead of today. */
-  tripStartDate?: string
-  tripEndDate?: string
+  /** Date a new expense starts on. */
+  defaultDate?: string
   /** Currency of the expense added last; follows the list while nothing is typed or picked. */
   defaultCurrency?: string | null
   onSubmit: (input: CreateExpenseInput) => Promise<unknown>
@@ -63,8 +61,7 @@ interface Props {
 export function ExpenseForm({
   initial,
   tripBaseCurrency,
-  tripStartDate,
-  tripEndDate,
+  defaultDate,
   defaultCurrency,
   onSubmit,
   onSaveAnother,
@@ -84,7 +81,7 @@ export function ExpenseForm({
             ? (tripBaseCurrency as FormValues["currency"])
             : "IDR"),
         category: initial?.category ?? "food",
-        expense_date: initial?.expense_date ?? defaultTripDate(tripStartDate, tripEndDate),
+        expense_date: initial?.expense_date ?? defaultDate,
         note: initial?.note ?? "",
       },
     })
