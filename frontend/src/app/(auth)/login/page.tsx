@@ -8,17 +8,18 @@ import { buttonVariants } from "@/components/ui/button"
 import { LoginArt } from "@/features/auth/components/LoginArt"
 import { LoginButton } from "@/features/auth/components/LoginButton"
 import { pickLoginArt } from "@/features/auth/lib/loginArt"
+import { safeNextPath } from "@/lib/nextPath"
 
 export const metadata = { title: "Sign in" }
 
 interface Props {
-  searchParams: Promise<{ error?: string; reason?: string }>
+  searchParams: Promise<{ error?: string; reason?: string; next?: string | string[] }>
 }
 
 const LEGAL_LINK = "inline-flex min-h-11 items-center font-extrabold text-primary underline underline-offset-3"
 
 export default async function LoginPage({ searchParams }: Props) {
-  const { error, reason } = await searchParams
+  const { error, reason, next } = await searchParams
   const notAllowed = error === "not_allowed"
 
   return (
@@ -73,7 +74,7 @@ export default async function LoginPage({ searchParams }: Props) {
               </Notice>
             )}
 
-            <LoginButton />
+            <LoginButton next={safeNextPath(next)} />
 
             {!notAllowed && (
               <p className="text-center text-xs text-muted-foreground md:text-sm">

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
@@ -74,9 +75,67 @@ const oauthVerifierCookie = "oauth_verifier"
 // pages (a verification code can take a while) before the sign-in expires.
 const oauthCookieMaxAge = 600
 
+// oauthNextCookie holds the in-site page to return to after signing in. It
+// outlives the state cookie, so a user who took too long on Google still gets
+// back to that page after trying again.
+const oauthNextCookie = "oauth_next"
+const oauthNextMaxAge = 3600
+
+// safeNext returns raw when it is an in-site path worth returning to, else "".
+// It is appended to the frontend URL, so it must start with one slash; the
+// frontend always sends it percent-encoded, so anything outside printable
+// ASCII (control characters, spaces) or a backslash is refused.
+func safeNext(raw string) string {
+	if len(raw) > 512 || !strings.HasPrefix(raw, "/") || strings.HasPrefix(raw, "//") || strings.Contains(raw, `\`) {
+		return ""
+	}
+	for i := 0; i < len(raw); i++ {
+		if raw[i] <= ' ' || raw[i] >= 0x7f {
+			return ""
+		}
+	}
+	p, _, _ := strings.Cut(raw, "#")
+	p, _, _ = strings.Cut(p, "?")
+	if p == "/login" || p == "/auth/callback" || raw == "/" || raw == "/trips" {
+		return ""
+	}
+	return raw
+}
+
+// nextFromCookie reads the page saved by GoogleRedirect, checked again.
+func nextFromCookie(c echo.Context) string {
+	cookie, err := c.Cookie(oauthNextCookie)
+	if err != nil {
+		return ""
+	}
+	next, err := url.QueryUnescape(cookie.Value)
+	if err != nil {
+		return ""
+	}
+	return safeNext(next)
+}
+
+// loginURL is the Sign in page with a fixed reason code and the checked page
+// to return to; nothing else from the request is copied into the address.
+func loginURL(frontendURL, reason, next string) string {
+	q := url.Values{"error": {reason}}
+	if next != "" {
+		q.Set("next", next)
+	}
+	return frontendURL + "/login?" + q.Encode()
+}
+
 // GoogleRedirect generates a random CSRF state and a PKCE verifier, stores both
 // in short-lived cookies, and redirects the user to Google's consent screen.
+// The page to return to (?next=) is saved too, and an old one is always
+// cleared: a sign-in after Sign out must land on Trips, not on a page left
+// behind by an abandoned sign-in.
 func (h *Handler) GoogleRedirect(c echo.Context) error {
+	if next := safeNext(c.QueryParam("next")); next != "" {
+		setOAuthCookie(c, oauthNextCookie, url.QueryEscape(next), oauthNextMaxAge)
+	} else {
+		setOAuthCookie(c, oauthNextCookie, "", -1)
+	}
 	state := randomState()
 	// PKCE: Google only sees the S256 challenge, so an intercepted code cannot
 	// be exchanged without this verifier.
@@ -109,50 +168,57 @@ func setOAuthCookie(c echo.Context, name, value string, maxAge int) {
 // its cause attached, and LoginErrorHandler turns it into "failed" after Sentry
 // has seen it. The state is checked first, so a bad state never reaches
 // GoogleLogin, and the oauth cookies are kept then (another tab may be signing
-// in); once the state matches they are cleared on every outcome.
+// in); once the state matches they are cleared on every outcome. The page
+// saved in oauth_next is where a successful sign-in lands, and every failure
+// carries it back to the Sign in page.
 func (h *Handler) GoogleCallback(c echo.Context) error {
+	next := nextFromCookie(c)
 	stateCookie, err := c.Cookie("oauth_state")
 	if err != nil || stateCookie.Value == "" || stateCookie.Value != c.QueryParam("state") {
-		return h.loginError(c, "expired")
+		return h.loginError(c, "expired", next)
 	}
 	verifierCookie, err := c.Cookie(oauthVerifierCookie)
 	if err != nil || verifierCookie.Value == "" {
-		return h.loginError(c, "expired")
+		return h.loginError(c, "expired", next)
 	}
 	setOAuthCookie(c, "oauth_state", "", -1)
 	setOAuthCookie(c, oauthVerifierCookie, "", -1)
+	setOAuthCookie(c, oauthNextCookie, "", -1)
 
 	if googleErr := c.QueryParam("error"); googleErr != "" {
 		if googleErr == "access_denied" {
-			return h.loginError(c, "cancelled")
+			return h.loginError(c, "cancelled", next)
 		}
 		slog.Warn("google sign-in returned an error", "google_error", truncate(googleErr, 64))
-		return h.loginError(c, "failed")
+		return h.loginError(c, "failed", next)
 	}
 	code := c.QueryParam("code")
 	if code == "" {
-		return h.loginError(c, "expired")
+		return h.loginError(c, "expired", next)
 	}
 
 	_, tokens, err := h.usecase.GoogleLogin(c.Request().Context(), code, verifierCookie.Value)
 	if err != nil {
 		if errors.Is(err, ErrNotAllowed) {
-			return h.loginError(c, "not_allowed")
+			return h.loginError(c, "not_allowed", next)
 		}
 		if errors.Is(err, ErrEmailUnverified) {
-			return h.loginError(c, "email_unverified")
+			return h.loginError(c, "email_unverified", next)
 		}
 		return echo.NewHTTPError(http.StatusInternalServerError, "login failed").SetInternal(err)
 	}
 
 	h.setTokenCookies(c, tokens.AccessToken, tokens.RefreshToken)
+	if next != "" {
+		return c.Redirect(http.StatusTemporaryRedirect, h.frontendURL+next)
+	}
 	return c.Redirect(http.StatusTemporaryRedirect, h.frontendURL+"/auth/callback")
 }
 
 // loginError sends the browser back to the Sign in page with a fixed reason
-// code; nothing from the request is copied into the address.
-func (h *Handler) loginError(c echo.Context, reason string) error {
-	return c.Redirect(http.StatusTemporaryRedirect, h.frontendURL+"/login?error="+reason)
+// code and the page the sign-in was headed for.
+func (h *Handler) loginError(c echo.Context, reason, next string) error {
+	return c.Redirect(http.StatusTemporaryRedirect, loginURL(h.frontendURL, reason, next))
 }
 
 // LoginErrorHandler wraps the Echo error handler so any error left on the two
@@ -182,7 +248,14 @@ func LoginErrorHandler(next echo.HTTPErrorHandler, frontendURL string) echo.HTTP
 			level = slog.LevelError
 		}
 		slog.Log(c.Request().Context(), level, "google sign-in failed", "route", path, "status", code, "error", cause)
-		if rerr := c.Redirect(http.StatusTemporaryRedirect, frontendURL+"/login?error=failed"); rerr != nil {
+		// Keep the page to return to: still in the query on /auth/google (a 429
+		// can come before the handler saves it), in the cookie on the callback.
+		// The cookie is only read here; the Sign in page carries the page on.
+		back := safeNext(c.QueryParam("next"))
+		if strings.HasSuffix(path, "/callback") {
+			back = nextFromCookie(c)
+		}
+		if rerr := c.Redirect(http.StatusTemporaryRedirect, loginURL(frontendURL, "failed", back)); rerr != nil {
 			next(err, c)
 		}
 	}

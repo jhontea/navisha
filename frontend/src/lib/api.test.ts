@@ -10,6 +10,8 @@ vi.mock("./toast", () => ({
   },
 }))
 
+vi.mock("./queryPersistence", () => ({ clearPersistedQueries: async () => {} }))
+
 const fetchMock = vi.fn()
 
 function setOnline(onLine: boolean) {
@@ -71,5 +73,29 @@ describe("api offline guard", () => {
     expect(isOfflineError(err)).toBe(false)
     expect(err).toMatchObject({ status: 400, code: "VALIDATION", message: "Name is required" })
     expect(toastCalls).toEqual([])
+  })
+})
+
+describe("api session expiry", () => {
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+  })
+
+  it("sends the user to /login with the page they are on at redirect time", async () => {
+    vi.useFakeTimers()
+    const location = { pathname: "/trips/1/budget", search: "?add", hash: "", href: "" }
+    vi.stubGlobal("window", { location, setTimeout: (fn: () => void, ms: number) => setTimeout(fn, ms) })
+    vi.stubGlobal("navigator", { onLine: true })
+    // Every call 401s, the refresh included.
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("{}", { status: 401 })))
+
+    api.get("/trips/1").catch(() => {})
+    await vi.advanceTimersByTimeAsync(0)
+    // The user moved to another day before the redirect fired.
+    Object.assign(location, { pathname: "/trips/1/map", search: "", hash: "#day-2" })
+    await vi.advanceTimersByTimeAsync(1500)
+
+    expect(location.href).toBe("/login?reason=session-expired&next=%2Ftrips%2F1%2Fmap%23day-2")
   })
 })

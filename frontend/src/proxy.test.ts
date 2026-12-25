@@ -26,6 +26,30 @@ describe("proxy auth redirects", () => {
   it("moves signed-in visitors off /login", () => {
     expect(run("/login", ["access_token", "refresh_token"])).toBe("http://localhost:3000/trips")
   })
+
+  it("keeps the page asked for in ?next=, query included", () => {
+    expect(run("/trips/1/budget?add")).toBe("http://localhost:3000/login?next=%2Ftrips%2F1%2Fbudget%3Fadd")
+  })
+
+  it("leaves ?next= off when the page is not worth returning to", () => {
+    expect(run("/trips")).toBe("http://localhost:3000/login")
+    expect(run("/.//evil.com")).toBe("http://localhost:3000/login")
+  })
+
+  it("sends a signed-in visitor on /login?next= straight to that page", () => {
+    expect(run("/login?next=%2Ftrips%2F1%2Fmap", ["access_token"])).toBe("http://localhost:3000/trips/1/map")
+  })
+
+  it.each(["https://evil.com", "//evil.com", "/.//evil.com", "/login"])(
+    "ignores an unsafe or looping ?next=%s for a signed-in visitor",
+    (next) => {
+      expect(run(`/login?next=${encodeURIComponent(next)}`, ["access_token"])).toBe("http://localhost:3000/trips")
+    },
+  )
+
+  it("keeps /login?next= reachable with only a refresh cookie", () => {
+    expect(run("/login?next=%2Ftrips%2F1", ["refresh_token"])).toBeNull()
+  })
 })
 
 describe("proxy matcher", () => {
