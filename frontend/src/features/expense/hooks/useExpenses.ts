@@ -13,7 +13,8 @@ import type {
   ExpenseSummary,
   UpdateExpenseInput,
 } from "../types"
-import type { TripOverviewResponse } from "@/features/trip/overview"
+import { tripOverviewKey, type TripOverviewResponse } from "@/features/trip/overview"
+import { addToLoadedList } from "@/lib/listCache"
 import { flashRow } from "@/lib/rowFlash"
 
 const listKey = (tripId: string) => ["expenses", "list", tripId] as const
@@ -40,7 +41,7 @@ export function useExpenseSummary(tripId: string) {
 function invalidateAll(qc: ReturnType<typeof useQueryClient>, tripId: string) {
   qc.invalidateQueries({ queryKey: listKey(tripId), refetchType: "none" })
   qc.invalidateQueries({ queryKey: summaryKey(tripId), refetchType: "none" })
-  qc.invalidateQueries({ queryKey: ["trips", "overview", tripId], refetchType: "none" })
+  qc.invalidateQueries({ queryKey: tripOverviewKey(tripId), refetchType: "none" })
 }
 
 export function useCreateExpense(tripId: string) {
@@ -51,11 +52,22 @@ export function useCreateExpense(tripId: string) {
       expenseApi.create(tripId, input),
     onSuccess: (created) => {
       flashRow(created.id)
-      qc.setQueryData<ExpenseListResponse>(listKey(tripId), (current) => ({
-        items: current ? [created, ...current.items] : [created],
-      }))
+      // Budget reads these. One never loaded can't take the patch, and a GET in flight may answer from before this save.
+      const unsure = [listKey(tripId), summaryKey(tripId), tripOverviewKey(tripId)].filter((queryKey) => {
+        const state = qc.getQueryState(queryKey)
+        return state && (state.data === undefined || state.fetchStatus !== "idle")
+      })
+      // A list that never loaded stays empty (not "[created]", one of many); the refetch below fills it.
+      qc.setQueryData<ExpenseListResponse>(listKey(tripId), (current) => addToLoadedList(current, (items) => [created, ...items]))
       updateExpenseSummaries(qc, tripId, undefined, created)
       invalidateAll(qc, tripId)
+      for (const queryKey of unsure) {
+        // A refetch would join a GET running on a query without data, so cancel it first.
+        // The cancel keeps the patch above (setQueryData during a fetch updates what it reverts to).
+        // Only shown queries reload now; the others load when their screen opens.
+        void qc.cancelQueries({ queryKey })
+        void qc.refetchQueries({ queryKey, type: "active" })
+      }
     },
   })
 }
@@ -113,7 +125,7 @@ function updateExpenseSummaries(
   qc.setQueryData<ExpenseSummary>(summaryKey(tripId), (current) =>
     current ? patchSummary(current, previous, next) : current,
   )
-  qc.setQueryData<TripOverviewResponse>(["trips", "overview", tripId], (current) =>
+  qc.setQueryData<TripOverviewResponse>(tripOverviewKey(tripId), (current) =>
     current
       ? { ...current, expense_summary: patchSummary(current.expense_summary, previous, next) }
       : current,
