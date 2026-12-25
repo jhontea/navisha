@@ -6,6 +6,7 @@ import {
   startTransition,
   useCallback,
   useContext,
+  useLayoutEffect,
   useMemo,
   useOptimistic,
   useState,
@@ -43,21 +44,26 @@ const ItineraryFocusContext = createContext<ItineraryFocus | null>(null)
 
 export function ItineraryFocusProvider({
   days,
-  initialDayId,
   children,
 }: {
   days: Day[]
-  initialDayId: string | null
   children: ReactNode
 }) {
-  const [activeDayId, setActiveDay] = useState<string | null>(initialDayId)
+  const [activeDayId, setActiveDay] = useState(() => initialDay(days, window.location.hash, toLocalISODate()))
+  // A Link (Map, Summary) renders this page before Next writes its URL in the same commit, so the
+  // render above can read the previous page's hash. Read it again before paint, once, without a crossfade.
+  useLayoutEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the new URL exists only after Next's commit
+    setActiveDay(initialDay(days, window.location.hash, toLocalISODate()))
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once on mount: afterwards the picked day owns the hash
+  }, [])
   const [pickedDayId, setPickedDay] = useOptimistic(activeDayId)
   // A Transition, so <ViewTransition> crossfades the day panel (DESIGN.md §6) for every caller;
   // its type keeps the day bar still (globals.css). React queues it behind a running
   // crossfade, so the picker takes the optimistic day.
   const setActiveDayId = useCallback(
     (dayId: string) => {
-      // Back and reload reopen this day (ItineraryScreen's initialDay). Next keeps its router state
+      // Back and reload reopen this day (initialDay). Next keeps its router state
       // on replaceState; no history step, no scroll.
       // A full path: replaceState with "" keeps the old hash.
       const { pathname, search } = window.location

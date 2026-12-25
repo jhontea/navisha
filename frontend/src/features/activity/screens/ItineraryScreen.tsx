@@ -15,7 +15,7 @@ import { toLocalISODate } from "@/features/trip/lib/status"
 import type { Day } from "@/features/trip/types"
 import { DayPanel } from "@/features/activity/components/DayPanel"
 import { ItinerarySkeleton } from "@/features/activity/components/DayActivitiesSkeleton"
-import { initialDay, ItineraryFocusProvider, useItineraryFocus } from "@/features/activity/ItineraryFocus"
+import { ItineraryFocusProvider, useItineraryFocus } from "@/features/activity/ItineraryFocus"
 import { TripOverview } from "@/features/trip/components/TripOverview"
 import { Notice } from "@/components/Notice"
 import { MAP_ENABLED } from "@/features/map/components/MapCanvas"
@@ -145,7 +145,7 @@ export function ItineraryScreen() {
   }
 
   return (
-    <ItineraryFocusProvider days={trip.days} initialDayId={initialDay(trip.days, window.location.hash, toLocalISODate())}>
+    <ItineraryFocusProvider days={trip.days}>
       <main className="mx-auto grid w-full max-w-max-width grid-cols-[minmax(0,1fr)] items-start gap-6 px-edge pt-4 md:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] md:pt-6">
         {/* The day pills bring 6px above them for their shadow; on desktop they line up with the map. */}
         <div className="min-w-0 md:-mt-1.5">
