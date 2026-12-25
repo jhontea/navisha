@@ -50,6 +50,8 @@ export function DraftPreview({
   const legs = draft.transport_legs ?? []
   const stays = draft.lodging ?? []
   const costs = budgetRows(draft.budget_breakdown)
+  // Older or sparse drafts can lack tips or hold blank ones.
+  const tips = (draft.tips ?? []).map((tip) => tip.trim()).filter(Boolean)
   const money = (amount: number) => formatMoney(amount, draft.base_currency)
   const locked = savingLabel !== null
 
@@ -77,7 +79,7 @@ export function DraftPreview({
 
   return (
     // Not a grid on phones: a sticky grid item cannot leave its own row.
-    <div className="flex flex-col gap-4 md:grid md:grid-cols-[20rem_minmax(0,1fr)] md:grid-rows-[auto_auto_auto_1fr] md:items-start md:gap-x-6">
+    <div className="flex flex-col gap-4 md:grid md:grid-cols-[20rem_minmax(0,1fr)] md:grid-rows-[auto_auto_auto_auto_1fr] md:items-start md:gap-x-6">
       <header className="flex min-w-0 flex-col gap-1">
         <h1
           id={headingId}
@@ -111,7 +113,7 @@ export function DraftPreview({
         )}
       </div>
 
-      <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4 md:col-start-2 md:row-span-4 md:row-start-1 md:grid-cols-3 md:items-start">
+      <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4 md:col-start-2 md:row-span-5 md:row-start-1 md:grid-cols-3 md:items-start">
         {/* Saved as transport and stay records, not activities. */}
         {bookingsTitle && (
           <Group
@@ -192,6 +194,22 @@ export function DraftPreview({
               ))}
             </dl>
           )}
+        </Card>
+      )}
+
+      {tips.length > 0 && (
+        <Card render={<section aria-labelledby="draft-tips" />}>
+          <h2 id="draft-tips" className="font-display text-xl font-extrabold text-foreground">
+            Good to know
+          </h2>
+          <p className="mt-1 text-sm text-muted-foreground">These aren&apos;t saved with your trip, so copy any you want to keep.</p>
+          <ul className="mt-3 ml-5 list-disc space-y-1 text-sm text-foreground">
+            {tips.map((tip, i) => (
+              <li key={i} className="leading-relaxed wrap-anywhere">
+                {tip}
+              </li>
+            ))}
+          </ul>
         </Card>
       )}
 

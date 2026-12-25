@@ -77,8 +77,8 @@ export const tripApi = {
   createFromDraft: (params: { start_date: string; end_date: string; draft: TripDraft; cover_image_url?: string; description?: string }) =>
     api.post<{ trip_id: string }>("/trips/from-draft", params),
 
-  generateDayPreview: (tripId: string, dayId: string, instruction = "") =>
-    api.post<DayPreview>(`/trips/${tripId}/days/${dayId}/generate-preview`, { instruction }),
+  generateDayPreview: (tripId: string, dayId: string, instruction: string, language: "id" | "en") =>
+    api.post<DayPreview>(`/trips/${tripId}/days/${dayId}/generate-preview`, { instruction, language }),
 
   createShareLink: (tripId: string, durationDays: ShareDurationDays) =>
     api.post<TripShareLink>(`/trips/${tripId}/share-links`, { duration_days: durationDays }),
