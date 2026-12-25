@@ -20,6 +20,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
+import { defaultTripDate } from "@/lib/calendar"
 import { lazyPreload } from "@/lib/lazyPreload"
 import { formatMoney } from "@/lib/money"
 import { scheduleDelete, usePendingDeletes } from "@/lib/pendingDeletes"
@@ -356,8 +357,8 @@ export function ExpenseSection({
             <p role="status" className="sr-only">{createMut.isPending ? "" : savedNote}</p>
             <ExpenseForm
               tripBaseCurrency={tripBaseCurrency}
-              tripStartDate={tripStartDate}
-              tripEndDate={tripEndDate}
+              // Read once when the sheet opens: following a saved expense to its day leaves the form's date alone.
+              defaultDate={day ?? defaultTripDate(tripStartDate, tripEndDate)}
               defaultCurrency={lastUsedCurrency(tripItems)}
               isSubmitting={createMut.isPending}
               onCancel={closeSheet}
