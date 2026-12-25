@@ -65,10 +65,9 @@ function DayMapCard({ tripId, days }: { tripId: string; days: Day[] }) {
   )
 }
 
-/** The day a `#day-<id>` link names, else today's while the trip runs, else Day 1. */
-function initialDay(days: Day[]): string | null {
-  const today = toLocalISODate()
-  const linked = days.find((d) => window.location.hash === `#day-${d.id}`)
+/** The day a `#day-<id>` hash names (a link, or the day last picked), else today's while the trip runs, else Day 1. */
+export function initialDay(days: Day[], hash: string, today: string): string | null {
+  const linked = days.find((d) => hash === `#day-${d.id}`)
   return (linked ?? days.find((d) => d.date === today) ?? days[0])?.id ?? null
 }
 
@@ -152,7 +151,7 @@ export function ItineraryScreen() {
   }
 
   return (
-    <ItineraryFocusProvider initialDayId={initialDay(trip.days)}>
+    <ItineraryFocusProvider initialDayId={initialDay(trip.days, window.location.hash, toLocalISODate())}>
       <main className="mx-auto grid w-full max-w-max-width grid-cols-[minmax(0,1fr)] items-start gap-6 px-edge pt-4 md:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] md:pt-6">
         {/* The day pills bring 6px above them for their shadow; on desktop they line up with the map. */}
         <div className="min-w-0 md:-mt-1.5">

@@ -40,12 +40,16 @@ export function ItineraryFocusProvider({
   // its type keeps the day bar still (globals.css). React queues it behind a running
   // crossfade, so the picker takes the optimistic day.
   const setActiveDayId = useCallback(
-    (dayId: string) =>
+    (dayId: string) => {
+      // Back and reload reopen this day (ItineraryScreen's initialDay). Next keeps its router state
+      // on replaceState; no history step, no scroll.
+      window.history.replaceState(null, "", `#day-${dayId}`)
       startTransition(() => {
         addTransitionType("trip-day")
         setPickedDay(dayId)
         setActiveDay(dayId)
-      }),
+      })
+    },
     [setPickedDay],
   )
   const [selectedActivityId, selectActivity] = useState<string | null>(null)
