@@ -1,5 +1,6 @@
 import { toast } from "@/lib/toast"
 import { clearPersistedQueries } from "@/lib/queryPersistence"
+import { safeNextPath } from "@/lib/nextPath"
 
 export const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8090/api/v1"
 
@@ -101,8 +102,11 @@ function bailToLoginOnError(): never {
     // Let the toast paint before the reload so the user sees the message.
     window.setTimeout(() => {
       // Full reload on purpose: clears in-memory state and the cached session.
+      // Read the address now, not when the 401 arrived: the user may have moved on.
+      const { pathname, search, hash } = window.location
+      const next = safeNextPath(pathname + search + hash)
       // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- hard navigation is required here
-      window.location.href = `/login?reason=session-expired`
+      window.location.href = `/login?${new URLSearchParams({ reason: "session-expired", ...(next && { next }) })}`
     }, 1200)
   }
   // Block the rejected promise from resolving after the redirect fires.

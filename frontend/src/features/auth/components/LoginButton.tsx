@@ -7,7 +7,7 @@ import { buttonVariants } from "@/components/ui/button"
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8090/api/v1"
 
-export function LoginButton() {
+export function LoginButton({ next }: { next?: string | null }) {
   const [busy, setBusy] = useState(false)
 
   // Usable again after the browser's Back or Stop button.
@@ -30,7 +30,7 @@ export function LoginButton() {
 
   return (
     <a
-      href={`${API_BASE}/auth/google`}
+      href={`${API_BASE}/auth/google${next ? `?next=${encodeURIComponent(next)}` : ""}`}
       onClick={onClick}
       aria-disabled={busy || undefined}
       className={buttonVariants({ size: "lg", className: "w-full" })}

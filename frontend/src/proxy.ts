@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server"
 import type { NextRequest } from "next/server"
 
+import { safeNextPath } from "@/lib/nextPath"
+
 // Fully public — no auth check at all
 const OPEN_PATHS = ["/", "/privacy", "/terms", "/contact"]
 // Public but redirect to /trips (home) if already logged in
@@ -24,13 +26,19 @@ export function proxy(request: NextRequest) {
 
   if (AUTH_PATHS.includes(pathname)) {
     if (hasToken) {
-      return NextResponse.redirect(new URL("/trips", request.url))
+      // Signed in already (e.g. in another tab): go straight to where the sign-in was headed.
+      const next = pathname === "/login" ? safeNextPath(request.nextUrl.searchParams.get("next")) : null
+      return NextResponse.redirect(new URL(next ?? "/trips", request.url))
     }
     return NextResponse.next()
   }
 
   if (!hasSession) {
-    return NextResponse.redirect(new URL("/login", request.url))
+    // Next has already removed its internal _rsc parameter from nextUrl.
+    const login = new URL("/login", request.url)
+    const next = safeNextPath(pathname + request.nextUrl.search)
+    if (next) login.searchParams.set("next", next)
+    return NextResponse.redirect(login)
   }
 
   return NextResponse.next()

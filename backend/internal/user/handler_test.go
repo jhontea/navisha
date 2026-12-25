@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 
@@ -373,6 +374,173 @@ func TestLoginErrorHandler_CommittedResponseUntouched(t *testing.T) {
 	rec := serve(e, "/x/auth/google", false)
 	if rec.Code != http.StatusOK || rec.Body.String() != "partial" || rec.Header().Get("Location") != "" {
 		t.Errorf("got %d %q %q, want the committed 200 untouched", rec.Code, rec.Body.String(), rec.Header().Get("Location"))
+	}
+}
+
+// ---------- Return to the page after signing in (oauth_next) ----------
+
+const budgetAdd = "/trips/1/budget?add&x=1#day-2"
+
+func nextCookie(next string) *http.Cookie {
+	return &http.Cookie{Name: oauthNextCookie, Value: url.QueryEscape(next)}
+}
+
+func redirectTo(t *testing.T, target string, cookies ...*http.Cookie) *httptest.ResponseRecorder {
+	t.Helper()
+	req := httptest.NewRequest(http.MethodGet, target, nil)
+	for _, c := range cookies {
+		req.AddCookie(c)
+	}
+	rec := httptest.NewRecorder()
+	if err := newHandler(&mockUsecase{authURL: "https://accounts.google.com/x"}).GoogleRedirect(echo.New().NewContext(req, rec)); err != nil {
+		t.Fatal(err)
+	}
+	return rec
+}
+
+func TestGoogleRedirect_SavesNext(t *testing.T) {
+	rec := redirectTo(t, "/auth/google?next="+url.QueryEscape(budgetAdd))
+	c := findCookie(rec.Result().Cookies(), oauthNextCookie)
+	if c == nil || c.MaxAge != 3600 || !c.HttpOnly {
+		t.Fatalf("oauth_next = %+v, want HttpOnly with MaxAge 3600", c)
+	}
+	if got, _ := url.QueryUnescape(c.Value); got != budgetAdd {
+		t.Errorf("oauth_next = %q, want %q", got, budgetAdd)
+	}
+}
+
+func TestGoogleRedirect_ClearsOldNextWithoutAUsableOne(t *testing.T) {
+	// Sign out, then sign in again: the page left by an abandoned sign-in must go.
+	for _, target := range []string{"/auth/google", "/auth/google?next=https%3A%2F%2Fevil.com", "/auth/google?next=%2Ftrips"} {
+		rec := redirectTo(t, target, nextCookie("/trips/9/map"))
+		if c := findCookie(rec.Result().Cookies(), oauthNextCookie); c == nil || c.MaxAge >= 0 {
+			t.Errorf("%s: oauth_next should be cleared, got %+v", target, c)
+		}
+	}
+}
+
+func TestSafeNext(t *testing.T) {
+	for _, ok := range []string{"/trips/1/budget?add", budgetAdd, "/trips?sort=new", "/trips/1/notes?q=caf%C3%A9"} {
+		if safeNext(ok) != ok {
+			t.Errorf("safeNext(%q) = %q, want it kept", ok, safeNext(ok))
+		}
+	}
+	for _, bad := range []string{
+		"", "trips/1", ".evil.com", "https://evil.com", "//evil.com", `/\evil.com`, `/trips\x`,
+		"/\t/evil.com", "/trips\r\nSet-Cookie: x=1", "/trips 1", "/café", "/" + strings.Repeat("a", 512),
+		"/", "/trips", "/login", "/login?next=/trips/1", "/auth/callback", "/auth/callback#x",
+	} {
+		if got := safeNext(bad); got != "" {
+			t.Errorf("safeNext(%q) = %q, want empty", bad, got)
+		}
+	}
+}
+
+func callbackWithNext(t *testing.T, mu *mockUsecase, query, state string, next *http.Cookie) (*httptest.ResponseRecorder, error) {
+	t.Helper()
+	req := httptest.NewRequest(http.MethodGet, "/auth/google/callback?"+query, nil)
+	req.AddCookie(&http.Cookie{Name: "oauth_state", Value: state})
+	req.AddCookie(&http.Cookie{Name: "oauth_verifier", Value: "v"})
+	req.AddCookie(next)
+	rec := httptest.NewRecorder()
+	return rec, newHandler(mu).GoogleCallback(echo.New().NewContext(req, rec))
+}
+
+func TestGoogleCallback_SuccessGoesToNext(t *testing.T) {
+	mu := &mockUsecase{loginUser: &User{ID: "u1"}, loginTokens: &Tokens{AccessToken: "a", RefreshToken: "r"}}
+	rec, err := callbackWithNext(t, mu, "state=xyz&code=c", "xyz", nextCookie(budgetAdd))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if loc := rec.Header().Get("Location"); loc != testFrontendURL+budgetAdd {
+		t.Errorf("Location = %q, want %q", loc, testFrontendURL+budgetAdd)
+	}
+	if c := findCookie(rec.Result().Cookies(), oauthNextCookie); c == nil || c.MaxAge >= 0 {
+		t.Errorf("oauth_next should be cleared, got %+v", c)
+	}
+}
+
+func TestGoogleCallback_UnsafeNextCookieIgnored(t *testing.T) {
+	mu := &mockUsecase{loginUser: &User{ID: "u1"}, loginTokens: &Tokens{AccessToken: "a", RefreshToken: "r"}}
+	for _, bad := range []*http.Cookie{nextCookie("//evil.com"), nextCookie(".evil.com"), {Name: oauthNextCookie, Value: "%zz"}} {
+		rec, err := callbackWithNext(t, mu, "state=xyz&code=c", "xyz", bad)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if loc := rec.Header().Get("Location"); loc != testFrontendURL+"/auth/callback" {
+			t.Errorf("cookie %q: Location = %q, want /auth/callback", bad.Value, loc)
+		}
+	}
+	// A dot segment only reaches the frontend's own host; the browser stays on the site.
+	rec, _ := callbackWithNext(t, mu, "state=xyz&code=c", "xyz", nextCookie("/.//evil.com"))
+	if loc := rec.Header().Get("Location"); !strings.HasPrefix(loc, testFrontendURL+"/") {
+		t.Errorf("Location = %q, want it under the frontend URL", loc)
+	}
+}
+
+func TestGoogleCallback_FailuresCarryNext(t *testing.T) {
+	want := func(reason string) string {
+		return testFrontendURL + "/login?error=" + reason + "&next=" + url.QueryEscape(budgetAdd)
+	}
+	cases := []struct {
+		name, query, state, reason string
+		loginErr                   error
+		cleared                    bool
+	}{
+		{"cancelled", "state=xyz&error=access_denied", "xyz", "cancelled", nil, true},
+		{"google error", "state=xyz&error=server_error", "xyz", "failed", nil, true},
+		{"no code", "state=xyz", "xyz", "expired", nil, true},
+		{"not allowed", "state=xyz&code=c", "xyz", "not_allowed", ErrNotAllowed, true},
+		{"unverified", "state=xyz&code=c", "xyz", "email_unverified", ErrEmailUnverified, true},
+		// Another tab may be signing in: the cookie is left alone.
+		{"state mismatch", "state=xyz&code=c", "abc", "expired", nil, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			rec, err := callbackWithNext(t, &mockUsecase{loginErr: tc.loginErr}, tc.query, tc.state, nextCookie(budgetAdd))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if loc := rec.Header().Get("Location"); loc != want(tc.reason) {
+				t.Errorf("Location = %q, want %q", loc, want(tc.reason))
+			}
+			c := findCookie(rec.Result().Cookies(), oauthNextCookie)
+			if tc.cleared && (c == nil || c.MaxAge >= 0) {
+				t.Errorf("oauth_next should be cleared, got %+v", c)
+			}
+			if !tc.cleared && c != nil {
+				t.Errorf("oauth_next must not be touched, got %+v", c)
+			}
+		})
+	}
+}
+
+func TestLoginErrorHandler_CarriesNext(t *testing.T) {
+	want := testFrontendURL + "/login?error=failed&next=" + url.QueryEscape(budgetAdd)
+	var captured []error
+	e := loginServer(&mockUsecase{loginErr: errors.New("oauth boom")}, &captured)
+	cases := []struct {
+		name string
+		rec  *httptest.ResponseRecorder
+	}{
+		{"429 on /auth/google (next in the query)", serve(e, "/api/v1/auth/google?next="+url.QueryEscape(budgetAdd), true)},
+		{"429 on the callback (next in the cookie)", serve(e, "/api/v1/auth/google/callback?state=x&code=c", true, nextCookie(budgetAdd))},
+		{"500 on the callback", serve(e, "/api/v1/auth/google/callback?state=xyz&code=c", false,
+			&http.Cookie{Name: "oauth_state", Value: "xyz"}, &http.Cookie{Name: "oauth_verifier", Value: "v"}, nextCookie(budgetAdd))},
+	}
+	for _, tc := range cases {
+		if loc := tc.rec.Header().Get("Location"); tc.rec.Code != http.StatusTemporaryRedirect || loc != want {
+			t.Errorf("%s: got %d %q, want %q", tc.name, tc.rec.Code, loc, want)
+		}
+	}
+	// A 429 only reads the cookie; it is left for the next attempt.
+	if c := findCookie(cases[1].rec.Result().Cookies(), oauthNextCookie); c != nil {
+		t.Errorf("429 must not touch oauth_next, got %+v", c)
+	}
+	// An unsafe next in the query is dropped.
+	rec := serve(e, "/api/v1/auth/google?next=%2F%2Fevil.com", true)
+	if loc := rec.Header().Get("Location"); loc != testFrontendURL+"/login?error=failed" {
+		t.Errorf("Location = %q, want no next", loc)
 	}
 }
 
