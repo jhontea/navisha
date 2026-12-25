@@ -12,6 +12,29 @@ describe("FormActions", () => {
     expect(html).toMatch(/<p role="alert" class="animate-save-error[^"]*">.*Couldn&#x27;t save\.<\/p>.*<button/)
   })
 
+  it("renders the same without a secondary button", () => {
+    const html = renderToStaticMarkup(<FormActions submitLabel="Save" onCancel={() => {}} isSubmitting />)
+    expect(html).toMatch(/<button[^>]*disabled[^>]*>Cancel<\/button>.*Saving…<\/button><\/div>/)
+    expect(html).not.toContain("whitespace-normal")
+  })
+
+  it("puts the secondary button in place of Cancel", () => {
+    const html = renderToStaticMarkup(
+      <FormActions submitLabel="Add" onCancel={() => {}} secondary={{ label: "Save & add another", onClick: () => {} }} />,
+    )
+    expect(html).not.toContain("Cancel")
+    expect(html).toMatch(/type="button"[^>]*>Save &amp; add another<\/button>.*type="submit"[^>]*>Add<\/button>/)
+  })
+
+  it("says Saving… only on the button that saves", () => {
+    const secondary = { label: "Save & add another", onClick: () => {} }
+    const byPrimary = renderToStaticMarkup(<FormActions submitLabel="Add" isSubmitting secondary={secondary} />)
+    expect(byPrimary).toMatch(/disabled[^>]*>Save &amp; add another<\/button>.*Saving…<\/button><\/div>/)
+    const bySecondary = renderToStaticMarkup(<FormActions submitLabel="Add" isSubmitting secondary={{ ...secondary, busy: true }} />)
+    expect(bySecondary).toMatch(/disabled[^>]*>.*Saving…<\/button>.*>Add<\/button><\/div>/)
+    expect(bySecondary).not.toContain("add another")
+  })
+
   it("restores focus only when it fell to an ancestor of Save", () => {
     const button = {} as Element
     const ancestor = { contains: (el: Element) => el === button } as Element

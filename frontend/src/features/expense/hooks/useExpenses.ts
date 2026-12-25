@@ -51,7 +51,7 @@ export function useCreateExpense(tripId: string) {
     mutationFn: (input: CreateExpenseInput) =>
       expenseApi.create(tripId, input),
     onSuccess: (created) => {
-      flashRow(created.id)
+      // ExpenseSection lights the row: not while "Save & add another" keeps the sheet open.
       // Budget reads these. One never loaded can't take the patch, and a GET in flight may answer from before this save.
       const unsure = [listKey(tripId), summaryKey(tripId), tripOverviewKey(tripId)].filter((queryKey) => {
         const state = qc.getQueryState(queryKey)
