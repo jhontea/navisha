@@ -24,6 +24,17 @@ const STICKERS = { beach, bus, cafe, car, flight, food, gift, hotel, mosque, not
 export type StickerName = keyof typeof STICKERS
 export const STICKER_NAMES = Object.keys(STICKERS) as StickerName[]
 
+let preloaded: HTMLImageElement[] | undefined
+
+/**
+ * Loads every sticker (~28 KB): a day switch waits for a new image and shows the day's loading
+ * skeleton meanwhile, and offline a day never opened would have none. Held so they stay in memory.
+ */
+export function preloadStickers() {
+  preloaded ??= Object.values(STICKERS).map(({ src }) => Object.assign(new Image(), { src }))
+  return Promise.all(preloaded.map((image) => image.decode()))
+}
+
 /**
  * One of the 19 approved stickers (docs/DESIGN.md §5); do not redraw or recolour them. An
  * <img> per file, so ids inside an SVG (clip paths) can never clash between copies.

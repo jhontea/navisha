@@ -15,7 +15,7 @@ import { ConfirmDialog } from "@/components/ConfirmDialog"
 import { EmptyState } from "@/components/EmptyState"
 import { Notice } from "@/components/Notice"
 import { ResponsiveSheet } from "@/components/ResponsiveSheet"
-import { Sticker } from "@/components/Sticker"
+import { preloadStickers, Sticker } from "@/components/Sticker"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -88,6 +88,7 @@ export function TripShell({ children }: { children: ReactNode }) {
   const isNotFound = isGoneError(error)
   // Every day of the trip, saved for offline and for instant day switches (useActivities). One try only.
   usePrefetchOnIdle(() => queryClient.prefetchQuery({ ...tripActivitiesQuery(tripId), retry: false }))
+  usePrefetchOnIdle(preloadStickers)
 
   // During persisted-query restoration there can briefly be no data while
   // isLoading is false. Keep the skeleton until data or a real error arrives.
