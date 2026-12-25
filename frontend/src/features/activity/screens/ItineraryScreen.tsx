@@ -15,7 +15,7 @@ import { toLocalISODate } from "@/features/trip/lib/status"
 import type { Day } from "@/features/trip/types"
 import { DayPanel } from "@/features/activity/components/DayPanel"
 import { ItinerarySkeleton } from "@/features/activity/components/DayActivitiesSkeleton"
-import { ItineraryFocusProvider, useItineraryFocus } from "@/features/activity/ItineraryFocus"
+import { initialDay, ItineraryFocusProvider, useItineraryFocus } from "@/features/activity/ItineraryFocus"
 import { TripOverview } from "@/features/trip/components/TripOverview"
 import { Notice } from "@/components/Notice"
 import { MAP_ENABLED } from "@/features/map/components/MapCanvas"
@@ -63,12 +63,6 @@ function DayMapCard({ tripId, days }: { tripId: string; days: Day[] }) {
       <div className="p-3">{link}</div>
     </Card>
   )
-}
-
-/** The day a `#day-<id>` hash names (a link, or the day last picked), else today's while the trip runs, else Day 1. */
-export function initialDay(days: Day[], hash: string, today: string): string | null {
-  const linked = days.find((d) => hash === `#day-${d.id}`)
-  return (linked ?? days.find((d) => d.date === today) ?? days[0])?.id ?? null
 }
 
 function DayView({
@@ -151,7 +145,7 @@ export function ItineraryScreen() {
   }
 
   return (
-    <ItineraryFocusProvider initialDayId={initialDay(trip.days, window.location.hash, toLocalISODate())}>
+    <ItineraryFocusProvider days={trip.days} initialDayId={initialDay(trip.days, window.location.hash, toLocalISODate())}>
       <main className="mx-auto grid w-full max-w-max-width grid-cols-[minmax(0,1fr)] items-start gap-6 px-edge pt-4 md:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] md:pt-6">
         {/* The day pills bring 6px above them for their shadow; on desktop they line up with the map. */}
         <div className="min-w-0 md:-mt-1.5">

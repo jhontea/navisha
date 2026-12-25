@@ -134,7 +134,8 @@ export function DayPanel({
   // "10 May"
   const dayLabel = new Date(date + "T00:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short" })
   return (
-    <section id={`day-${dayId}`} aria-labelledby={`day-heading-${dayId}`} className="flex flex-col gap-4 pt-2">
+    // Not `day-<id>`: that is the URL hash of the picked day, and a matching id makes Back and links jump to it.
+    <section id={`day-panel-${dayId}`} aria-labelledby={`day-heading-${dayId}`} className="flex flex-col gap-4 pt-2">
       <div className="flex items-center gap-3">
         <div className="min-w-0 flex-1">
           <p className="flex flex-wrap items-center gap-x-3 text-xs text-muted-foreground md:text-sm">

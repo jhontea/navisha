@@ -12,6 +12,20 @@ import {
   type ReactNode,
 } from "react"
 
+import { toLocalISODate } from "@/features/trip/lib/status"
+import type { Day } from "@/features/trip/types"
+
+/** The day a `#day-<id>` hash names (a link, or the day last picked), else today's while the trip runs, else Day 1. */
+export function initialDay(days: Day[], hash: string, today: string): string | null {
+  const linked = days.find((d) => hash === `#day-${d.id}`)
+  return (linked ?? days.find((d) => d.date === today) ?? days[0])?.id ?? null
+}
+
+/** The URL hash for a picked day: none for the day the page opens on anyway, so a tab reloaded tomorrow opens tomorrow. */
+export function dayHash(days: Day[], dayId: string, today: string): string {
+  return dayId === initialDay(days, "", today) ? "" : `#day-${dayId}`
+}
+
 /**
  * Shared focus between the itinerary timeline and the side map (desktop):
  * which day the map shows, and which activity is highlighted on both.
@@ -28,9 +42,11 @@ type ItineraryFocus = {
 const ItineraryFocusContext = createContext<ItineraryFocus | null>(null)
 
 export function ItineraryFocusProvider({
+  days,
   initialDayId,
   children,
 }: {
+  days: Day[]
   initialDayId: string | null
   children: ReactNode
 }) {
@@ -43,14 +59,16 @@ export function ItineraryFocusProvider({
     (dayId: string) => {
       // Back and reload reopen this day (ItineraryScreen's initialDay). Next keeps its router state
       // on replaceState; no history step, no scroll.
-      window.history.replaceState(null, "", `#day-${dayId}`)
+      // A full path: replaceState with "" keeps the old hash.
+      const { pathname, search } = window.location
+      window.history.replaceState(null, "", pathname + search + dayHash(days, dayId, toLocalISODate()))
       startTransition(() => {
         addTransitionType("trip-day")
         setPickedDay(dayId)
         setActiveDay(dayId)
       })
     },
-    [setPickedDay],
+    [days, setPickedDay],
   )
   const [selectedActivityId, selectActivity] = useState<string | null>(null)
 
