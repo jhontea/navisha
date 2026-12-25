@@ -276,7 +276,14 @@ export function TripShell({ children }: { children: ReactNode }) {
         <div className="mx-auto w-full max-w-max-width px-edge pt-4 md:pt-6">
           <Notice tone="warning" title="Showing the last loaded trip" className="mb-0">
             Recent changes may not be visible yet.
-            <Button type="button" variant="white" className="mt-3 flex" disabled={isFetching} onClick={() => void refetch()}>
+            {/* Every list on screen that failed, not just the trip: they show saved data without their own retry. */}
+            <Button
+              type="button"
+              variant="white"
+              className="mt-3 flex"
+              disabled={isFetching}
+              onClick={() => void queryClient.refetchQueries({ type: "active", predicate: (q) => q.state.status === "error" })}
+            >
               <RefreshCw className={cn(isFetching && "animate-spin")} aria-hidden="true" />
               {isFetching ? "Refreshing…" : "Refresh"}
             </Button>

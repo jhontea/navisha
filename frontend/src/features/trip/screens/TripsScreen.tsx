@@ -21,6 +21,11 @@ import { groupTrips, pickNextUp } from "@/features/trip/lib/home"
 export function TripsScreen() {
   const dashboard = useDashboardTrips()
   const { data, isLoading, isError, isFetching, refetch, fetchNextPage, hasNextPage, isFetchingNextPage } = useTrips()
+  // Saved trips stay on screen, so a failed page needs its own word (offline, the banner says it).
+  const loadMore = async () => {
+    const result = await fetchNextPage()
+    if (result.isFetchNextPageError && navigator.onLine) toast("Couldn't load more trips. Try again.", "error")
+  }
 
   const allTrips = useMemo(() => data?.pages.flatMap((p) => p.items) ?? [], [data])
   // The upcoming endpoint is ordered by start date, so it finds the next trip
@@ -73,7 +78,7 @@ export function TripsScreen() {
           ))}
         </div>
         {hasNextPage && (
-          <Button variant="white" className="mx-auto mt-6 flex" onClick={() => void fetchNextPage().then((r) => r.isFetchNextPageError && navigator.onLine && toast("Couldn't load more trips. Try again.", "error"))} disabled={isFetchingNextPage}>
+          <Button variant="white" className="mx-auto mt-6 flex" onClick={() => void loadMore()} disabled={isFetchingNextPage}>
             <ChevronDown aria-hidden="true" />
             {isFetchingNextPage ? "Loading…" : "Load more trips"}
           </Button>
