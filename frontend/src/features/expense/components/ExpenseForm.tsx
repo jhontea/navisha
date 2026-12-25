@@ -5,7 +5,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { Input } from "@/components/ui/input"
 import { NativeSelect } from "@/components/NativeSelect"
 import { Chip } from "@/components/Chip"
-import React, { useState } from "react"
+import React, { useEffect, useRef, useState } from "react"
 import { ArrowLeftRight } from "lucide-react"
 import { Controller, useForm, useWatch } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
@@ -25,20 +25,14 @@ import {
   type ExpenseCategory,
 } from "../types"
 import { defaultTripDate } from "@/lib/calendar"
+import { getCategoryColor } from "../categoryColors"
+import { isCategoryTitle, titleToSave } from "../lib/expenseForm"
 
-
-const CATEGORY_OPTIONS = [
-  { value: "food"          as ExpenseCategory, label: "Food",  placeholder: "e.g., Lunch at Ichiran" },
-  { value: "transport"     as ExpenseCategory, label: "Transport",      placeholder: "e.g., Suica Top-up" },
-  { value: "accommodation" as ExpenseCategory, label: "Stay",           placeholder: "e.g., Park Hyatt Night 1" },
-  { value: "activity"      as ExpenseCategory, label: "Activity",       placeholder: "e.g., TeamLab Tickets" },
-  { value: "souvenir"      as ExpenseCategory, label: "Gift",           placeholder: "e.g., Tokyo snacks" },
-  { value: "shopping"      as ExpenseCategory, label: "Shopping",       placeholder: "e.g., Uniqlo haul" },
-  { value: "other"         as ExpenseCategory, label: "Other",          placeholder: "e.g., Entry fee" },
-]
+// A second click of a double click lands on the emptied form: ignore it instead of saying "Amount is required".
+const DOUBLE_CLICK_MS = 500
 
 const schema = z.object({
-  title: z.string().min(1, "Title is required").max(200),
+  title: z.string().max(200),
   amount: z
     .string()
     .min(1, "Amount is required")
@@ -57,7 +51,11 @@ interface Props {
   /** Trip dates, so a new expense starts on a trip day instead of today. */
   tripStartDate?: string
   tripEndDate?: string
+  /** Currency of the expense added last; follows the list while nothing is typed or picked. */
+  defaultCurrency?: string | null
   onSubmit: (input: CreateExpenseInput) => Promise<unknown>
+  /** Adds "Save & add another" in place of Cancel: saves and keeps the form open. */
+  onSaveAnother?: (input: CreateExpenseInput) => Promise<unknown>
   onCancel: () => void
   isSubmitting: boolean
 }
@@ -67,17 +65,21 @@ export function ExpenseForm({
   tripBaseCurrency,
   tripStartDate,
   tripEndDate,
+  defaultCurrency,
   onSubmit,
+  onSaveAnother,
   onCancel,
   isSubmitting,
 }: Props) {
-  const { register, handleSubmit, control, setValue, watch, formState: { errors } } =
+  const { register, handleSubmit, control, setValue, getValues, reset, watch, formState: { errors } } =
     useForm<FormValues>({
       resolver: zodResolver(schema),
       defaultValues: {
-        title: initial?.title ?? "",
+        // A title that is only the category name shows empty, so it follows a new category.
+        title: initial && !isCategoryTitle(initial.title, initial.category) ? initial.title : "",
         amount: initial ? String(initial.amount) : "",
         currency: (initial?.currency as FormValues["currency"]) ??
+          (defaultCurrency as FormValues["currency"] | null | undefined) ??
           (SUPPORTED_CURRENCIES.includes(tripBaseCurrency as FormValues["currency"])
             ? (tripBaseCurrency as FormValues["currency"])
             : "IDR"),
@@ -103,41 +105,67 @@ export function ExpenseForm({
   )
 
   const { saveError, guardSave } = useSaveError(watch)
+  const [action, setAction] = useState<"close" | "another">("close")
+  const currencyPicked = useRef(false)
+  const clearedAt = useRef(0)
+  const amountRef = useRef<HTMLInputElement>(null)
+  const focusAmount = useRef(false)
+  const [savedCount, setSavedCount] = useState(0)
 
-  const submit = (v: FormValues) => guardSave(() =>
-    onSubmit({
-      title: v.title,
-      amount: Number(v.amount),
-      currency: v.currency,
-      category: v.category as ExpenseCategory,
-      expense_date: v.expense_date || undefined,
-      note: v.note || undefined,
-    }),
-  )
+  // `?add` opens the form before the list arrives, and the list may reload while it is open:
+  // follow the last used currency only while nothing is typed and no currency was picked.
+  useEffect(() => {
+    if (defaultCurrency && !currencyPicked.current && !getValues("amount")) {
+      setValue("currency", defaultCurrency as FormValues["currency"])
+    }
+  }, [defaultCurrency, getValues, setValue])
+
+  // The fieldset is disabled while saving and its fields can't take focus: wait until it opens.
+  useEffect(() => {
+    if (!isSubmitting && focusAmount.current) {
+      focusAmount.current = false
+      amountRef.current?.focus()
+    }
+  }, [isSubmitting, savedCount])
+
+  const toInput = (v: FormValues): CreateExpenseInput => ({
+    title: titleToSave(v.title, v.category),
+    amount: Number(v.amount),
+    currency: v.currency,
+    category: v.category as ExpenseCategory,
+    expense_date: v.expense_date || undefined,
+    note: v.note || undefined,
+  })
+
+  const submit = (v: FormValues) => {
+    setAction("close")
+    return guardSave(() => onSubmit(toInput(v)))
+  }
+
+  // Keeps currency, date and category for the next expense; empties the rest.
+  const submitAnother = (v: FormValues) => {
+    setAction("another")
+    return guardSave(async () => {
+      await onSaveAnother!(toInput(v))
+      currencyPicked.current = true
+      reset({ ...v, amount: "", title: "", note: "" })
+      setDisplayAmount("")
+      clearedAt.current = Date.now()
+      focusAmount.current = true
+      setSavedCount((n) => n + 1)
+    })
+  }
 
   return (
-    <form onSubmit={handleSubmit(submit)} className="flex flex-col gap-6" aria-busy={isSubmitting}>
-      <fieldset disabled={isSubmitting} className="flex flex-col gap-6">
-      {/* Title */}
-      <div className="flex flex-col gap-2">
-        <FormFieldLabel htmlFor="expense-title" required>Title</FormFieldLabel>
-        <Input
-          id="expense-title"
-          aria-required="true"
-          {...register("title")}
-          aria-invalid={Boolean(errors.title)}
-          aria-describedby={errors.title ? "expense-title-error" : undefined}
-          placeholder={CATEGORY_OPTIONS.find((o) => o.value === selectedCategory)?.placeholder ?? "e.g., Entry fee"}
-        />
-        <FormFieldError id="expense-title-error">{errors.title?.message}</FormFieldError>
-      </div>
-
+    <form onSubmit={handleSubmit(submit)} className="flex flex-col gap-5" aria-busy={isSubmitting}>
+      <fieldset disabled={isSubmitting} className="flex flex-col gap-5">
       {/* Amount and currency, with what it is in the trip currency */}
       <div className="grid grid-cols-2 gap-3">
         <div className="flex flex-col gap-2">
           <FormFieldLabel htmlFor="expense-amount" required>Amount</FormFieldLabel>
           <input {...register("amount")} type="hidden" />
           <Input
+            ref={amountRef}
             id="expense-amount"
             aria-required="true"
             type="text"
@@ -165,6 +193,7 @@ export function ExpenseForm({
                 aria-required="true"
                 {...field}
                 onChange={(e) => {
+                  currencyPicked.current = true
                   field.onChange(e)
                   // Re-cut what was typed to the new currency's decimals.
                   const formatted = formatAmountInput(displayAmount, currencyDecimals(e.target.value))
@@ -206,23 +235,28 @@ export function ExpenseForm({
               aria-labelledby="expense-category-label"
               aria-describedby={errors.category ? "expense-category-error" : undefined}
             >
-              {EXPENSE_CATEGORIES.map((cat) => {
-                const opt = CATEGORY_OPTIONS.find((o) => o.value === cat)!
-                const isSelected = field.value === cat
-                return (
-                  <Chip
-                    key={cat}
-                    pressed={isSelected}
-                    onClick={() => field.onChange(cat)}
-                  >
-                    {opt.label}
-                  </Chip>
-                )
-              })}
+              {EXPENSE_CATEGORIES.map((cat) => (
+                <Chip key={cat} pressed={field.value === cat} onClick={() => field.onChange(cat)}>
+                  {getCategoryColor(cat).label}
+                </Chip>
+              ))}
             </div>
           )}
         />
         <FormFieldError id="expense-category-error">{errors.category?.message}</FormFieldError>
+      </div>
+
+      {/* Title (optional: empty saves the category name) */}
+      <div className="flex flex-col gap-2">
+        <FormFieldLabel htmlFor="expense-title" optional>Title</FormFieldLabel>
+        <Input
+          id="expense-title"
+          {...register("title")}
+          aria-invalid={Boolean(errors.title)}
+          aria-describedby={errors.title ? "expense-title-error" : undefined}
+          placeholder={getCategoryColor(selectedCategory).label}
+        />
+        <FormFieldError id="expense-title-error">{errors.title?.message}</FormFieldError>
       </div>
 
       {/* Date */}
@@ -254,6 +288,14 @@ export function ExpenseForm({
       {/* Actions */}
       <FormActions
         onCancel={onCancel}
+        secondary={onSaveAnother && {
+          label: "Save & add another",
+          busy: action === "another",
+          onClick: () => {
+            if (Date.now() - clearedAt.current < DOUBLE_CLICK_MS) return
+            void handleSubmit(submitAnother)()
+          },
+        }}
         isSubmitting={isSubmitting}
         submitLabel={initial ? "Save changes" : "Add expense"}
         error={saveError?.message}

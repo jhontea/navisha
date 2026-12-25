@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { AnimatePresence } from "motion/react"
 import { ChevronDown, MoreHorizontal, Pencil, Trash2 } from "lucide-react"
 
@@ -21,11 +21,14 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { lazyPreload } from "@/lib/lazyPreload"
+import { formatMoney } from "@/lib/money"
 import { scheduleDelete, usePendingDeletes } from "@/lib/pendingDeletes"
+import { flashRow } from "@/lib/rowFlash"
 import { usePrefetchOnIdle } from "@/lib/usePrefetchOnIdle"
 import { cn } from "@/lib/utils"
 import { categoryRank, getCategoryColor } from "../categoryColors"
 import { useCreateExpense, useDeleteExpense, useExpenses, useUpdateExpense } from "../hooks/useExpenses"
+import { isCategoryTitle, lastUsedCurrency } from "../lib/expenseForm"
 import type { CreateExpenseInput, Expense } from "../types"
 import { ExpenseRowsSkeleton } from "./BudgetSkeleton"
 
@@ -118,6 +121,31 @@ export function ExpenseSection({
     if (day && saved.expense_date !== day) onDayChange(saved.expense_date)
   }
 
+  // "Save & add another": a line under the sheet title, and the rows light up once the sheet closes
+  // (flashRow scrolls the page, which must not jump behind an open sheet).
+  const [savedNote, setSavedNote] = useState<string | null>(null)
+  const savedIds = useRef<string[]>([])
+  // Bumped on every close, so a save that ends after the sheet closed leaves nothing for the next opening.
+  const sheetSession = useRef(0)
+  const closeSheet = () => {
+    sheetSession.current++
+    setSheet(null)
+    setSavedNote(null)
+    savedIds.current.forEach((id) => flashRow(id))
+    savedIds.current = []
+  }
+  const createExpense = async (input: CreateExpenseInput) => {
+    const session = sheetSession.current
+    try {
+      const saved = await createMut.mutateAsync(input)
+      followSaved(saved)
+      return { saved, open: session === sheetSession.current }
+    } catch (err) {
+      setSavedNote(null) // not read out together with the error
+      throw err
+    }
+  }
+
   const grouped: { date: string; expenses: Expense[] }[] = []
   if (isDateSort) {
     for (const e of items) {
@@ -148,7 +176,7 @@ export function ExpenseSection({
   function renderRow(e: Expense) {
     const cfg = getCategoryColor(e.category)
     const sameCurrency = e.currency === e.base_currency
-    const meta = [cfg.label, !isDateSort && !day ? formatShortDate(e.expense_date) : null, e.note || null]
+    const meta = [!isCategoryTitle(e.title, e.category) && cfg.label, !isDateSort && !day ? formatShortDate(e.expense_date) : null, e.note || null]
       .filter(Boolean)
       .join(" · ")
 
@@ -317,31 +345,45 @@ export function ExpenseSection({
 
       <ResponsiveSheet
         open={sheet !== null}
-        onOpenChange={(open) => !open && setSheet(null)}
+        onOpenChange={(open) => !open && closeSheet()}
         title={sheet?.mode === "edit" ? "Edit expense" : "Add expense"}
+        description={sheet?.mode === "add" ? (savedNote ?? undefined) : undefined}
       >
         {sheet?.mode === "add" && (
-          <ExpenseForm
-            tripBaseCurrency={tripBaseCurrency}
-            tripStartDate={tripStartDate}
-            tripEndDate={tripEndDate}
-            isSubmitting={createMut.isPending}
-            onCancel={() => setSheet(null)}
-            onSubmit={async (input: CreateExpenseInput) => {
-              followSaved(await createMut.mutateAsync(input))
-              setSheet(null)
-            }}
-          />
+          <>
+            {/* Inside the sheet: the dialog hides the rest of the page from screen readers.
+                Empty while saving, so the same text is read again after the next save. */}
+            <p role="status" className="sr-only">{createMut.isPending ? "" : savedNote}</p>
+            <ExpenseForm
+              tripBaseCurrency={tripBaseCurrency}
+              tripStartDate={tripStartDate}
+              tripEndDate={tripEndDate}
+              defaultCurrency={lastUsedCurrency(tripItems)}
+              isSubmitting={createMut.isPending}
+              onCancel={closeSheet}
+              onSubmit={async (input) => {
+                const { saved, open } = await createExpense(input)
+                if (open) closeSheet()
+                flashRow(saved.id) // last, so the page ends on this row
+              }}
+              onSaveAnother={async (input) => {
+                const { saved, open } = await createExpense(input)
+                if (!open) return flashRow(saved.id)
+                savedIds.current.push(saved.id)
+                setSavedNote(`${formatMoney(saved.amount, saved.currency)} saved in ${getCategoryColor(saved.category).label}.`)
+              }}
+            />
+          </>
         )}
         {sheet?.mode === "edit" && (
           <ExpenseForm
             initial={sheet.expense}
             tripBaseCurrency={tripBaseCurrency}
             isSubmitting={updateMut.isPending}
-            onCancel={() => setSheet(null)}
+            onCancel={closeSheet}
             onSubmit={async (input) => {
               followSaved(await updateMut.mutateAsync(input))
-              setSheet(null)
+              closeSheet()
             }}
           />
         )}
