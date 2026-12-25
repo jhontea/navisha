@@ -2,7 +2,7 @@
 
 import { Input } from "@/components/ui/input"
 import { Chip } from "@/components/Chip"
-import { useEffect, useMemo, useState } from "react"
+import { Fragment, useEffect, useMemo, useRef, useState } from "react"
 import { Check, Copy, Loader2, Share2, Trash2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import {
@@ -37,6 +37,10 @@ export function TripShareDialog({ tripId, title, open, onOpenChange }: Props) {
   const [replacing, setReplacing] = useState(false)
   // Set by user actions only; the element that replaces the pressed button takes focus on mount.
   const [focusTo, setFocusTo] = useState<FocusTarget>(null)
+  // Footer buttons swap in place between steps; a double click must not land on the next step's button.
+  const stepChangedAt = useRef(0)
+  const stepChanged = () => { stepChangedAt.current = Date.now() }
+  const tooSoon = () => Date.now() - stepChangedAt.current < 500
   // Safe at render: the dialog mounts only after a click, never during server render or hydration.
   const canShare = typeof navigator !== "undefined" && typeof navigator.share === "function"
 
@@ -58,16 +62,17 @@ export function TripShareDialog({ tripId, title, open, onOpenChange }: Props) {
   const url = useMemo(() => link && typeof window !== "undefined" ? `${window.location.origin}/share/${link.token}` : "", [link])
 
   const generate = async () => {
+    if (tooSoon()) return
     setLoading(true); setError(""); setCopied(false)
-    try { setLink(await tripApi.createShareLink(tripId, duration)); setReplacing(false); setFocusTo("send") }
+    try { setLink(await tripApi.createShareLink(tripId, duration)); setReplacing(false); setFocusTo("send"); stepChanged() }
     catch (err) {
       if (!isOfflineError(err)) setError(replacing ? "Couldn't create a new link. The current link still works." : "Couldn't create the share link. Try again.")
     }
     finally { setLoading(false) }
   }
 
-  const startReplace = () => { setDuration(7); setReplacing(true); setError(""); setCopied(false); setFocusTo("duration") }
-  const keepCurrent = () => { setReplacing(false); setError(""); setFocusTo("create-new") }
+  const startReplace = () => { setDuration(7); setReplacing(true); setError(""); setCopied(false); setFocusTo("duration"); stepChanged() }
+  const keepCurrent = () => { setReplacing(false); setError(""); setFocusTo("create-new"); stepChanged() }
 
   const copy = async () => {
     if (!url) return
@@ -84,8 +89,9 @@ export function TripShareDialog({ tripId, title, open, onOpenChange }: Props) {
   }
 
   const revoke = async () => {
+    if (tooSoon()) return
     setLoading(true); setError("")
-    try { await tripApi.revokeShareLink(tripId); setLink(null); setFocusTo("create-first") }
+    try { await tripApi.revokeShareLink(tripId); setLink(null); setFocusTo("create-first"); stepChanged() }
     catch (err) { if (!isOfflineError(err)) setError("Could not disable the share link.") }
     finally { setLoading(false) }
   }
@@ -117,7 +123,7 @@ export function TripShareDialog({ tripId, title, open, onOpenChange }: Props) {
             <p className="font-extrabold">{link ? "New link duration" : "Link duration"}</p>
             <div className="flex flex-wrap gap-2">
               {durations.map((item) => (
-                <Chip key={item.value} pressed={duration === item.value} onClick={() => setDuration(item.value)} autoFocus={focusTo === "duration" && duration === item.value}>
+                <Chip key={item.value} pressed={duration === item.value} onClick={() => setDuration(item.value)} disabled={loading} autoFocus={focusTo === "duration" && duration === item.value}>
                   {item.label}
                 </Chip>
               ))}
@@ -128,16 +134,17 @@ export function TripShareDialog({ tripId, title, open, onOpenChange }: Props) {
         {error && <p role="alert" className="text-destructive">{error}</p>}
         {/* Buttons that send a request stay focusable while locked, so focus is kept if the request fails. */}
         <DialogFooter className="flex-wrap">
+          {/* Keys make each step's buttons new elements, so autoFocus runs and nothing is reused. */}
           {link && replacing ? (
-            <>
+            <Fragment key="replace">
               <Button variant="soft" onClick={keepCurrent} disabled={loading}>Keep current link</Button>
               <Button onClick={generate} disabled={loading} focusableWhenDisabled>{loading && <Loader2 className="animate-spin" aria-hidden="true" />} Create new link</Button>
-            </>
+            </Fragment>
           ) : link ? (
-            <>
+            <Fragment key="active">
               <Button variant="destructive" onClick={revoke} disabled={loading} focusableWhenDisabled><Trash2 aria-hidden="true" /> Disable link</Button>
               <Button variant="soft" onClick={startReplace} disabled={loading} autoFocus={focusTo === "create-new"}>Create new link</Button>
-            </>
+            </Fragment>
           ) : (
             <Button onClick={generate} disabled={loading} focusableWhenDisabled autoFocus={focusTo === "create-first"}>{loading && <Loader2 className="animate-spin" aria-hidden="true" />} Create share link</Button>
           )}
