@@ -25,6 +25,8 @@ export function tripOverviewQuery(tripId: string) {
     queryKey: tripOverviewKey(tripId),
     queryFn: async ({ signal, client }) => {
       const overview = await tripOverviewApi.get(tripId, signal)
+      // Cancelled after the answer came (an expense save): don't write a summary from before the save.
+      signal.throwIfAborted()
 
       // The compact overview response can safely seed the shared trip and
       // expense-summary caches without retaining large domain payloads.
