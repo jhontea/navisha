@@ -149,7 +149,7 @@ export function TripHeader({
         </ViewTransition>
       )}
 
-      {shareOpen && <TripShareDialog tripId={trip.id} open={shareOpen} onOpenChange={setShareOpen} />}
+      {shareOpen && <TripShareDialog tripId={trip.id} title={trip.title} open={shareOpen} onOpenChange={setShareOpen} />}
     </section>
   )
 }
