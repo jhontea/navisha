@@ -230,22 +230,61 @@ func (r *postgresRepository) ListUpcoming(ctx context.Context, userID string, li
 	return trips, nil
 }
 
-func (r *postgresRepository) FindByID(ctx context.Context, id string) (*Trip, error) {
+const tripColumns = `id, user_id, title, description, start_date, end_date,
+	base_currency, budget, budget_categories, cover_image_url, notes, created_at, updated_at`
+
+// scanTrip reads one row selected with tripColumns.
+func scanTrip(row pgx.Row) (*Trip, error) {
 	t := &Trip{}
 	var budgetCategories []byte
-	err := r.db.QueryRow(ctx,
-		`SELECT id, user_id, title, description, start_date, end_date,
-		        base_currency, budget, budget_categories, cover_image_url, notes, created_at, updated_at
-		 FROM trips WHERE id = $1`, id).
-		Scan(&t.ID, &t.UserID, &t.Title, &t.Description, &t.StartDate, &t.EndDate,
-			&t.BaseCurrency, &t.Budget, &budgetCategories, &t.CoverImageURL, &t.Notes, &t.CreatedAt, &t.UpdatedAt)
+	err := row.Scan(&t.ID, &t.UserID, &t.Title, &t.Description, &t.StartDate, &t.EndDate,
+		&t.BaseCurrency, &t.Budget, &budgetCategories, &t.CoverImageURL, &t.Notes, &t.CreatedAt, &t.UpdatedAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, ErrNotFound
+	}
 	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return nil, ErrNotFound
-		}
-		return nil, fmt.Errorf("trip.FindByID: %w", err)
+		return nil, err
 	}
 	t.BudgetCategories = decodeBudgetCategories(budgetCategories)
+	return t, nil
+}
+
+func (r *postgresRepository) FindByID(ctx context.Context, id string) (*Trip, error) {
+	t, err := scanTrip(r.db.QueryRow(ctx, `SELECT `+tripColumns+` FROM trips WHERE id = $1`, id))
+	if err != nil && !errors.Is(err, ErrNotFound) {
+		return nil, fmt.Errorf("trip.FindByID: %w", err)
+	}
+	return t, err
+}
+
+// LockForUpdateTx takes every row a trip save may write, before its first write.
+// Each write's trigger locks the trips row at the end of the statement, and the
+// other paths lock day → activities/booking → expense → trip; taking the rows in
+// that order, trip row last, keeps a multi-statement save from deadlocking with
+// them. The advisory lock queues trip saves, so each later statement sees the
+// days an earlier save added. One statement per step: each sees rows committed
+// by the previous lock holder. Sent as one batch (one round trip).
+func (r *postgresRepository) LockForUpdateTx(ctx context.Context, tx pgx.Tx, tripID string) (*Trip, error) {
+	var t *Trip
+	b := &pgx.Batch{}
+	b.Queue(`SELECT pg_advisory_xact_lock(hashtextextended('trip:' || $1::text, 0))`, tripID)
+	b.Queue(`SELECT 1 FROM days WHERE trip_id = $1 ORDER BY id FOR UPDATE`, tripID)
+	b.Queue(`SELECT 1 FROM transportations WHERE trip_id = $1 ORDER BY id FOR UPDATE`, tripID)
+	b.Queue(`SELECT 1 FROM accommodations WHERE trip_id = $1 ORDER BY id FOR UPDATE`, tripID)
+	b.Queue(`SELECT 1 FROM expenses WHERE trip_id = $1 ORDER BY id FOR UPDATE`, tripID)
+	// NO KEY UPDATE: booking and expense inserts only hold KEY SHARE on the trip.
+	b.Queue(`SELECT `+tripColumns+` FROM trips WHERE id = $1 FOR NO KEY UPDATE`, tripID).
+		QueryRow(func(row pgx.Row) error {
+			var err error
+			t, err = scanTrip(row)
+			return err
+		})
+	if err := tx.SendBatch(ctx, b).Close(); err != nil {
+		if errors.Is(err, ErrNotFound) {
+			return nil, err
+		}
+		return nil, fmt.Errorf("trip.LockForUpdateTx: %w", err)
+	}
 	return t, nil
 }
 
@@ -342,30 +381,6 @@ func (r *postgresRepository) ResizeDaysTx(ctx context.Context, tx pgx.Tx, tripID
 		return fmt.Errorf("trip.ResizeDaysTx renumber: %w", err)
 	}
 	return nil
-}
-
-func (r *postgresRepository) Update(ctx context.Context, t *Trip) (*Trip, error) {
-	out := &Trip{}
-	var budgetCategories []byte
-	err := r.db.QueryRow(ctx,
-		`UPDATE trips
-		    SET title = $2, description = $3, start_date = $4, end_date = $5,
-		        base_currency = $6, budget = $7, budget_categories = $8, cover_image_url = $9, notes = $10, updated_at = NOW()
-		  WHERE id = $1
-		  RETURNING id, user_id, title, description, start_date, end_date,
-		            base_currency, budget, budget_categories, cover_image_url, notes, created_at, updated_at`,
-		t.ID, t.Title, t.Description, t.StartDate, t.EndDate,
-		t.BaseCurrency, t.Budget, encodeBudgetCategories(t.BudgetCategories), t.CoverImageURL, t.Notes).
-		Scan(&out.ID, &out.UserID, &out.Title, &out.Description, &out.StartDate, &out.EndDate,
-			&out.BaseCurrency, &out.Budget, &budgetCategories, &out.CoverImageURL, &out.Notes, &out.CreatedAt, &out.UpdatedAt)
-	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return nil, ErrNotFound
-		}
-		return nil, fmt.Errorf("trip.Update: %w", err)
-	}
-	out.BudgetCategories = decodeBudgetCategories(budgetCategories)
-	return out, nil
 }
 
 // UpdateTx updates a trip row within an existing transaction.

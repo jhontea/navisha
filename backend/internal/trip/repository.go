@@ -51,7 +51,9 @@ type Repository interface {
 	// (ErrDaysHaveActivities if any still holds an activity); new dates are added
 	// and every day is renumbered by date.
 	ResizeDaysTx(ctx context.Context, tx pgx.Tx, tripID string, start, end time.Time) error
-	Update(ctx context.Context, t *Trip) (*Trip, error)
+	// LockForUpdateTx locks every row a trip save may write, in the shared lock
+	// order, and returns the trip as stored (read after the locks).
+	LockForUpdateTx(ctx context.Context, tx pgx.Tx, tripID string) (*Trip, error)
 	// UpdateTx updates a trip row within an existing transaction (Phase 3D / Iter 8).
 	UpdateTx(ctx context.Context, tx pgx.Tx, t *Trip) (*Trip, error)
 	Delete(ctx context.Context, id string) error

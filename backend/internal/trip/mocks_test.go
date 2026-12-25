@@ -15,6 +15,8 @@ type mockRepo struct {
 	insertedTrip  *Trip
 	insertedDays  []Day
 	resizeCalls   []string
+	ops           []string // lock / update / shift / resize, in call order
+	locked        *Trip
 	resizeErr     error
 	beginTxCalls  int
 	commitCalls   int
@@ -92,10 +94,26 @@ func (m *mockRepo) InsertDays(_ context.Context, _ pgx.Tx, days []Day) error {
 	return nil
 }
 func (m *mockRepo) ResizeDaysTx(_ context.Context, _ pgx.Tx, tripID string, start, end time.Time) error {
+	m.ops = append(m.ops, "resize")
 	m.resizeCalls = append(m.resizeCalls, tripID+":"+start.Format("2006-01-02")+".."+end.Format("2006-01-02"))
 	return m.resizeErr
 }
-func (m *mockRepo) Update(_ context.Context, t *Trip) (*Trip, error) {
+// LockForUpdateTx returns a copy of the stored trip, or of locked when set: a
+// row another save changed after FindByID read it.
+func (m *mockRepo) LockForUpdateTx(_ context.Context, _ pgx.Tx, id string) (*Trip, error) {
+	m.ops = append(m.ops, "lock")
+	t := m.locked
+	if t == nil {
+		t = m.trips[id]
+	}
+	if t == nil {
+		return nil, ErrNotFound
+	}
+	out := *t
+	return &out, nil
+}
+func (m *mockRepo) UpdateTx(_ context.Context, _ pgx.Tx, t *Trip) (*Trip, error) {
+	m.ops = append(m.ops, "update")
 	if m.updateErr != nil {
 		return nil, m.updateErr
 	}
@@ -103,9 +121,6 @@ func (m *mockRepo) Update(_ context.Context, t *Trip) (*Trip, error) {
 	out.UpdatedAt = time.Now()
 	m.trips[t.ID] = &out
 	return &out, nil
-}
-func (m *mockRepo) UpdateTx(_ context.Context, _ pgx.Tx, t *Trip) (*Trip, error) {
-	return m.Update(context.Background(), t)
 }
 func (m *mockRepo) Delete(_ context.Context, _ string) error {
 	return m.deleteErr

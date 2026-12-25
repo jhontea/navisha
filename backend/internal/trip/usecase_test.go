@@ -377,8 +377,53 @@ func TestUsecase_Update_SameCurrencySkipsRebase(t *testing.T) {
 	if len(rebaser.calls) != 0 {
 		t.Errorf("rebase called %v, want none", rebaser.calls)
 	}
-	if repo.beginTxCalls != 0 {
-		t.Errorf("tx opened although nothing structural changed")
+	// Even a title-only save runs in one locked transaction.
+	if repo.beginTxCalls != 1 || repo.commitCalls != 1 {
+		t.Errorf("tx begin/commit = %d/%d, want 1/1", repo.beginTxCalls, repo.commitCalls)
+	}
+	if got := strings.Join(repo.ops, ","); got != "lock,update" {
+		t.Errorf("ops = %s, want lock,update", got)
+	}
+}
+
+// What changed is decided on the locked row, not on the one read before the
+// lock: a save that matches what another save just stored resizes nothing.
+func TestUsecase_Update_ChangesComputedFromLockedRow(t *testing.T) {
+	setupCurrencies()
+	repo := newMockRepo()
+	repo.trips["t1"] = &Trip{ID: "t1", UserID: "user-1", StartDate: date(2026, 7, 1), EndDate: date(2026, 7, 3), BaseCurrency: "IDR"}
+	repo.locked = &Trip{ID: "t1", UserID: "user-1", StartDate: date(2026, 7, 2), EndDate: date(2026, 7, 6), BaseCurrency: "USD"}
+	rebaser := &mockRebaser{}
+	u := NewUsecase(repo, rebaser)
+
+	if _, err := u.Update(context.Background(), "user-1", "t1", UpdateInput{
+		Title: "x", StartDate: date(2026, 7, 2), EndDate: date(2026, 7, 6), BaseCurrency: "USD",
+	}); err != nil {
+		t.Fatalf("Update: %v", err)
+	}
+	if repo.resizeCalls != nil || len(rebaser.calls) != 0 {
+		t.Errorf("resize %v, rebase %v; want none", repo.resizeCalls, rebaser.calls)
+	}
+}
+
+// Budget categories are checked against the locked budget, and a rejected save
+// writes nothing.
+func TestUsecase_Update_BudgetCategoriesCheckedAgainstLockedBudget(t *testing.T) {
+	setupCurrencies()
+	repo := newMockRepo()
+	repo.trips["t1"] = &Trip{ID: "t1", UserID: "user-1", StartDate: date(2026, 7, 1), EndDate: date(2026, 7, 3), BaseCurrency: "IDR", Budget: 1000}
+	repo.locked = &Trip{ID: "t1", UserID: "user-1", StartDate: date(2026, 7, 1), EndDate: date(2026, 7, 3), BaseCurrency: "IDR", Budget: 100}
+	u := NewUsecase(repo, &mockRebaser{})
+
+	_, err := u.Update(context.Background(), "user-1", "t1", UpdateInput{
+		Title: "x", StartDate: date(2026, 7, 1), EndDate: date(2026, 7, 3), BaseCurrency: "IDR",
+		BudgetCategories: map[string]float64{"food": 500},
+	})
+	if !errors.Is(err, ErrInvalidBudget) {
+		t.Fatalf("err = %v, want ErrInvalidBudget", err)
+	}
+	if got := strings.Join(repo.ops, ","); got != "lock" || repo.commitCalls != 0 {
+		t.Errorf("ops = %s, commits = %d; want lock only, no commit", got, repo.commitCalls)
 	}
 }
 
