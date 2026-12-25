@@ -66,13 +66,16 @@ type DayContent struct {
 type UpdateInput struct {
 	Title            string
 	Description      string
-	StartDate        time.Time
+	StartDate        time.Time // both zero = keep the stored dates
 	EndDate          time.Time
 	BaseCurrency     string
 	Budget           *float64           // nil = leave unchanged; &0.0 = explicitly clear
 	BudgetCategories map[string]float64 // nil = leave unchanged
 	CoverImageURL    string
 	Notes            string
+	// ShiftPlans moves days, bookings and unpaid expenses by the change of the
+	// start date.
+	ShiftPlans bool
 }
 
 // ExpenseRebaser reconverts a trip's expenses into a new base currency inside
@@ -217,8 +220,10 @@ func (u *Usecase) Get(ctx context.Context, userID, tripID string) (*Trip, []Day,
 	return t, days, nil
 }
 
-// Update mutates trip metadata. When the date range changes, days are
-// regenerated atomically: old days deleted, new days inserted.
+// Update mutates trip metadata. When the date range changes, days are resized
+// in the same transaction; a base-currency change reconverts the expenses there.
+// Every save runs in one transaction that first locks all rows it may write and
+// rereads the trip, so what changed is decided on the stored, locked row.
 func (u *Usecase) Update(ctx context.Context, userID, tripID string, in UpdateInput) (*Trip, error) {
 	existing, err := u.repo.FindByID(ctx, tripID)
 	if err != nil {
@@ -227,8 +232,11 @@ func (u *Usecase) Update(ctx context.Context, userID, tripID string, in UpdateIn
 	if existing.UserID != userID {
 		return nil, apperr.ErrForbidden
 	}
-	if err := validateDates(in.StartDate, in.EndDate); err != nil {
-		return nil, err
+	keepDates := in.StartDate.IsZero() && in.EndDate.IsZero()
+	if !keepDates {
+		if err := validateDates(in.StartDate, in.EndDate); err != nil {
+			return nil, err
+		}
 	}
 	if err := validateFields(in.Title, in.Description, in.Notes, in.CoverImageURL); err != nil {
 		return nil, err
@@ -241,80 +249,77 @@ func (u *Usecase) Update(ctx context.Context, userID, tripID string, in UpdateIn
 			return nil, err
 		}
 	}
-	if in.BudgetCategories != nil {
-		budget := existing.Budget
-		if in.Budget != nil {
-			budget = *in.Budget
-		}
-		if err := validateBudgetCategories(in.BudgetCategories, budget); err != nil {
-			return nil, err
-		}
-	}
 
 	// Loop 14: strip HTML tags from user-provided text before storing.
 	in.Title = sanitize.Text(in.Title)
 	in.Description = sanitize.Text(in.Description)
 	in.Notes = sanitize.Text(in.Notes)
 
-	datesChanged := !existing.StartDate.Equal(in.StartDate) || !existing.EndDate.Equal(in.EndDate)
-	currencyChanged := existing.BaseCurrency != in.BaseCurrency
-	oldBase, oldBudget, oldCategories := existing.BaseCurrency, existing.Budget, existing.BudgetCategories
-
-	existing.Title = in.Title
-	existing.Description = in.Description
-	existing.StartDate = in.StartDate
-	existing.EndDate = in.EndDate
-	existing.BaseCurrency = in.BaseCurrency
-	if in.Budget != nil {
-		existing.Budget = *in.Budget
-	}
-	if in.BudgetCategories != nil {
-		existing.BudgetCategories = in.BudgetCategories
-	}
-	existing.CoverImageURL = in.CoverImageURL
-	existing.Notes = in.Notes
-
-	// The budget is stored in the base currency. The edit form resends it with
-	// every save, so an unchanged number means "keep my budget" and is converted;
-	// a number the user just changed is already in the new currency.
-	if currencyChanged {
-		if existing.Budget == oldBudget && oldBudget > 0 {
-			if existing.Budget, err = u.convertBudget(ctx, oldBase, in.BaseCurrency, oldBudget); err != nil {
-				return nil, err
-			}
-		}
-		if len(oldCategories) > 0 && maps.Equal(existing.BudgetCategories, oldCategories) {
-			converted := make(map[string]float64, len(oldCategories))
-			for k, v := range oldCategories {
-				if converted[k], err = u.convertBudget(ctx, oldBase, in.BaseCurrency, v); err != nil {
-					return nil, err
-				}
-			}
-			existing.BudgetCategories = converted
-		}
-	}
-
-	if !datesChanged && !currencyChanged {
-		return u.repo.Update(ctx, existing)
-	}
-
-	// Dates or base currency changed: wrap the trip update with day
-	// regeneration and/or expense reconversion in a single transaction so the
-	// trip row, its days and its expense totals stay consistent.
 	var updated *Trip
 	err = dbtx.WithTx(ctx, u.repo, func(tx pgx.Tx) error {
-		var err error
-		if updated, err = u.repo.UpdateTx(ctx, tx, existing); err != nil {
-			return fmt.Errorf("trip.usecase.Update: update trip in tx: %w", err)
+		stored, err := u.repo.LockForUpdateTx(ctx, tx, tripID)
+		if err != nil {
+			return err
+		}
+		next := *stored
+		next.Title = in.Title
+		next.Description = in.Description
+		if !keepDates {
+			next.StartDate, next.EndDate = in.StartDate, in.EndDate
+		}
+		next.BaseCurrency = in.BaseCurrency
+		if in.Budget != nil {
+			next.Budget = *in.Budget
+		}
+		if in.BudgetCategories != nil {
+			// Checked against the locked budget; still before the first write.
+			if err := validateBudgetCategories(in.BudgetCategories, next.Budget); err != nil {
+				return err
+			}
+			next.BudgetCategories = in.BudgetCategories
+		}
+		next.CoverImageURL = in.CoverImageURL
+		next.Notes = in.Notes
+
+		datesChanged := !stored.StartDate.Equal(next.StartDate) || !stored.EndDate.Equal(next.EndDate)
+		currencyChanged := stored.BaseCurrency != next.BaseCurrency
+
+		// The budget is stored in the base currency. The edit form resends it with
+		// every save, so an unchanged number means "keep my budget" and is converted;
+		// a number the user just changed is already in the new currency.
+		if currencyChanged {
+			if next.Budget == stored.Budget && stored.Budget > 0 {
+				if next.Budget, err = u.convertBudget(ctx, stored.BaseCurrency, next.BaseCurrency, stored.Budget); err != nil {
+					return err
+				}
+			}
+			if len(stored.BudgetCategories) > 0 && maps.Equal(next.BudgetCategories, stored.BudgetCategories) {
+				converted := make(map[string]float64, len(stored.BudgetCategories))
+				for k, v := range stored.BudgetCategories {
+					if converted[k], err = u.convertBudget(ctx, stored.BaseCurrency, next.BaseCurrency, v); err != nil {
+						return err
+					}
+				}
+				next.BudgetCategories = converted
+			}
+		}
+
+		if updated, err = u.repo.UpdateTx(ctx, tx, &next); err != nil {
+			return fmt.Errorf("update trip in tx: %w", err)
+		}
+		if offset := int(next.StartDate.Sub(stored.StartDate).Round(24*time.Hour) / (24 * time.Hour)); in.ShiftPlans && offset != 0 {
+			if err := u.repo.ShiftPlansTx(ctx, tx, tripID, offset, stored.StartDate, stored.EndDate); err != nil {
+				return err
+			}
 		}
 		if datesChanged {
-			if err := u.repo.ResizeDaysTx(ctx, tx, tripID, in.StartDate, in.EndDate); err != nil {
+			if err := u.repo.ResizeDaysTx(ctx, tx, tripID, next.StartDate, next.EndDate); err != nil {
 				return err
 			}
 		}
 		if currencyChanged {
-			if err := u.rebaser.RebaseTx(ctx, tx, tripID, in.BaseCurrency); err != nil {
-				return fmt.Errorf("trip.usecase.Update: rebase expenses: %w", err)
+			if err := u.rebaser.RebaseTx(ctx, tx, tripID, next.BaseCurrency); err != nil {
+				return fmt.Errorf("rebase expenses: %w", err)
 			}
 		}
 		return nil

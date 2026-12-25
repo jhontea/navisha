@@ -377,8 +377,53 @@ func TestUsecase_Update_SameCurrencySkipsRebase(t *testing.T) {
 	if len(rebaser.calls) != 0 {
 		t.Errorf("rebase called %v, want none", rebaser.calls)
 	}
-	if repo.beginTxCalls != 0 {
-		t.Errorf("tx opened although nothing structural changed")
+	// Even a title-only save runs in one locked transaction.
+	if repo.beginTxCalls != 1 || repo.commitCalls != 1 {
+		t.Errorf("tx begin/commit = %d/%d, want 1/1", repo.beginTxCalls, repo.commitCalls)
+	}
+	if got := strings.Join(repo.ops, ","); got != "lock,update" {
+		t.Errorf("ops = %s, want lock,update", got)
+	}
+}
+
+// What changed is decided on the locked row, not on the one read before the
+// lock: a save that matches what another save just stored resizes nothing.
+func TestUsecase_Update_ChangesComputedFromLockedRow(t *testing.T) {
+	setupCurrencies()
+	repo := newMockRepo()
+	repo.trips["t1"] = &Trip{ID: "t1", UserID: "user-1", StartDate: date(2026, 7, 1), EndDate: date(2026, 7, 3), BaseCurrency: "IDR"}
+	repo.locked = &Trip{ID: "t1", UserID: "user-1", StartDate: date(2026, 7, 2), EndDate: date(2026, 7, 6), BaseCurrency: "USD"}
+	rebaser := &mockRebaser{}
+	u := NewUsecase(repo, rebaser)
+
+	if _, err := u.Update(context.Background(), "user-1", "t1", UpdateInput{
+		Title: "x", StartDate: date(2026, 7, 2), EndDate: date(2026, 7, 6), BaseCurrency: "USD",
+	}); err != nil {
+		t.Fatalf("Update: %v", err)
+	}
+	if repo.resizeCalls != nil || len(rebaser.calls) != 0 {
+		t.Errorf("resize %v, rebase %v; want none", repo.resizeCalls, rebaser.calls)
+	}
+}
+
+// Budget categories are checked against the locked budget, and a rejected save
+// writes nothing.
+func TestUsecase_Update_BudgetCategoriesCheckedAgainstLockedBudget(t *testing.T) {
+	setupCurrencies()
+	repo := newMockRepo()
+	repo.trips["t1"] = &Trip{ID: "t1", UserID: "user-1", StartDate: date(2026, 7, 1), EndDate: date(2026, 7, 3), BaseCurrency: "IDR", Budget: 1000}
+	repo.locked = &Trip{ID: "t1", UserID: "user-1", StartDate: date(2026, 7, 1), EndDate: date(2026, 7, 3), BaseCurrency: "IDR", Budget: 100}
+	u := NewUsecase(repo, &mockRebaser{})
+
+	_, err := u.Update(context.Background(), "user-1", "t1", UpdateInput{
+		Title: "x", StartDate: date(2026, 7, 1), EndDate: date(2026, 7, 3), BaseCurrency: "IDR",
+		BudgetCategories: map[string]float64{"food": 500},
+	})
+	if !errors.Is(err, ErrInvalidBudget) {
+		t.Fatalf("err = %v, want ErrInvalidBudget", err)
+	}
+	if got := strings.Join(repo.ops, ","); got != "lock" || repo.commitCalls != 0 {
+		t.Errorf("ops = %s, commits = %d; want lock only, no commit", got, repo.commitCalls)
 	}
 }
 
@@ -639,5 +684,82 @@ func TestUsecase_Create_DayTitleTooLong(t *testing.T) {
 	}
 	if repo.beginTxCalls != 0 {
 		t.Errorf("BeginTx called before validation")
+	}
+}
+
+// No dates = keep the stored ones (read after the lock), even when another
+// save lengthened the trip after FindByID.
+func TestUsecase_Update_OmittedDatesKeepStored(t *testing.T) {
+	setupCurrencies()
+	repo := newMockRepo()
+	repo.trips["t1"] = &Trip{ID: "t1", UserID: "user-1", StartDate: date(2026, 7, 1), EndDate: date(2026, 7, 3), BaseCurrency: "IDR"}
+	repo.locked = &Trip{ID: "t1", UserID: "user-1", StartDate: date(2026, 7, 1), EndDate: date(2026, 7, 9), BaseCurrency: "IDR"}
+	u := NewUsecase(repo, &mockRebaser{})
+
+	got, err := u.Update(context.Background(), "user-1", "t1", UpdateInput{Title: "renamed", BaseCurrency: "IDR"})
+	if err != nil {
+		t.Fatalf("Update: %v", err)
+	}
+	if got.Title != "renamed" || !got.StartDate.Equal(date(2026, 7, 1)) || !got.EndDate.Equal(date(2026, 7, 9)) {
+		t.Errorf("got %q %v..%v, want renamed 2026-07-01..2026-07-09", got.Title, got.StartDate, got.EndDate)
+	}
+	if repo.resizeCalls != nil {
+		t.Errorf("resize calls = %v, want none", repo.resizeCalls)
+	}
+}
+
+func TestUsecase_Update_ShiftPlans(t *testing.T) {
+	setupCurrencies()
+	tests := []struct {
+		name       string
+		start, end time.Time
+		shift      bool
+		wantShift  string // empty = no shift
+		wantOps    string
+	}{
+		{"forward 31 then resize", date(2026, 8, 1), date(2026, 8, 3), true, "t1:+31 from 2026-07-01..2026-07-03", "lock,update,shift,resize"},
+		{"back one day, longer", date(2026, 6, 30), date(2026, 7, 5), true, "t1:-1 from 2026-07-01..2026-07-03", "lock,update,shift,resize"},
+		{"only the end moves", date(2026, 7, 1), date(2026, 7, 5), true, "", "lock,update,resize"},
+		{"same dates again", date(2026, 7, 1), date(2026, 7, 3), true, "", "lock,update"},
+		{"no flag", date(2026, 8, 1), date(2026, 8, 3), false, "", "lock,update,resize"},
+		{"no dates", time.Time{}, time.Time{}, true, "", "lock,update"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			repo := newMockRepo()
+			repo.trips["t1"] = &Trip{ID: "t1", UserID: "user-1", StartDate: date(2026, 7, 1), EndDate: date(2026, 7, 3), BaseCurrency: "IDR"}
+			u := NewUsecase(repo, &mockRebaser{})
+			if _, err := u.Update(context.Background(), "user-1", "t1", UpdateInput{
+				Title: "x", StartDate: tc.start, EndDate: tc.end, BaseCurrency: "IDR", ShiftPlans: tc.shift,
+			}); err != nil {
+				t.Fatalf("Update: %v", err)
+			}
+			if got := strings.Join(repo.shiftCalls, ";"); got != tc.wantShift {
+				t.Errorf("shift = %q, want %q", got, tc.wantShift)
+			}
+			if got := strings.Join(repo.ops, ","); got != tc.wantOps {
+				t.Errorf("ops = %s, want %s", got, tc.wantOps)
+			}
+		})
+	}
+}
+
+// Shorter and shifted with activities on a dropped day: the 409 rolls back the
+// shift too.
+func TestUsecase_Update_ShiftThenRejectedResizeRollsBack(t *testing.T) {
+	setupCurrencies()
+	repo := newMockRepo()
+	repo.trips["t1"] = &Trip{ID: "t1", UserID: "user-1", StartDate: date(2026, 7, 1), EndDate: date(2026, 7, 5), BaseCurrency: "IDR"}
+	repo.resizeErr = ErrDaysHaveActivities
+	u := NewUsecase(repo, &mockRebaser{})
+
+	_, err := u.Update(context.Background(), "user-1", "t1", UpdateInput{
+		Title: "x", StartDate: date(2026, 7, 2), EndDate: date(2026, 7, 4), BaseCurrency: "IDR", ShiftPlans: true,
+	})
+	if !errors.Is(err, ErrDaysHaveActivities) {
+		t.Fatalf("err = %v, want ErrDaysHaveActivities", err)
+	}
+	if repo.commitCalls != 0 || repo.rollbackCalls == 0 {
+		t.Errorf("commit/rollback = %d/%d, want 0/>0", repo.commitCalls, repo.rollbackCalls)
 	}
 }

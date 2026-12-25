@@ -50,6 +50,7 @@ type tripRequest struct {
 	BudgetCategories map[string]float64 `json:"budget_categories"`
 	CoverImageURL    string             `json:"cover_image_url"`
 	Notes            string             `json:"notes"`
+	ShiftPlans       bool               `json:"shift_plans"` // update only
 }
 
 func (h *Handler) Create(c echo.Context, userID string) error {
@@ -169,9 +170,13 @@ func (h *Handler) Update(c echo.Context, userID string) error {
 	if err := c.Bind(&req); err != nil {
 		return echo.NewHTTPError(http.StatusBadRequest, "invalid body")
 	}
-	start, end, err := parseDates(req.StartDate, req.EndDate)
-	if err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest, "invalid date format (expect YYYY-MM-DD)")
+	// No dates at all = keep the stored ones; zero times tell the usecase so.
+	var start, end time.Time
+	if req.StartDate != "" || req.EndDate != "" {
+		var err error
+		if start, end, err = parseDates(req.StartDate, req.EndDate); err != nil {
+			return echo.NewHTTPError(http.StatusBadRequest, "invalid date format (expect YYYY-MM-DD)")
+		}
 	}
 
 	t, err := h.usecase.Update(c.Request().Context(), userID, tripID, UpdateInput{
@@ -184,6 +189,7 @@ func (h *Handler) Update(c echo.Context, userID string) error {
 		BudgetCategories: req.BudgetCategories,
 		CoverImageURL:    req.CoverImageURL,
 		Notes:            req.Notes,
+		ShiftPlans:       req.ShiftPlans,
 	})
 	if err != nil {
 		return mapErr(err)
