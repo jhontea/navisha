@@ -3,7 +3,9 @@
 import type { ReactNode } from "react"
 import { useState, useTransition, ViewTransition } from "react"
 import { lazyPreload } from "@/lib/lazyPreload"
+import { isGoneError } from "@/lib/queryPersistence"
 import { startRouteProgress } from "@/lib/routeProgress"
+import { useOnline } from "@/lib/useOnline"
 import Link from "next/link"
 import { useParams, usePathname, useRouter } from "next/navigation"
 import { useQueryClient } from "@tanstack/react-query"
@@ -28,7 +30,7 @@ import { tripApi } from "@/features/trip/api"
 import { useDeleteTrip, useDuplicateTrip, useTripHero, useUpdateTrip } from "@/features/trip/hooks/useTrips"
 import { tripOverviewApi } from "@/features/trip/overview"
 import type { UpdateTripInput } from "@/features/trip/types"
-import { ApiError, isOfflineError } from "@/lib/api"
+import { isOfflineError } from "@/lib/api"
 import { toast } from "@/lib/toast"
 import { cn } from "@/lib/utils"
 
@@ -80,6 +82,9 @@ export function TripShell({ children }: { children: ReactNode }) {
     answer: (confirmed: boolean) => void
   } | null>(null)
   const queryClient = useQueryClient()
+  const online = useOnline()
+  // 403 too: the trip is no longer yours, and its saved copy is dropped the same way.
+  const isNotFound = isGoneError(error)
 
   // During persisted-query restoration there can briefly be no data while
   // isLoading is false. Keep the skeleton until data or a real error arrives.
@@ -107,8 +112,9 @@ export function TripShell({ children }: { children: ReactNode }) {
     )
   }
 
-  if (!trip) {
-    const isNotFound = error instanceof ApiError && error.status === 404
+  // A trip deleted on another device is gone even when a saved copy is still here. Deleting it
+  // from this page also refetches it to a 404, but isDeleting is already true by then.
+  if (!trip || (isNotFound && !isDeleting)) {
     return (
       <div className="mx-auto w-full max-w-xl px-edge py-6">
         <Card>
@@ -145,8 +151,9 @@ export function TripShell({ children }: { children: ReactNode }) {
     if (isDeleting) return
     deleteTrip(tripId, {
       onSuccess: () => {
-        // Closed right away (not held until /trips renders): nothing is left to click, and the
-        // refetch of the deleted trip keeps its cached data on 404, so no error state flashes.
+        // Closed right away (not held until /trips renders): nothing is left to click. The refetch
+        // of the deleted trip ends in a 404 after the mutation turned isPending into isSuccess
+        // (it starts in useDeleteTrip's onSuccess), so isDeleting stays true and "Trip not found" never shows.
         setConfirmDelete(false)
         toast("Trip deleted.")
         startRouteProgress()
@@ -264,11 +271,19 @@ export function TripShell({ children }: { children: ReactNode }) {
       />
       <TripTabBar tripId={tripId} slim={slim} />
 
-      {isError && (
+      {/* Offline, the OfflineBanner already says why nothing is new. */}
+      {isError && online && (
         <div className="mx-auto w-full max-w-max-width px-edge pt-4 md:pt-6">
           <Notice tone="warning" title="Showing the last loaded trip" className="mb-0">
             Recent changes may not be visible yet.
-            <Button type="button" variant="white" className="mt-3 flex" disabled={isFetching} onClick={() => void refetch()}>
+            {/* Every list on screen that failed, not just the trip: they show saved data without their own retry. */}
+            <Button
+              type="button"
+              variant="white"
+              className="mt-3 flex"
+              disabled={isFetching}
+              onClick={() => void queryClient.refetchQueries({ type: "active", predicate: (q) => q.state.status === "error" })}
+            >
               <RefreshCw className={cn(isFetching && "animate-spin")} aria-hidden="true" />
               {isFetching ? "Refreshing…" : "Refresh"}
             </Button>

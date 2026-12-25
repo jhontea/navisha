@@ -122,5 +122,5 @@ export function useTripLocations(tripId: string, days: Day[]): TripLocationsResu
     return { ...base, points }
   })
 
-  return { isLoading: query.isLoading, isError: query.isError, byDay, unpinned }
+  return { isLoading: query.isLoading, isError: query.isError && !query.data, byDay, unpinned }
 }

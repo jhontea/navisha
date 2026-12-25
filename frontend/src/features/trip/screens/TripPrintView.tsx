@@ -206,10 +206,11 @@ export function TripPrintView() {
   const transports = useTransportations(tripId)
   const stays = useAccommodations(tripId)
   const queries = [trip, activities, transports, stays]
-  const ready = queries.every((q) => q.data)
-  const failed = !ready && queries.some((q) => q.isError)
-  // Any of the four can answer first; all of them say 404 or 403 for a trip you cannot open.
+  // Any of the four can answer first; all of them say 404 or 403 for a trip you cannot open,
+  // even when a saved copy of it is still here.
   const notFound = queries.some(({ error }) => error instanceof ApiError && (error.status === 404 || error.status === 403))
+  const ready = !notFound && queries.every((q) => q.data)
+  const failed = queries.some((q) => q.isError && !q.data)
   const printed = useRef(false)
 
   useEffect(() => {
@@ -234,7 +235,7 @@ export function TripPrintView() {
     </div>
   )
 
-  if (failed && notFound) {
+  if (notFound) {
     return (
       <StatusPage
         sticker="beach"
