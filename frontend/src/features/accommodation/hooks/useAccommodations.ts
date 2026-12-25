@@ -13,6 +13,7 @@ import type {
 } from "../types"
 import type { TripOverviewResponse } from "@/features/trip/overview"
 import { flashRow } from "@/lib/rowFlash"
+import { addToLoadedList } from "@/lib/listCache"
 
 const listKey = (tripId: string) =>
   ["accommodations", "list", tripId] as const
@@ -42,9 +43,7 @@ export function useCreateAccommodation(tripId: string) {
       accommodationApi.create(tripId, input),
     onSuccess: (created) => {
       flashRow(created.id)
-      qc.setQueryData<AccommodationListResponse>(listKey(tripId), (current) => ({
-        items: current ? [...current.items, created] : [created],
-      }))
+      qc.setQueryData<AccommodationListResponse>(listKey(tripId), (current) => addToLoadedList(current, (items) => [...items, created]))
       updateOverviewCount(qc, tripId, 1)
       qc.invalidateQueries({ queryKey: listKey(tripId), refetchType: 'active' })
       // Invalidate expense summary + list so budget page reflects new cost immediately

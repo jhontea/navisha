@@ -68,7 +68,8 @@ export function Providers({ children }: { children: React.ReactNode }) {
   // Back online after a real offline spell: refresh what is on screen once.
   // refetchOnReconnect stays off because iOS fires "online" on every tab resume.
   useEffect(() => {
-    let wentOffline = false
+    // Opened offline: queries failed (TanStack starts "online"), so the first "online" refetches too.
+    let wentOffline = !navigator.onLine
     const onOffline = () => (wentOffline = true)
     const onOnline = () => {
       if (!wentOffline) return

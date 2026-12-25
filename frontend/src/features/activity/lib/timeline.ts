@@ -195,3 +195,18 @@ export function interleaveTimeline<
 export function stayShownTime(item: { at?: string; aroundTravel?: boolean }): string | null {
   return item.aroundTravel ? null : (item.at ?? null)
 }
+
+/** Why part of a day is not on screen: no connection, or the server failed. */
+export type DayLoadFailure = "offline" | "error" | null
+
+/**
+ * A query with nothing to show that will not get data by itself: it failed, or
+ * it waits for a connection (paused). Old data that failed to refresh still counts as loaded.
+ */
+export function dayLoadFailure(
+  queries: { data: unknown; isError: boolean; fetchStatus: string }[],
+  online: boolean,
+): DayLoadFailure {
+  const missing = queries.some((q) => q.data === undefined && (q.isError || q.fetchStatus === "paused"))
+  return missing ? (online ? "error" : "offline") : null
+}

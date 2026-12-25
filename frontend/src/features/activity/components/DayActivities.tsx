@@ -40,6 +40,7 @@ import {
 } from "../hooks/useActivities"
 import { useDayTimeline } from "../hooks/useDayTimeline"
 import { DayActivitiesSkeleton } from "./DayActivitiesSkeleton"
+import { DayLoadNotice } from "./DayLoadNotice"
 import { useActivitySelection } from "../hooks/useActivitySelection"
 import { useTripTravel } from "../hooks/useTripTravel"
 import { useItineraryFocus } from "../ItineraryFocus"
@@ -98,7 +99,7 @@ export function DayActivities({
 }: Props) {
   const qc = useQueryClient()
   const timeline = useDayTimeline(tripId, dayId, date)
-  const { isLoading, staticItems, overlapByActivity } = timeline
+  const { isLoading, failure, staticItems, overlapByActivity } = timeline
   const pendingDeletes = usePendingDeletes()
   const activities = timeline.activities.filter((a) => !pendingDeletes.has(a.id))
   const selection = useActivitySelection(activities, selectMode, onSelectModeChange)
@@ -269,7 +270,9 @@ export function DayActivities({
   const entries = interleaveTimeline(activities, staticItems)
   const rows = entries.map(dayRow)
   const isToday = date === toLocalISODate(now)
-  const { done, current } = dayProgress(rows, isToday && !selectMode ? now.toTimeString().slice(0, 5) : null)
+  // A part that did not load could be the plan going on now, or fill a gap: no progress, no gaps.
+  const showProgress = isToday && !selectMode && !failure
+  const { done, current } = dayProgress(rows, showProgress ? now.toTimeString().slice(0, 5) : null)
 
   const renderEntry = (entry: TimelineEntry, key: string) => {
     const state = { done: done.has(key), nowLabel: current?.key === key ? current.label : undefined }
@@ -318,6 +321,8 @@ export function DayActivities({
         />
       )}
 
+      {failure && <DayLoadNotice failure={failure} partial={entries.length > 0} onRetry={timeline.retry} />}
+
       {overlapByActivity.size > 0 && (
         <Notice tone="warning" icon={Clock} title={`${overlapByActivity.size} activities overlap in time`} className="mb-0">
           Keep them if that is intentional.
@@ -327,7 +332,7 @@ export function DayActivities({
       {/* One wrapper, so the gap is not added to a leaving copy (it would jump at unmount). */}
       <div>
         <AnimatePresence initial={false}>
-          {entries.length === 0 ? (
+          {failure && entries.length === 0 ? null : entries.length === 0 ? (
             <Collapse key="empty">
               <Card className="flex flex-col items-center gap-2 py-8 text-center">
                 <Sticker name="pin" className="size-16 md:size-16" />
@@ -363,7 +368,7 @@ export function DayActivities({
                       {entries.map((entry, i) => {
                         const row = rows[i]
                         const leg = selectMode ? undefined : legBetween(legs, entry, entries[i + 1])
-                        const gap = isToday && !selectMode && !done.has(row.key) ? gapBetween(row, rows[i + 1]) : null
+                        const gap = showProgress && !done.has(row.key) ? gapBetween(row, rows[i + 1]) : null
                         const last = i === entries.length - 1
                         return (
                           <Collapse key={row.key} instant={dragging}>

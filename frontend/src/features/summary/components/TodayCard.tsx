@@ -3,11 +3,10 @@
 import Link from "next/link"
 import { MapIcon } from "lucide-react"
 
-import { LoadError } from "@/components/LoadError"
 import { buttonVariants } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
+import { DayLoadNotice } from "@/features/activity/components/DayLoadNotice"
 import { EntryArt } from "@/features/activity/components/timeline/EntryArt"
-import { useActivities } from "@/features/activity/hooks/useActivities"
 import { useDayTimeline } from "@/features/activity/hooks/useDayTimeline"
 import { dayProgress, dayRow } from "@/features/activity/lib/dayRow"
 import { interleaveTimeline } from "@/features/activity/lib/timeline"
@@ -23,18 +22,16 @@ const MAX_STOPS = 3
 /** Today at a glance, or the first day of a trip that has not started. */
 export function TodayCard({ trip, day }: { trip: TripDetail; day: Day }) {
   const timeline = useDayTimeline(trip.id, day.id, day.date)
-  // The timeline reads a failed day as an empty one.
-  const plans = useActivities(day.id)
-  const failed = plans.isError && !plans.data
   const now = useNow()
   if (timeline.isLoading) return <TodaySkeleton />
 
   const isToday = day.date === toLocalISODate(now)
   const items = interleaveTimeline(timeline.activities, timeline.staticItems).map((entry) => ({ entry, row: dayRow(entry) }))
   const timed = items.filter((i) => i.row.start)
-  const { current } = dayProgress(items.map((i) => i.row), isToday ? now.toTimeString().slice(0, 5) : null)
+  // A part that did not load could be the plan going on now: then from the first plan.
+  const { current } = dayProgress(items.map((i) => i.row), isToday && !timeline.failure ? now.toTimeString().slice(0, 5) : null)
   // From the plan going on now; at the end of the day, its last ones.
-  const next = isToday ? timed.findIndex((i) => i.row.key === current?.key) : 0
+  const next = isToday && !timeline.failure ? timed.findIndex((i) => i.row.key === current?.key) : 0
   const over = isToday && timed.length > 0 && next === -1
   const from = Math.max(0, Math.min(next === -1 ? Infinity : next, timed.length - MAX_STOPS))
   const stops = timed.slice(from, from + MAX_STOPS)
@@ -53,7 +50,7 @@ export function TodayCard({ trip, day }: { trip: TripDetail; day: Day }) {
         <span className="inline-block rounded-full bg-card px-3 py-1 text-xs font-extrabold text-primary-soft-foreground">
           {isToday ? `Day ${day.day_number} of ${metrics.totalDays} · Today` : `${tripTimingLabel(metrics)} · Day ${day.day_number}`}
         </span>
-        {!failed && stops.length > 0 && (
+        {stops.length > 0 && (
           <ol aria-hidden="true" className="flex px-1 pt-4 pb-1 md:px-5 md:pb-3">
             {stops.map(({ entry, row }, i) => (
               <li
@@ -85,10 +82,9 @@ export function TodayCard({ trip, day }: { trip: TripDetail; day: Day }) {
             {day.title || `Day ${day.day_number}`}
           </h2>
         </div>
-        {failed ? (
-          <LoadError title="Couldn’t load the plans for this day" retrying={plans.isFetching} onRetry={() => void plans.refetch()} />
-        ) : over || stops.length === 0 ? (
-          <p className="text-base leading-relaxed text-foreground">{text}</p>
+        {timeline.failure && <DayLoadNotice failure={timeline.failure} partial={items.length > 0} onRetry={timeline.retry} />}
+        {over || stops.length === 0 ? (
+          !timeline.failure && <p className="text-base leading-relaxed text-foreground">{text}</p>
         ) : (
           <ol className="grid gap-1.5 text-base text-foreground">
             {stops.map(({ row }) => (

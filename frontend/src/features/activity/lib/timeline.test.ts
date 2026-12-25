@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 
 import type { Accommodation } from "@/features/accommodation/types"
 import type { Transportation } from "@/features/transportation/types"
-import { buildStaticItems, dateMatches, extractDate, extractTime, interleaveTimeline, stayShownTime, toSortKey } from "./timeline"
+import { buildStaticItems, dateMatches, dayLoadFailure, extractDate, extractTime, interleaveTimeline, stayShownTime, toSortKey } from "./timeline"
 
 const transport = (id: string, departure: string) =>
   ({ id, type: "flight", departure_datetime: departure }) as unknown as Transportation
@@ -184,5 +184,30 @@ describe("timeline with public shared-trip records", () => {
       "accommodation:s1",
       "museum",
     ])
+  })
+})
+
+describe("dayLoadFailure", () => {
+  const loaded = { data: { items: [] }, isError: false, fetchStatus: "idle" }
+  const failed = { data: undefined, isError: true, fetchStatus: "idle" }
+  const paused = { data: undefined, isError: false, fetchStatus: "paused" }
+  const loading = { data: undefined, isError: false, fetchStatus: "fetching" }
+  const disabled = { data: undefined, isError: false, fetchStatus: "idle" }
+
+  it("is null when every part loaded, is loading, or is not asked for", () => {
+    expect(dayLoadFailure([loaded, loaded, loaded], true)).toBeNull()
+    expect(dayLoadFailure([loading, loaded, loaded], false)).toBeNull()
+    expect(dayLoadFailure([disabled, loaded, loaded], true)).toBeNull()
+  })
+
+  it("keeps old data that failed to refresh as loaded", () => {
+    expect(dayLoadFailure([{ ...loaded, isError: true }, loaded, loaded], true)).toBeNull()
+  })
+
+  it("names a failed or paused part, by connection", () => {
+    expect(dayLoadFailure([failed, loaded, loaded], true)).toBe("error")
+    expect(dayLoadFailure([failed, loaded, loaded], false)).toBe("offline")
+    expect(dayLoadFailure([paused, loaded, loaded], false)).toBe("offline")
+    expect(dayLoadFailure([loaded, failed, loaded], true)).toBe("error")
   })
 })

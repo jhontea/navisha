@@ -18,6 +18,7 @@ import { replaceTripActivity } from "../lib/tripActivities"
 import type { TripOverviewResponse } from "@/features/trip/overview"
 import { flashRow } from "@/lib/rowFlash"
 import { insertAtOrderIndex, isSortedByStartTime, sortByStartTime } from "../lib/order"
+import { addToLoadedList } from "@/lib/listCache"
 
 const listKey = (dayId: string) => ["activities", "list", dayId] as const
 
@@ -59,9 +60,8 @@ export function useCreateActivity(dayId: string, tripId: string) {
     onSuccess: (created) => {
       flashRow(created.id)
       // The server slots it in by start time, shifting later activities.
-      qc.setQueryData<ActivityListResponse>(listKey(dayId), (current) => ({
-        items: current ? insertAtOrderIndex(current.items, created) : [created],
-      }))
+      // A list that never loaded stays empty (not "[created]", a whole day); the refetch below fills it.
+      qc.setQueryData<ActivityListResponse>(listKey(dayId), (current) => addToLoadedList(current, (items) => insertAtOrderIndex(items, created)))
       qc.invalidateQueries({ queryKey: listKey(dayId), refetchType: "active" })
       updateOverviewActivityCount(qc, tripId, dayId, 1)
       invalidateActivityViews(qc, dayId, tripId)
