@@ -7,8 +7,10 @@ import { Loader2, Sparkles } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Sticker } from "@/components/Sticker"
 import { panelActionsClass } from "@/components/ui/dialog"
+import { NativeSelect } from "@/components/NativeSelect"
 import { Textarea } from "@/components/ui/textarea"
 import { GeneratingIndicator } from "@/components/GeneratingIndicator"
+import { useSummaryLanguage } from "@/features/summary/hooks/useTripSummary"
 import { tripApi } from "@/features/trip/api"
 import type { ActivityDraft, DayPreview, TripDraft } from "@/features/trip/types"
 import { resolveDraftLocations } from "@/features/trip/lib/resolveDraftLocations"
@@ -67,6 +69,8 @@ export function DayAIPlanner({
   onClose,
 }: Props) {
   const createBatch = useCreateActivitiesBatch(dayId, tripId)
+  // Shared with the Summary language pick, remembered by this browser.
+  const [language, setLanguage] = useSummaryLanguage()
   const [instruction, setInstruction] = useState("")
   const [selectedIntents, setSelectedIntents] = useState<Set<string>>(new Set())
   const [preview, setPreview] = useState<DayPreview | null>(null)
@@ -95,7 +99,7 @@ export function DayAIPlanner({
         selectedIntentInstruction,
         ...(customInstruction ? [customInstruction] : []),
       ].filter(Boolean).join(" ")
-      const nextPreview = await tripApi.generateDayPreview(tripId, dayId, combinedInstruction)
+      const nextPreview = await tripApi.generateDayPreview(tripId, dayId, combinedInstruction, language)
       setPreview(nextPreview)
       setSelectedKeys(new Set(nextPreview.activities.map(suggestionKey)))
     } catch (error) {
@@ -229,6 +233,20 @@ export function DayAIPlanner({
               aria-label="Additional AI planning details"
               rows={2}
             />
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <label htmlFor="day-plan-language" className="text-sm font-extrabold">
+                Write it in
+              </label>
+              <NativeSelect
+                id="day-plan-language"
+                value={language}
+                onChange={(e) => setLanguage(e.target.value === "en" ? "en" : "id")}
+                className="w-auto"
+              >
+                <option value="id">Indonesian</option>
+                <option value="en">English</option>
+              </NativeSelect>
+            </div>
             <div className="flex flex-wrap items-center justify-between gap-3">
               <span className="text-sm text-muted-foreground tabular-nums">
                 {hasPlanningInput
