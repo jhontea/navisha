@@ -35,11 +35,10 @@ export function BudgetScreen() {
   // A failure throws to BudgetForm, which shows it inline.
   const saveBudget = async ({ budget, budgetCategories }: BudgetFormValues) => {
     if (!trip) return
+    // No dates: they stay as saved, even if this page is stale.
     await updateTrip({
       title: trip.title,
       description: trip.description,
-      start_date: trip.start_date,
-      end_date: trip.end_date,
       base_currency: trip.base_currency,
       budget,
       budget_categories: budgetCategories,
