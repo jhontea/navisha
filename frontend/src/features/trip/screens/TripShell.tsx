@@ -19,7 +19,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { TripHeader } from "@/features/trip/components/TripHeader"
 import { TripTabBar } from "@/features/trip/components/TripTabBar"
 import { TripMapSkeleton } from "@/features/map/components/TripMapSkeleton"
-import { daysOutsideRange, formatDayNumbers } from "@/features/trip/lib/dates"
+import { droppedDays, formatDayNumbers } from "@/features/trip/lib/dates"
 import { buildTripIcs, icsFileName } from "@/features/trip/lib/ics"
 import { activityApi } from "@/features/activity/api"
 import { accommodationApi } from "@/features/accommodation/api"
@@ -209,10 +209,11 @@ export function TripShell({ children }: { children: ReactNode }) {
     }
   }
 
-  // Shorter dates delete the days left outside. The server refuses when one still has
+  // New dates delete the days left outside. The server refuses when one still has
   // activities, but drops titles and notes silently, so ask before those go.
+  // Always read the saved days: a stale page may not show days added elsewhere.
   const confirmDroppedDays = async (input: UpdateTripInput) => {
-    if (input.start_date <= trip.start_date && input.end_date >= trip.end_date) return true
+    if (!input.start_date || !input.end_date) return true
     setCheckingDays(true)
     let overview
     try {
@@ -220,7 +221,13 @@ export function TripShell({ children }: { children: ReactNode }) {
     } finally {
       setCheckingDays(false)
     }
-    const dropped = daysOutsideRange(overview.trip.days, input.start_date, input.end_date)
+    const dropped = droppedDays(
+      overview.trip.days,
+      overview.trip.start_date,
+      input.start_date,
+      input.end_date,
+      !!input.shift_plans,
+    )
     if (dropped.some((day) => overview.activity_count_by_day[day.id] > 0)) return true
     if (!dropped.some((day) => day.title || day.notes)) return true
     return new Promise<boolean>((resolve) =>
@@ -285,7 +292,11 @@ export function TripShell({ children }: { children: ReactNode }) {
           isSubmitting={isUpdating || checkingDays}
           onCancel={() => setEditOpen(false)}
           // A failure throws to TripForm, which shows it inline.
-          onSubmit={async (input) => {
+          onSubmit={async ({ start_date, end_date, ...rest }, dates) => {
+            // Unchanged dates stay out, so a stale page cannot undo dates saved elsewhere.
+            const input: UpdateTripInput = dates.changed
+              ? { ...rest, start_date, end_date, ...(dates.shift && { shift_plans: true }) }
+              : rest
             if (!(await confirmDroppedDays(input))) return
             await updateTrip(input)
             setEditOpen(false)

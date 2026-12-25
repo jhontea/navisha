@@ -68,3 +68,29 @@ export function formatDayNumbers(numbers: number[]) {
   )
   return new Intl.ListFormat("en-GB").format(parts)
 }
+
+/**
+ * D2: "Move plans with the dates" starts ticked when the trip keeps its length
+ * or the new dates do not overlap the old ones.
+ */
+export function shiftsByDefault(oldStart: string, oldEnd: string, start: string, end: string) {
+  const sameLength = getInclusiveDayCount(oldStart, oldEnd) === getInclusiveDayCount(start, end)
+  return sameLength || end < oldStart || start > oldEnd
+}
+
+/**
+ * Saved days a save would delete. Moved with the dates, the first days are kept and the
+ * last ones cut; otherwise every day outside the new dates goes.
+ * `savedStart` is the stored start date, which a stale page may not show.
+ */
+export function droppedDays<T extends { date: string }>(
+  days: T[],
+  savedStart: string,
+  start: string,
+  end: string,
+  shift: boolean,
+) {
+  if (!shift) return daysOutsideRange(days, start, end)
+  const length = getInclusiveDayCount(start, end) ?? 0
+  return daysOutsideRange(days, savedStart, addDaysISO(savedStart, length - 1))
+}

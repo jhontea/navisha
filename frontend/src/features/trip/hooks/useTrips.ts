@@ -18,6 +18,7 @@ import type {
   TripListResponse,
 } from "../types"
 import type { TripOverviewResponse } from "../overview"
+import { tripWeatherKey } from "../weather"
 import type { InfiniteData } from "@tanstack/react-query"
 import { ApiError } from "@/lib/api"
 
@@ -165,6 +166,10 @@ export function useUpdateTrip(id: string) {
       qc.invalidateQueries({ queryKey: ["trips", "travel", id] })
       qc.invalidateQueries({ queryKey: ["expenses", "list", id], refetchType: "active" })
       qc.invalidateQueries({ queryKey: ["expenses", "summary", id], refetchType: "active" })
+      // Plans that moved with the dates: bookings, and weather (its key has no dates).
+      qc.invalidateQueries({ queryKey: ["transportations", "list", id], refetchType: "active" })
+      qc.invalidateQueries({ queryKey: ["accommodations", "list", id], refetchType: "active" })
+      qc.invalidateQueries({ queryKey: tripWeatherKey(id) })
     },
   })
 }

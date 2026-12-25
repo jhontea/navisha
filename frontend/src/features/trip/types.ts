@@ -42,7 +42,12 @@ export interface CreateTripInput {
   notes?: string
 }
 
-export type UpdateTripInput = CreateTripInput
+/** Dates left out stay as saved; `shift_plans` moves days, bookings and planned expenses with a new start date. */
+export type UpdateTripInput = Omit<CreateTripInput, "start_date" | "end_date"> & {
+  start_date?: string
+  end_date?: string
+  shift_plans?: boolean
+}
 
 export interface Day {
   id: string

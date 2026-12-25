@@ -19,9 +19,10 @@ import { useSaveError } from "@/components/forms/useSaveError"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { cn } from "@/lib/utils"
-import { getInclusiveDayCount } from "../lib/dates"
+import { getInclusiveDayCount, shiftsByDefault } from "../lib/dates"
 import type { CreateTripInput, Trip } from "../types"
 import { canRenderTripCover, getDefaultTripCover } from "../lib/cover"
+import { ShiftPlansRow } from "./ShiftPlansRow"
 import { AIPlanLink, TripPreview } from "./TripPreview"
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
@@ -66,9 +67,15 @@ const schema = z
 
 type FormValues = z.infer<typeof schema>
 
+/** Edit trip only: whether the dates differ from when the form opened, and if plans move with them. */
+export interface TripDatesChange {
+  changed: boolean
+  shift: boolean
+}
+
 interface Props {
   initial?: Trip
-  onSubmit: (input: CreateTripInput) => Promise<unknown>
+  onSubmit: (input: CreateTripInput, dates: TripDatesChange) => Promise<unknown>
   onCancel: () => void
   isSubmitting: boolean
   submitLabel?: string
@@ -80,6 +87,10 @@ export function TripForm({ initial, onSubmit, onCancel, isSubmitting, submitLabe
     initial?.cover_image_url ?? null
   )
   const isNew = !initial
+  // The values the form opened with, not `initial`: the trip can refetch while the form is open.
+  const [opened] = useState(() => buildDefaults(initial))
+  // null until the user taps "Move plans with the dates"; until then D2 picks.
+  const [shiftChoice, setShiftChoice] = useState<boolean | null>(null)
 
   const { data: currencyData, isLoading: currenciesLoading } = useSupportedCurrencies()
   const currencies = currencyData?.supported ?? []
@@ -97,12 +108,16 @@ export function TripForm({ initial, onSubmit, onCancel, isSubmitting, submitLabe
     resolver: zodResolver(schema),
     // useErrorSummary moves focus: the date fields are hidden, so the form cannot do it.
     shouldFocusError: false,
-    defaultValues: buildDefaults(initial),
+    defaultValues: opened,
   })
 
   const startDate = useWatch({ control, name: "start_date" })
   const endDate = useWatch({ control, name: "end_date" })
   const tripDuration = getInclusiveDayCount(startDate, endDate)
+  const datesChanged = startDate !== opened.start_date || endDate !== opened.end_date
+  const showShift = !isNew && startDate !== opened.start_date && tripDuration !== null
+  const shift =
+    showShift && (shiftChoice ?? shiftsByDefault(opened.start_date, opened.end_date, startDate, endDate))
   const title = useWatch({ control, name: "title" })
   const destination = useWatch({ control, name: "destination" }) ?? ""
   const baseCurrency = useWatch({ control, name: "base_currency" })
@@ -122,20 +137,23 @@ export function TripForm({ initial, onSubmit, onCancel, isSubmitting, submitLabe
     )
 
   const submit = (values: FormValues) => guardSave(() =>
-    onSubmit({
-      title: values.title,
-      description: values.destination ?? "",
-      start_date: values.start_date,
-      end_date: values.end_date,
-      base_currency: values.base_currency,
-      budget: values.budget ? Number(unformatAmountInput(values.budget)) : 0,
-      cover_image_url:
-        coverPreview && !coverPreview.startsWith("blob:")
-          ? coverPreview
-          : getDefaultTripCover(values.destination),
-      // No field edits notes; pass the existing value through so saving an edit keeps it.
-      notes: values.notes ?? "",
-    }),
+    onSubmit(
+      {
+        title: values.title,
+        description: values.destination ?? "",
+        start_date: values.start_date,
+        end_date: values.end_date,
+        base_currency: values.base_currency,
+        budget: values.budget ? Number(unformatAmountInput(values.budget)) : 0,
+        cover_image_url:
+          coverPreview && !coverPreview.startsWith("blob:")
+            ? coverPreview
+            : getDefaultTripCover(values.destination),
+        // No field edits notes; pass the existing value through so saving an edit keeps it.
+        notes: values.notes ?? "",
+      },
+      { changed: datesChanged, shift },
+    ),
   )
 
   const form = (
@@ -245,6 +263,15 @@ export function TripForm({ initial, onSubmit, onCancel, isSubmitting, submitLabe
           <FormFieldError id="travel-dates-error">
             {errors.start_date?.message || errors.end_date?.message}
           </FormFieldError>
+          {showShift && (
+            <ShiftPlansRow
+              from={opened.start_date}
+              to={startDate}
+              checked={shift}
+              onToggle={() => setShiftChoice(!shift)}
+              disabled={isSubmitting}
+            />
+          )}
         </div>
 
         <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-2 md:gap-3">
