@@ -58,7 +58,10 @@ export function LocationFields({
 
   useEffect(() => {
     // The place search forwards no ref, so RHF setFocus cannot reach it.
-    if (needsReview) document.getElementById("activity-location")?.focus()
+    if (!needsReview) return
+    // A frame later: the sheet records its opener after this effect, and focusing now leaves Escape nothing to return to.
+    const frame = requestAnimationFrame(() => document.getElementById("activity-location")?.focus())
+    return () => cancelAnimationFrame(frame)
   }, [needsReview])
 
   const v = getValues()
