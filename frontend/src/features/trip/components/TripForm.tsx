@@ -89,7 +89,7 @@ export function TripForm({ initial, onSubmit, onCancel, isSubmitting, submitLabe
   const isNew = !initial
   // The values the form opened with, not `initial`: the trip can refetch while the form is open.
   const [opened] = useState(() => buildDefaults(initial))
-  // null until the user taps "Move plans with the dates"; until then D2 picks.
+  // null until the user taps "Move plans with the dates"; until then shiftsByDefault picks.
   const [shiftChoice, setShiftChoice] = useState<boolean | null>(null)
 
   const { data: currencyData, isLoading: currenciesLoading } = useSupportedCurrencies()

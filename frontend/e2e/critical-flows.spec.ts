@@ -110,7 +110,7 @@ test.describe("critical flows", () => {
     }
     const [day1] = await days()
     const created = await page.request.post(`${API}/days/${day1.id}/activities`, {
-      data: { type: "note", title: "Visit the night market", payload: {} },
+      data: { type: "note", title: "Visit the night market", payload: { content: "Bring cash." } },
     })
     expect(created.ok(), await created.text()).toBeTruthy()
 
@@ -118,7 +118,7 @@ test.describe("critical flows", () => {
     await page.goto(`/trips/${tripId}`)
     await page.getByRole("button", { name: "Actions for Visit the night market" }).click()
     await page.getByRole("menuitem", { name: "Move to another day" }).click()
-    await page.getByRole("dialog").getByRole("button", { name: /^Day 2,/ }).click()
+    await page.getByRole("dialog").getByRole("button", { name: /^Day 2\b/ }).click()
     await expect(page.getByRole("dialog")).toBeHidden()
 
     // Same length, one day later: "Move plans with the dates" starts ticked.

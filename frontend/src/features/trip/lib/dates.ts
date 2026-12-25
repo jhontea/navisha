@@ -70,7 +70,7 @@ export function formatDayNumbers(numbers: number[]) {
 }
 
 /**
- * D2: "Move plans with the dates" starts ticked when the trip keeps its length
+ * "Move plans with the dates" starts ticked when the trip keeps its length
  * or the new dates do not overlap the old ones.
  */
 export function shiftsByDefault(oldStart: string, oldEnd: string, start: string, end: string) {
