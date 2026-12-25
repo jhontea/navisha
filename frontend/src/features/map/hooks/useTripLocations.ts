@@ -4,7 +4,7 @@ import type { StickerName } from "@/components/Sticker"
 import { useAccommodations } from "@/features/accommodation/hooks/useAccommodations"
 import { useTripActivities } from "@/features/activity/hooks/useActivities"
 import { dayRow } from "@/features/activity/lib/dayRow"
-import type { LocationPayload } from "@/features/activity/types"
+import type { Activity, LocationPayload } from "@/features/activity/types"
 import { useTransportations } from "@/features/transportation/hooks/useTransportations"
 import { buildMapsDirectionsToUrl, hasValidCoords } from "@/features/trip/lib/mapsUrl"
 import type { Day } from "@/features/trip/types"
@@ -48,6 +48,8 @@ export interface UnpinnedPlace {
   title: string
   time: string | null
   sticker: StickerName
+  /** Opened in the edit form by "Place it". */
+  activity: Activity
 }
 
 export interface TripLocationsResult {
@@ -100,7 +102,7 @@ export function useTripLocations(tripId: string, days: Day[]): TripLocationsResu
       const place = { ...base, title: a.title, time: row.start, sticker: row.sticker ?? "pin" }
       if (!hasValidCoords(p.lat, p.lng)) {
         if (p.location_verification === "needs_review") {
-          unpinned.push({ ...place, id: a.id })
+          unpinned.push({ ...place, id: a.id, activity: a })
           continue
         }
         if (!p.location_name?.trim()) continue // nothing to pin or geocode

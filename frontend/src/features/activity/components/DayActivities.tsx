@@ -16,12 +16,10 @@ import { AnimatePresence } from "motion/react"
 import { Clock, Plus, Sparkles } from "lucide-react"
 
 import { Collapse } from "@/components/Collapse"
-import { ConfirmDialog } from "@/components/ConfirmDialog"
 import { Notice } from "@/components/Notice"
 import { ResponsiveSheet } from "@/components/ResponsiveSheet"
 import { useSaveError } from "@/components/forms/useSaveError"
 import { ApiError } from "@/lib/api"
-import { sheetCloseAction } from "@/lib/discardGuard"
 import { Sticker } from "@/components/Sticker"
 import { cn } from "@/lib/utils"
 import { scheduleDelete, UNDO_WINDOW_MS, usePendingDeletes } from "@/lib/pendingDeletes"
@@ -35,12 +33,10 @@ import { toLocalISODate } from "@/features/trip/lib/status"
 import type { Day } from "@/features/trip/types"
 import { useNow } from "@/lib/useNow"
 import {
-  useCreateActivity,
   useDeleteActivity,
   useMoveActivities,
   useReorderActivities,
   useToggleTodoItem,
-  useUpdateActivity,
 } from "../hooks/useActivities"
 import { useDayTimeline } from "../hooks/useDayTimeline"
 import { DayActivitiesSkeleton } from "./DayActivitiesSkeleton"
@@ -51,8 +47,8 @@ import { reorderAnnouncements, reorderInstructions } from "../lib/order"
 import { dayProgress, dayRow, gapBetween } from "../lib/dayRow"
 import { interleaveTimeline, type TimelineEntry } from "../lib/timeline"
 import { legBetween, legsByPair } from "../lib/travel"
-import type { Activity, ActivityListResponse, CreateActivityInput } from "../types"
-import { ActivityForm } from "./ActivityForm"
+import type { Activity, ActivityListResponse } from "../types"
+import { ActivityFormSheet } from "./ActivityFormSheet"
 import { DayAIPlanner } from "./DayAIPlanner"
 import { DayPickerSheet } from "./DayPickerSheet"
 import { ActivitySelectToolbar } from "./timeline/ActivitySelectToolbar"
@@ -120,22 +116,7 @@ export function DayActivities({
   const refocusIdRef = useRef<string | null>(null)
   // dnd-kit's own live region goes with the remount, so the drop is announced here.
   const [dropStatus, setDropStatus] = useState("")
-  // Closing the activity sheet with X / Escape asks first when input was typed.
-  const [formDirty, setFormDirty] = useState(false)
-  const [confirmDiscard, setConfirmDiscard] = useState(false)
-  const closeSheet = () => {
-    setSheet(null)
-    setFormDirty(false)
-    setConfirmDiscard(false)
-  }
-  const requestCloseFormSheet = () => {
-    if (sheetCloseAction(formDirty) === "confirm") setConfirmDiscard(true)
-    else closeSheet()
-  }
-
-  const createMut = useCreateActivity(dayId, tripId)
   const toggleTodo = useToggleTodoItem(dayId, tripId)
-  const updateMut = useUpdateActivity(sheet?.mode === "edit" ? sheet.activity.id : "", dayId, tripId)
   const deleteMut = useDeleteActivity(dayId, tripId)
   const reorderMut = useReorderActivities(dayId, tripId)
   const moveMut = useMoveActivities(dayId, tripId)
@@ -420,53 +401,14 @@ export function DayActivities({
         </div>
       )}
 
-      <ResponsiveSheet
-        open={sheet?.mode === "add" || sheet?.mode === "edit"}
-        onOpenChange={(open) => !open && requestCloseFormSheet()}
-        title={sheet?.mode === "edit" ? "Edit activity" : `Add activity to Day ${dayNumber}`}
-      >
-        {sheet?.mode === "add" && (
-          <ActivityForm
-            context={{ dayNumber, date, destination }}
-            time={{ start: sheet.start, end: sheet.end }}
-            onCancel={closeSheet}
-            onDirtyChange={setFormDirty}
-            isSubmitting={createMut.isPending}
-            onSubmit={async (input: CreateActivityInput) => {
-              await createMut.mutateAsync(input)
-              closeSheet()
-            }}
-          />
-        )}
-        {sheet?.mode === "edit" && (
-          <ActivityForm
-            initial={sheet.activity}
-            lockType
-            onCancel={closeSheet}
-            onDirtyChange={setFormDirty}
-            isSubmitting={updateMut.isPending}
-            onSubmit={async (input: CreateActivityInput) => {
-              await updateMut.mutateAsync({
-                title: input.title,
-                start_time: input.start_time,
-                end_time: input.end_time,
-                payload: input.payload,
-              })
-              closeSheet()
-            }}
-          />
-        )}
-      </ResponsiveSheet>
-
-      <ConfirmDialog
-        open={confirmDiscard}
-        onOpenChange={setConfirmDiscard}
-        title={sheet?.mode === "edit" ? "Discard your changes?" : "Discard this activity?"}
-        description="What you typed will be lost."
-        confirmLabel="Discard"
-        cancelLabel="Keep editing"
-        destructive
-        onConfirm={closeSheet}
+      <ActivityFormSheet
+        tripId={tripId}
+        dayId={dayId}
+        dayNumber={dayNumber}
+        date={date}
+        destination={destination}
+        form={sheet?.mode === "add" || sheet?.mode === "edit" ? sheet : null}
+        onClose={() => setSheet(null)}
       />
 
       <AddTransportationSheet

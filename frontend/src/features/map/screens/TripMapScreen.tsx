@@ -15,7 +15,7 @@ export function TripMapScreen() {
 
   return (
     <main className="mx-auto w-full max-w-max-width md:px-edge md:pb-8">
-      {trip ? <TripMap tripId={id} days={trip.days} /> : <TripMapSkeleton />}
+      {trip ? <TripMap tripId={id} days={trip.days} destination={trip.description} /> : <TripMapSkeleton />}
     </main>
   )
 }
