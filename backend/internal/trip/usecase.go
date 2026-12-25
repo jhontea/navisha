@@ -66,7 +66,7 @@ type DayContent struct {
 type UpdateInput struct {
 	Title            string
 	Description      string
-	StartDate        time.Time
+	StartDate        time.Time // both zero = keep the stored dates
 	EndDate          time.Time
 	BaseCurrency     string
 	Budget           *float64           // nil = leave unchanged; &0.0 = explicitly clear
@@ -229,8 +229,11 @@ func (u *Usecase) Update(ctx context.Context, userID, tripID string, in UpdateIn
 	if existing.UserID != userID {
 		return nil, apperr.ErrForbidden
 	}
-	if err := validateDates(in.StartDate, in.EndDate); err != nil {
-		return nil, err
+	keepDates := in.StartDate.IsZero() && in.EndDate.IsZero()
+	if !keepDates {
+		if err := validateDates(in.StartDate, in.EndDate); err != nil {
+			return nil, err
+		}
 	}
 	if err := validateFields(in.Title, in.Description, in.Notes, in.CoverImageURL); err != nil {
 		return nil, err
@@ -258,8 +261,9 @@ func (u *Usecase) Update(ctx context.Context, userID, tripID string, in UpdateIn
 		next := *stored
 		next.Title = in.Title
 		next.Description = in.Description
-		next.StartDate = in.StartDate
-		next.EndDate = in.EndDate
+		if !keepDates {
+			next.StartDate, next.EndDate = in.StartDate, in.EndDate
+		}
 		next.BaseCurrency = in.BaseCurrency
 		if in.Budget != nil {
 			next.Budget = *in.Budget

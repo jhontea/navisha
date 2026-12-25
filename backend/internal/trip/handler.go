@@ -169,9 +169,13 @@ func (h *Handler) Update(c echo.Context, userID string) error {
 	if err := c.Bind(&req); err != nil {
 		return echo.NewHTTPError(http.StatusBadRequest, "invalid body")
 	}
-	start, end, err := parseDates(req.StartDate, req.EndDate)
-	if err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest, "invalid date format (expect YYYY-MM-DD)")
+	// No dates at all = keep the stored ones; zero times tell the usecase so.
+	var start, end time.Time
+	if req.StartDate != "" || req.EndDate != "" {
+		var err error
+		if start, end, err = parseDates(req.StartDate, req.EndDate); err != nil {
+			return echo.NewHTTPError(http.StatusBadRequest, "invalid date format (expect YYYY-MM-DD)")
+		}
 	}
 
 	t, err := h.usecase.Update(c.Request().Context(), userID, tripID, UpdateInput{

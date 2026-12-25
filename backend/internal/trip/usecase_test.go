@@ -686,3 +686,24 @@ func TestUsecase_Create_DayTitleTooLong(t *testing.T) {
 		t.Errorf("BeginTx called before validation")
 	}
 }
+
+// No dates = keep the stored ones (read after the lock), even when another
+// save lengthened the trip after FindByID.
+func TestUsecase_Update_OmittedDatesKeepStored(t *testing.T) {
+	setupCurrencies()
+	repo := newMockRepo()
+	repo.trips["t1"] = &Trip{ID: "t1", UserID: "user-1", StartDate: date(2026, 7, 1), EndDate: date(2026, 7, 3), BaseCurrency: "IDR"}
+	repo.locked = &Trip{ID: "t1", UserID: "user-1", StartDate: date(2026, 7, 1), EndDate: date(2026, 7, 9), BaseCurrency: "IDR"}
+	u := NewUsecase(repo, &mockRebaser{})
+
+	got, err := u.Update(context.Background(), "user-1", "t1", UpdateInput{Title: "renamed", BaseCurrency: "IDR"})
+	if err != nil {
+		t.Fatalf("Update: %v", err)
+	}
+	if got.Title != "renamed" || !got.StartDate.Equal(date(2026, 7, 1)) || !got.EndDate.Equal(date(2026, 7, 9)) {
+		t.Errorf("got %q %v..%v, want renamed 2026-07-01..2026-07-09", got.Title, got.StartDate, got.EndDate)
+	}
+	if repo.resizeCalls != nil {
+		t.Errorf("resize calls = %v, want none", repo.resizeCalls)
+	}
+}
